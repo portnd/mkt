@@ -168,33 +168,27 @@ describe('WorkshopAddForm', () => {
   });
 
   it('refuses before sending: no file, a strange type, a taken name, a big file', async () => {
-    const user = userEvent.setup({ applyAccept: false });
-    const { send } = show(['raw/a.jpg']);
-    await user.click(await ready('เพิ่มไฟล์'));
-    expect((await screen.findByRole('alert')).textContent).toBe('เลือกไฟล์ก่อน');
-    for (const [chosen, message] of [
+    // each case on a fresh form, so one refusal never stands in for the next
+    const big = file('big.mp4', 'video/mp4');
+    Object.defineProperty(big, 'size', { value: 51 * 1024 * 1024 });
+    const cases: readonly (readonly [readonly File[], string])[] = [
+      [[], 'เลือกไฟล์ก่อน'],
       [[file('run.sh', 'text/plain')], 'run.sh ใช้ไม่ได้'],
       [[file('a.jpg')], 'มีไฟล์ชื่อ a.jpg อยู่แล้ว'],
       [[file('b.jpg'), file('b.jpg')], 'มีไฟล์ชื่อ b.jpg อยู่แล้ว'],
-    ] as const) {
-      await user.upload(picker(), [...chosen]);
+      [[big], 'big.mp4 ใหญ่เกิน 50 MB'],
+    ];
+    for (const [chosen, message] of cases) {
+      cleanup();
+      const user = userEvent.setup({ applyAccept: false });
+      const { send } = show(['raw/a.jpg']);
+      if (chosen.length > 0) await user.upload(picker(), [...chosen]);
       await user.click(await ready('เพิ่มไฟล์'));
-      // a slow runner may take more than the default second to show the new refusal
-      await waitFor(
-        () => {
-          expect(screen.getByRole('alert').textContent).toContain(message);
-        },
-        { timeout: 5000 },
+      expect((await screen.findByRole('alert', {}, { timeout: 5000 })).textContent).toContain(
+        message,
       );
+      expect(send).not.toHaveBeenCalled();
     }
-    const big = file('big.mp4', 'video/mp4');
-    Object.defineProperty(big, 'size', { value: 51 * 1024 * 1024 });
-    await user.upload(picker(), big);
-    await user.click(await ready('เพิ่มไฟล์'));
-    await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe('big.mp4 ใหญ่เกิน 50 MB');
-    });
-    expect(send).not.toHaveBeenCalled();
   });
 
   it('notes what arrived when a later file is refused, and says why', async () => {
