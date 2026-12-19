@@ -6,11 +6,14 @@ import {
   Button,
   buttonClass,
   Card,
+  CHIP_CLASS,
   describedBy,
   EmptyState,
   Field,
+  GO_CLASS,
   PageFrame,
   PageHeader,
+  ROUND_CLASS,
 } from './components';
 
 afterEach(cleanup);
@@ -35,11 +38,34 @@ describe('UI building blocks', () => {
 
   it('has a class for each variant', () => {
     expect(buttonClass('secondary')).toContain('border');
-    expect(buttonClass('ghost')).toContain('hover:bg-raised');
+    // An outlined control fills in under the pointer, so the change cannot be missed.
+    expect(buttonClass('ghost')).toContain('hover:bg-ink');
+    expect(buttonClass('secondary')).toContain('hover:text-paper');
     // Even the quietest control looks pressable: never bare text.
     for (const variant of ['primary', 'secondary', 'danger', 'ghost'] as const) {
       expect(buttonClass(variant)).toMatch(/\b(border|bg-)/);
       expect(buttonClass(variant)).toContain('min-h-11');
+    }
+  });
+
+  it('shows a hand, lifts under the pointer and gives when pressed, on every kind of control', () => {
+    for (const control of [
+      buttonClass('primary'),
+      buttonClass('secondary'),
+      buttonClass('danger'),
+      buttonClass('ghost'),
+      GO_CLASS,
+      CHIP_CLASS,
+      ROUND_CLASS,
+    ]) {
+      expect(control).toContain('cursor-pointer');
+      expect(control).toContain('hover:-translate-y-0.5');
+      expect(control).toContain('active:scale-[0.97]');
+      expect(control).toContain('motion-reduce:transform-none');
+    }
+    expect(buttonClass('primary')).toContain('hover:ring-4');
+    for (const control of [GO_CLASS, CHIP_CLASS, ROUND_CLASS]) {
+      expect(control).toContain('hover:bg-ink');
     }
   });
 

@@ -133,7 +133,9 @@ export default async function BookingsPage({
               href={viewLink(shown.firstDay, view)}
               aria-current={view === shown.view ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${
-                view === shown.view ? 'bg-ink text-paper' : 'bg-panel text-ink hover:bg-raised'
+                view === shown.view
+                  ? 'bg-ink text-paper'
+                  : 'bg-panel text-ink transition-colors hover:bg-ink/25'
               }`}
             >
               {view === 'day' ? 'วัน' : 'สัปดาห์'}

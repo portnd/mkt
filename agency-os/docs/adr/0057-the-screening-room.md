@@ -21,19 +21,29 @@ decide on a phone with one thumb.
    clip, or the picture that stands for it. The browser reads it from the file itself, so nobody
    picks colours and nothing is stored. It is darkened to one fixed brightness at most, whatever the
    hue, so words stay readable. Pages without work stay in plain dark.
+   _Amended 2026-12-20, on the founder's word ("ไม่ชอบหน้าสีดำ"):_ no page is plain black any
+   more. A brand's layout lights every one of its pages with its work (its finished work first,
+   `--room-brand`); a page with a picture of its own still takes that (`--room`); a page with
+   neither, or outside a brand, sits in a deep blue (`--room-default`, `#1d407b`, under the same
+   brightness limit).
 2. **One light colour.** Ivory is both the words and the main button. Surfaces are dark or light
    veils, so they take on the room's colour. The only other colours say a state: wait, fine, wrong.
 3. **The menu is a dock at the foot of the window**, for the team and the client alike. A phone shows
    the drawings and names only the open menu; every menu keeps its full name for screen readers.
-4. **Work in hand is a row of tall posters.** The one in the middle plays its clip without sound,
+4. **What can be pressed answers the pointer** (added 2026-12-20, the founder: hover changed
+   nothing). Every button, pill and arrow shows a hand cursor, lifts and gains a shadow under the
+   pointer and gives a little when pressed; an outlined one fills in ivory, the ivory one gets a
+   halo. Rows, tabs and top-bar words show a soft pill. Nothing moves for a reader who asked for
+   less motion.
+5. **Work in hand is a row of tall posters.** The one in the middle plays its clip without sound,
    can be paused, and carries the one button that comes next. What waits for the team is first.
    A reader who asked their device for less motion gets still pictures.
-5. **One decision, two buttons:** yes, or please fix. On a phone they take the dock's place at the
+6. **One decision, two buttons:** yes, or please fix. On a phone they take the dock's place at the
    foot of the window. Asking for a fix opens the words it needs, and only then can it be sent.
-6. **Colours have names, not shades.** Pages use the names in `globals.css`; Tailwind's own palette
+7. **Colours have names, not shades.** Pages use the names in `globals.css`; Tailwind's own palette
    is not used in pages.
-7. **Paper stays light.** Printing swaps the same names for dark ink on white.
-8. **The approvals queue names the piece, its brand and what is asked**, not the stored request. The
+8. **Paper stays light.** Printing swaps the same names for dark ink on white.
+9. **The approvals queue names the piece, its brand and what is asked**, not the stored request. The
    raw request shows only where the decision is made in the queue itself.
 
 A list of content now also says which picture is the first story (`storyId`), because a poster has

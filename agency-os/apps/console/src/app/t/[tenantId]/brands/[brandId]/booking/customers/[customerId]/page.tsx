@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { load, requireApi } from '../../../../../../../../server/request';
-import { Card } from '../../../../../../../../ui/components';
+import { Card, CHIP_CLASS, Icon, ICON } from '../../../../../../../../ui/components';
 import { formatDateTime } from '../../../../../../../../ui/format';
 
 export const metadata: Metadata = { title: 'ข้อมูลลูกค้า' };
@@ -35,8 +35,9 @@ export default async function CustomerPage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={base} className="text-muted hover:text-ink">
-          ← กลับไปรายการจอง
+        <Link href={base} className={CHIP_CLASS}>
+          <Icon path={ICON.back} className="size-4" />
+          กลับไปรายการจอง
         </Link>
       </p>
       <Card title="ข้อมูลลูกค้า">

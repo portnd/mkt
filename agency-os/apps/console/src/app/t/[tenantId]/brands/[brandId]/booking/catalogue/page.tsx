@@ -8,7 +8,14 @@ import {
   saveServiceAction,
 } from '../../../../../../booking-actions';
 import { load, requireApi } from '../../../../../../../server/request';
-import { Badge, Card, EmptyState } from '../../../../../../../ui/components';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  CHIP_CLASS,
+  Icon,
+  ICON,
+} from '../../../../../../../ui/components';
 import { formatMoney } from '../../../../../../../ui/format';
 import {
   AreaForm,
@@ -46,8 +53,9 @@ export default async function BookingCataloguePage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={base} className="text-muted hover:text-ink">
-          ← กลับไปรายการจอง
+        <Link href={base} className={CHIP_CLASS}>
+          <Icon path={ICON.back} className="size-4" />
+          กลับไปรายการจอง
         </Link>
       </p>
       <div className="grid gap-6 lg:grid-cols-2">

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CHIP_CLASS } from '../../../../../../ui/components';
 
 /** The B2B pipeline's sections (ADR 0036): the board, the accounts and the ICP. */
 export default async function PipelineLayout({
@@ -20,11 +21,7 @@ export default async function PipelineLayout({
     <div className="space-y-6">
       <nav aria-label="ส่วนของไปป์ไลน์" className="flex flex-wrap gap-2">
         {links.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="rounded-full border border-line px-3 py-1 text-sm text-ink hover:bg-raised"
-          >
+          <Link key={link.href} href={link.href} className={CHIP_CLASS}>
             {link.label}
           </Link>
         ))}

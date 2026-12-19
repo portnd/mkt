@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { reviewPortalItemAction } from '../../../../../../../../portal-actions';
 import { portalAccess, portalBrandPath } from '../../../../../../../../../server/portal/access';
 import { load, membershipOf, requireApi } from '../../../../../../../../../server/request';
-import { Card } from '../../../../../../../../../ui/components';
+import { Card, CHIP_CLASS, Icon, ICON } from '../../../../../../../../../ui/components';
 import { PortalReviewForm } from '../../../../../../../../../ui/forms/portal-review-form';
 import { ProposalDetail } from '../../../../../../../../../ui/pipeline-view';
 
@@ -32,8 +32,9 @@ export default async function PortalProposalReviewPage({
 
   return (
     <div className="space-y-6">
-      <Link href={list} className="text-sm text-muted hover:text-ink">
-        ← รออนุมัติ
+      <Link href={list} className={CHIP_CLASS}>
+        <Icon path={ICON.back} className="size-4" />
+        รออนุมัติ
       </Link>
       <h2 className="text-xl font-semibold break-words text-ink">{proposal.title}</h2>
       <ProposalDetail proposal={proposal} />

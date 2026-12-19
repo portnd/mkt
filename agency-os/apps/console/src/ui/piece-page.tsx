@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ContentMediaFile } from '../server/api/content-media-client';
+import { byUrgency, inStage } from '../server/content/stages';
 import { filesText, type Piece } from './content-cards';
 import { contentFormatLabel } from './content-labels';
 import { PieceSpot } from './piece-spot';
@@ -28,6 +29,17 @@ export function listLight(
 ): Light | undefined {
   const id = items.map(posterId).find((found) => found !== undefined);
   return id === undefined ? undefined : { src: `${folder}/${id}`, kind: 'image' };
+}
+
+/**
+ * What lights all of a brand's pages: its finished work first (what the brand looks like now),
+ * else any piece still in hand. Undefined for a brand with no pictures yet: the room's own colour.
+ */
+export function brandLight(
+  items: readonly Pick<Piece, 'media' | 'status'>[],
+  folder: string,
+): Light | undefined {
+  return listLight(inStage(items, 'ready'), folder) ?? listLight(byUrgency(items), folder);
 }
 
 /** A list's item as a poster in the reel (ADR 0057). */

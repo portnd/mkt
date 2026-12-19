@@ -2,12 +2,13 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readRoom } from './room';
-import { RoomLight } from './room-light';
+import { BrandLight, RoomLight } from './room-light';
 
 vi.mock('./room', () => ({ readRoom: vi.fn() }));
 afterEach(cleanup);
 
 const room = () => document.documentElement.style.getPropertyValue('--room');
+const brand = () => document.documentElement.style.getPropertyValue('--room-brand');
 
 describe('RoomLight', () => {
   it('lights the room, changes with the work and puts the light out on leaving', async () => {
@@ -39,5 +40,23 @@ describe('RoomLight', () => {
     answer('#333333');
     await Promise.resolve();
     expect(room()).toBe('');
+  });
+
+  it('keeps the brand light under a page light, and shows it again when the page is left', async () => {
+    vi.mocked(readRoom).mockResolvedValueOnce('#203040').mockResolvedValueOnce('#405060');
+    const { unmount: leaveBrand } = render(<BrandLight light={{ src: '/brand', kind: 'image' }} />);
+    await waitFor(() => {
+      expect(brand()).toBe('#203040');
+    });
+    const { unmount: leavePage } = render(<RoomLight light={{ src: '/page', kind: 'image' }} />);
+    await waitFor(() => {
+      expect(room()).toBe('#405060');
+    });
+    expect(brand()).toBe('#203040');
+    leavePage();
+    expect(room()).toBe('');
+    expect(brand()).toBe('#203040');
+    leaveBrand();
+    expect(brand()).toBe('');
   });
 });

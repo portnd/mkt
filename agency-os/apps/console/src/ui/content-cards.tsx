@@ -172,7 +172,7 @@ export function PieceRows({
         <li key={item.id}>
           <Link
             href={itemHref(item.id)}
-            className="group grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[64px_minmax(0,1fr)_auto]"
+            className="group -mx-3 grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 rounded-xl px-3 py-3 transition-colors hover:bg-ink/10 sm:grid-cols-[64px_minmax(0,1fr)_auto]"
           >
             <span className="row-span-2 block h-[70px] overflow-hidden rounded-[7px] bg-panel text-[0px] sm:row-span-1 sm:h-20">
               <PieceCover item={item} folder={folder} />

@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ContentMediaFile } from '../server/api/content-media-client';
 import { FILE_USES, type FileUse } from '../server/content/stages';
-import { Badge, EmptyState, ROUND_CLASS } from './components';
+import { Badge, EmptyState, GO_CLASS, ROUND_CLASS } from './components';
 import { clipLength, originLabel } from './content-media';
 import { placeWords, spotOf, useAim, useSetSpot, withPlace } from './piece-spot';
 import { FeedCard, TallFrame } from './post-frame';
@@ -95,7 +95,7 @@ function Step({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`${ROUND_CLASS} cursor-pointer disabled:cursor-default disabled:border-line disabled:bg-transparent disabled:text-muted disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted`}
+      className={`${ROUND_CLASS} cursor-pointer disabled:cursor-default disabled:border-line disabled:bg-transparent disabled:text-muted disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-line disabled:hover:bg-transparent disabled:hover:text-muted disabled:hover:shadow-none disabled:active:scale-100`}
     >
       <Glyph path={path} />
     </button>
@@ -463,7 +463,7 @@ export function SetViewer({
               <a
                 href={src}
                 download={`${group.use}-${String(index + 1)}.${EXTENSION[file.mimeType] ?? 'bin'}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 font-medium text-ink hover:bg-panel"
+                className={GO_CLASS}
               >
                 <Glyph path="M12 4v11M7 10l5 5 5-5M5 20h14" />
                 ดาวน์โหลดไฟล์นี้

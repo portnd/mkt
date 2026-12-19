@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { isClientRole, portalBase } from '../../../server/portal/access';
 import { load, requireApi } from '../../../server/request';
+import { BAR_LINK } from '../../../ui/components';
 import { roleLabel } from '../../../ui/labels';
 
 /**
@@ -34,24 +35,24 @@ export default async function TenantLayout({
           </Link>
           <nav
             aria-label="เมนูหลัก"
-            className="order-last flex w-full gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:order-none sm:w-auto max-sm:in-[body:has(.dock)]:hidden [&>a]:py-2"
+            className="order-last flex w-full gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:order-none sm:w-auto max-sm:in-[body:has(.dock)]:hidden "
           >
-            <Link href={here} className="text-muted hover:text-ink">
+            <Link href={here} className={BAR_LINK}>
               แบรนด์
             </Link>
-            <Link href={`${here}/approvals`} className="text-muted hover:text-ink">
+            <Link href={`${here}/approvals`} className={BAR_LINK}>
               คิวอนุมัติ
             </Link>
-            <Link href={portalBase(tenantId)} className="text-muted hover:text-ink">
+            <Link href={portalBase(tenantId)} className={BAR_LINK}>
               มุมมองลูกค้า
             </Link>
             {membership.permissions.includes('member.read') ? (
-              <Link href={`${here}/members`} className="text-muted hover:text-ink">
+              <Link href={`${here}/members`} className={BAR_LINK}>
                 สมาชิก
               </Link>
             ) : null}
             {me.platformOperator ? (
-              <Link href="/admin" className="text-muted hover:text-ink">
+              <Link href="/admin" className={BAR_LINK}>
                 ผู้ดูแลแพลตฟอร์ม
               </Link>
             ) : null}
@@ -61,12 +62,12 @@ export default async function TenantLayout({
               {membership.tenantName} · {roleLabel(membership.role)}
             </span>
             {me.memberships.length > 1 ? (
-              <Link href="/" className="text-muted hover:text-ink">
+              <Link href="/" className={BAR_LINK}>
                 เปลี่ยนลูกค้า
               </Link>
             ) : null}
             <form action="/auth/logout" method="post">
-              <button type="submit" className="min-h-11 cursor-pointer text-muted hover:text-ink">
+              <button type="submit" className={BAR_LINK}>
                 ออกจากระบบ
               </button>
             </form>
