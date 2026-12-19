@@ -50,6 +50,17 @@ test('reads helper.json and refuses what it does not expect', () => {
     assert.throws(() => parseConfig(JSON.stringify(bad), env), why);
 });
 
+test('starts every kind of order Claude works on, a template too, and no other', () => {
+  const jobs = ['ideas', 'make', 'fix', 'template', 'video'].map((kind, n) => ({
+    id: id(n + 1),
+    kind,
+  }));
+  assert.deepEqual(
+    choose(jobs, new Map(), { maxJobs: 9 }).map((j) => j.kind),
+    ['ideas', 'make', 'fix', 'template'],
+  );
+});
+
 test('starts the oldest waiting orders up to the cap, never twice, and none on a full disk', () => {
   const jobs = [1, 2, 3].map((n) => ({ id: id(n), kind: 'make' }));
   assert.deepEqual(

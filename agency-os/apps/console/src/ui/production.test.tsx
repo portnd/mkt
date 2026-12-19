@@ -47,6 +47,9 @@ describe('workTitle', () => {
     expect(workTitle(job())).toBe('รอ Claude มารับงาน');
     expect(workTitle(job({ status: 'working', kind: 'ideas' }))).toBe('Claude กำลังคิดคอนเทนต์ใหม่');
     expect(workTitle(job({ status: 'working', kind: 'fix' }))).toBe('Claude กำลังแก้ชิ้นนี้');
+    expect(workTitle(job({ status: 'working', kind: 'template' }))).toBe(
+      'Claude กำลังเตรียมแม่แบบจากชิ้นนี้',
+    );
     expect(workTitle(job({ status: 'blocked' }))).toBe('Claude ทำต่อไม่ได้');
   });
 

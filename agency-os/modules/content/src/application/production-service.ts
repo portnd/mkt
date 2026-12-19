@@ -11,7 +11,9 @@ import {
 import { transition, type Actor } from '../domain/content-item.js';
 import type { ProductionPlan } from '../domain/production-plan.js';
 import {
+  finishTemplate,
   orderProduction,
+  orderTemplate,
   planJob,
   reportJob,
   settleJob,
@@ -23,6 +25,7 @@ import {
 } from '../domain/production.js';
 import { basisAgain, checkBasis } from '../domain/production-basis.js';
 import { checkStyle, styleAgain } from '../domain/production-style.js';
+import { checkTemplateOrder } from '../domain/production-template.js';
 import type { BrandRef, BrandSource, ContentUnitOfWork, ItemRef } from './ports.js';
 import { persistMove } from './item-moves.js';
 import { auditJob } from './production-audit.js';
@@ -49,6 +52,22 @@ export interface ProductionService {
    */
   order(
     command: Acting & { readonly style?: string; readonly basis?: string },
+  ): Promise<Result<ProductionJob, AppError>>;
+  /**
+   * Queues an order to keep the approved item as a template (ADR 0068), in the style it was made
+   * in. An item that already waits keeps its job; one kept before is `CONFLICT` `already_kept`.
+   */
+  keepAsTemplate(
+    command: Acting & { readonly title: string; readonly use: string; readonly group: string },
+  ): Promise<Result<ProductionJob, AppError>>;
+  /** The worker of a template order saved `templates/<name>.json`: the order is done. */
+  finishTemplate(
+    command: BrandRef & {
+      readonly actor: Actor;
+      readonly jobId: ProductionJobId;
+      readonly attempt: number;
+      readonly name: string;
+    },
   ): Promise<Result<ProductionJob, AppError>>;
   /** Takes the order back. A worker that has it is told at its next report. */
   cancel(command: Acting): Promise<Result<ProductionJob, AppError>>;
@@ -124,6 +143,48 @@ export function createProductionService(deps: {
         return ordered;
       });
     },
+
+    async keepAsTemplate(command) {
+      const keep = checkTemplateOrder(command);
+      if (!keep.ok) return keep;
+      return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        const item = await tx.items.findForUpdate(command.brandId, command.itemId);
+        if (item === undefined) return err(notFound('Content item'));
+        const open = await tx.production.openForUpdate(item.id);
+        if (open !== undefined) return ok(open);
+        const last = await tx.production.latest(command.brandId, item.id);
+        if (last?.kind === 'template' && last.status === 'done') {
+          return err(
+            new AppError('CONFLICT', 'This piece is a template already', {
+              details: { reason: 'already_kept', name: last.template?.name ?? null },
+            }),
+          );
+        }
+        const now = deps.clock.now();
+        const id = deps.ids.next<'ProductionJobId'>();
+        const style = styleAgain(last?.style);
+        const ordered = orderTemplate(item, { id, by: command.actor, now }, keep.value, style);
+        if (!ordered.ok) return ordered;
+        await tx.production.insert(ordered.value);
+        expectOk(await auditJob(tx, ordered.value, 'requested', command.actor, now));
+        return ordered;
+      });
+    },
+
+    finishTemplate: (command) =>
+      deps.uow.run(
+        { tenantId: command.tenantId },
+        async (tx): Promise<Result<ProductionJob, AppError>> => {
+          const job = await tx.production.findForUpdate(command.brandId, command.jobId);
+          if (job === undefined) return err(notFound('Production job'));
+          const now = deps.clock.now();
+          const done = finishTemplate(job, command.attempt, command.name, now);
+          if (!done.ok) return done;
+          await tx.production.update(done.value);
+          expectOk(await auditJob(tx, done.value, 'done', command.actor, now));
+          return done;
+        },
+      ),
 
     cancel: (command) =>
       deps.uow.run(

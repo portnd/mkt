@@ -1,6 +1,7 @@
 import type {
   IdeaGroupInput,
   Learned,
+  ProductionKind,
   ProductionPlan,
   ProductionReport,
 } from '@agency-os/content/contract';
@@ -38,6 +39,15 @@ const productionJobSchema = z
     attempt: z.int(),
     note: z.string().optional(),
     plan: planSchema.optional(),
+    template: z
+      .object({
+        title: z.string(),
+        use: z.string(),
+        group: z.string(),
+        name: z.string().optional(),
+      })
+      .strip()
+      .optional(),
     requestedAt: z.string(),
   })
   .strip();
@@ -68,8 +78,16 @@ export interface ContentProductionApi {
   takeProductionJob(
     token: string,
     tenantId: string,
-    kinds?: readonly ('ideas' | 'make' | 'fix')[],
+    kinds?: readonly ProductionKind[],
   ): Promise<ProductionJob | null>;
+  /** The worker of a template order saved `templates/<name>.json` (ADR 0068). */
+  finishTemplateJob(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    jobId: string,
+    finished: { readonly attempt: number; readonly name: string },
+  ): Promise<ProductionJob>;
   reportProductionJob(
     token: string,
     tenantId: string,
@@ -129,6 +147,17 @@ export function createContentProductionApi(send: Send): ContentProductionApi {
   const brand = (tenantId: string, brandId: string) =>
     `/v1/tenants/${id(tenantId)}/brands/${id(brandId)}/content`;
   return {
+    finishTemplateJob: async (token, tenantId, brandId, jobId, finished) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${brand(tenantId, brandId)}/production/${id(jobId)}/template`,
+          body: finished,
+        },
+        productionJobSchema,
+      ),
+
     saveProductionPlan: async (token, tenantId, brandId, jobId, planned) =>
       send(
         token,

@@ -49,6 +49,7 @@ import { TeamDecisionForm } from '../../../../../../../ui/forms/team-decision-fo
 import { MediaReviewSummary } from '../../../../../../../ui/media-review';
 import { PiecePage } from '../../../../../../../ui/piece-page';
 import { isOpen, WorkStatus, workTitle } from '../../../../../../../ui/production';
+import { KeepAsTemplate } from '../../../../../../../ui/template-keep';
 import { TakeAway } from '../../../../../../../ui/ready-files';
 
 export const metadata: Metadata = { title: 'คอนเทนต์' };
@@ -270,6 +271,16 @@ export default async function ContentItemPage({
               </p>
               <TakeAway item={item} hasFiles={files.length > 0} folder={folder} />
             </div>
+          ) : null}
+          {ready && mayWrite && job !== null ? (
+            <Block title="แม่แบบ">
+              <KeepAsTemplate
+                job={job}
+                newHref={`${content}/templates/new?from=piece&piece=${itemId}`}
+                templatesHref={`${content}/templates`}
+                presence={presence}
+              />
+            </Block>
           ) : null}
 
           {item.status === 'idea' && item.body === '' ? null : (

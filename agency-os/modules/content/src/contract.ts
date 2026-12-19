@@ -118,6 +118,16 @@ export {
   type ProductionStyleId,
 } from './domain/production-style.js';
 export {
+  MAX_TEMPLATE_NAME_CHARS,
+  MAX_TEMPLATE_TITLE_CHARS,
+  MAX_TEMPLATE_USE_CHARS,
+  TEMPLATE_GROUP_IDS,
+  TEMPLATE_GROUPS,
+  checkTemplateName,
+  type TemplateGroup,
+  type TemplateOrder,
+} from './domain/production-template.js';
+export {
   MAX_PRODUCTION_NOTE_CHARS,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,

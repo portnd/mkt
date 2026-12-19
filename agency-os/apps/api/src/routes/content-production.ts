@@ -5,12 +5,16 @@ import {
   MAX_PLAN_LINES,
   MAX_PLAN_MESSAGE_CHARS,
   MAX_PRODUCTION_NOTE_CHARS,
+  MAX_TEMPLATE_NAME_CHARS,
+  MAX_TEMPLATE_TITLE_CHARS,
+  MAX_TEMPLATE_USE_CHARS,
   MIN_PLAN_REJECTED,
   PRODUCTION_BASIS_IDS,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,
   PRODUCTION_STYLE_IDS,
   READY_PRODUCTION_STYLES,
+  TEMPLATE_GROUP_IDS,
 } from '@agency-os/content';
 import type { AppError, Result } from '@agency-os/kernel';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
@@ -81,6 +85,15 @@ export const jobView = z.object({
     .extend({ format: z.string().max(MAX_PLAN_FORMAT_CHARS) })
     .optional()
     .describe('What the piece is going to be, once its worker wrote it down'),
+  template: z
+    .object({
+      title: z.string(),
+      use: z.string(),
+      group: z.enum(TEMPLATE_GROUP_IDS),
+      name: z.string().optional().describe('The file it was saved as, templates/<name>.json'),
+    })
+    .optional()
+    .describe('On an order to keep a piece as a template: what the team asked for'),
   requestedAt: z.iso.datetime(),
   takenAt: z.iso.datetime().optional(),
   finishedAt: z.iso.datetime().optional(),
@@ -200,6 +213,73 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
   );
 
   app.put(
+    `${brand}/items/:itemId/production/template`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: 'Keep an approved piece as a template',
+        description:
+          'Queues an order for a worker to turn the piece into a template of the brand, in the ' +
+          'style it was made in (ADR 0068). A piece that already waits keeps its order, so ' +
+          'sending this twice is safe. 409 `not_approved` unless the piece is approved, ' +
+          'scheduled or published; 409 `already_kept` once it is a template.',
+        tags: ['content'],
+        params: itemParams,
+        body: z.strictObject({
+          title: z.string().min(1).max(MAX_TEMPLATE_TITLE_CHARS).describe('The name, in Thai'),
+          use: z
+            .string()
+            .min(1)
+            .max(MAX_TEMPLATE_USE_CHARS)
+            .describe('When to start from it: the message it fits'),
+          group: z.enum(TEMPLATE_GROUP_IDS),
+        }),
+        response: { 200: jobView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await production.keepAsTemplate(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.itemId,
+          request.body,
+        ),
+      ),
+  );
+
+  app.post(
+    `${brand}/production/:jobId/template`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: 'Say a template order is saved',
+        description:
+          'For the worker of an order of kind template, once templates/<name>.json is in the ' +
+          'workshop: closes the order. 400 for a name that is not lower-case words joined by ' +
+          'dashes; 409 `not_a_template` for another order, `not_yours` when it was cancelled or ' +
+          'given to a later try.',
+        tags: ['content'],
+        params: brandParams.extend({ jobId: z.uuid() }),
+        body: z.strictObject({
+          attempt: z.number().int().min(1),
+          name: z.string().min(1).max(MAX_TEMPLATE_NAME_CHARS),
+        }),
+        response: { 200: jobView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await production.finishTemplate(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.jobId,
+          request.body,
+        ),
+      ),
+  );
+
+  app.put(
     `${brand}/production/:jobId/plan`,
     {
       config: { access: access.tenant('content.write') },
@@ -271,7 +351,11 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
           'when nothing waits.',
         tags: ['content'],
         params: tenantParams,
-        body: z.strictObject({ kinds: z.array(z.enum(PRODUCTION_KINDS)).min(1).max(3) }).nullish(),
+        body: z
+          .strictObject({
+            kinds: z.array(z.enum(PRODUCTION_KINDS)).min(1).max(PRODUCTION_KINDS.length),
+          })
+          .nullish(),
         response: { 200: maybeJob },
       },
     },

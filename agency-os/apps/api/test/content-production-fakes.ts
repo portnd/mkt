@@ -124,6 +124,25 @@ export function fakeContentProduction() {
     take: (...args) => answer('take', args, port.job),
     report: (...args) => answer('report', args, productionJobDto()),
     plan: (...args) => answer('plan', args, productionJobDto({ plan: planDto() })),
+    keepAsTemplate: (...args) =>
+      answer(
+        'keepAsTemplate',
+        args,
+        productionJobDto({
+          kind: 'template',
+          template: { title: 'ถาม-ตอบราคา', use: 'กังวลเรื่องราคา', group: 'hook' },
+        }),
+      ),
+    finishTemplate: (...args) =>
+      answer(
+        'finishTemplate',
+        args,
+        productionJobDto({
+          kind: 'template',
+          status: 'done',
+          template: { title: 'ถาม-ตอบราคา', use: 'กังวลเรื่องราคา', group: 'hook', name: 'price' },
+        }),
+      ),
   };
   return Object.assign(port, methods);
 }

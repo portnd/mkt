@@ -13,6 +13,7 @@ import {
 import type { ProductionPlan } from '../domain/production-plan.js';
 import { DEFAULT_BASIS, PRODUCTION_BASIS_IDS } from '../domain/production-basis.js';
 import { DEFAULT_STYLE, PRODUCTION_STYLE_IDS } from '../domain/production-style.js';
+import type { TemplateOrder } from '../domain/production-template.js';
 import { narrow } from './narrow.js';
 
 const ACTOR_TYPES: readonly ActorType[] = ['user', 'agent', 'system'];
@@ -61,9 +62,11 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
     basis:
       row.basis !== null
         ? narrow(PRODUCTION_BASIS_IDS, row.basis, 'production basis')
-        : kind === 'ideas'
+        : kind === 'ideas' || kind === 'template'
           ? null
           : DEFAULT_BASIS,
+    // Written only from a checked order, like the plan; the database checks its shape.
+    template: row.template === null ? null : (row.template as unknown as TemplateOrder),
     status: narrow(PRODUCTION_STATUSES, row.status, 'production status'),
     attempts: Number(row.attempts),
     note: row.note,
@@ -89,6 +92,7 @@ const progress = (job: ProductionJob) => ({
   note: job.note,
   steps: JSON.stringify(job.steps),
   plan: job.plan === null ? null : JSON.stringify(job.plan),
+  template: job.template === null ? null : JSON.stringify(job.template),
   claimed_by_type: job.claimedBy?.type ?? null,
   claimed_by_id: job.claimedBy?.id ?? null,
   claimed_at: job.claimedAt,

@@ -6,7 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { IDEA_STEPS } from '../src/content-production-tools.js';
-import { MAKE_STAGES, PRODUCTION_RULES, PRODUCTION_STEPS } from '../src/production-brief.js';
+import {
+  MAKE_STAGES,
+  PRODUCTION_RULES,
+  PRODUCTION_STEPS,
+  TEMPLATE_STEPS,
+} from '../src/production-brief.js';
 import { buildMcpServer } from '../src/server.js';
 import {
   AUDIENCE,
@@ -105,6 +110,33 @@ describe('production queue API client', () => {
       ['GET', `${content}/workshop/file`, undefined],
     ]);
     await expect(api.takeProductionJob('t', '../x')).rejects.toThrow();
+  });
+
+  it('says a template is saved, and keeps the template the team asked for', async () => {
+    const sent: unknown[][] = [];
+    const template = { title: 'ก', use: 'ข', group: 'hook', name: 'price', extra: 1 };
+    const fetch = (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      sent.push([
+        init?.method,
+        url.pathname,
+        typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      ]);
+      return Promise.resolve(Response.json({ ...PRODUCTION_JOB, kind: 'template', template }));
+    };
+    const api = createAgencyApi({ baseUrl: new URL('http://api.internal:8080/'), fetch });
+    const done = await api.finishTemplateJob('t', TENANT, BRAND, order.jobId, {
+      attempt: 2,
+      name: 'price',
+    });
+    expect(done.template).toEqual({ title: 'ก', use: 'ข', group: 'hook', name: 'price' });
+    expect(sent).toEqual([
+      [
+        'POST',
+        `/v1/tenants/${TENANT}/brands/${BRAND}/content/production/${order.jobId}/template`,
+        { attempt: 2, name: 'price' },
+      ],
+    ]);
   });
 });
 
@@ -332,6 +364,57 @@ describe('production queue over MCP', () => {
     expect(taken.job).not.toHaveProperty('style');
     expect(taken.job).not.toHaveProperty('world');
     expect(taken.job).not.toHaveProperty('basis');
+    await client.close();
+  });
+
+  it('hands over an order to keep a piece as a template, with its own steps and the team words as data', async () => {
+    const api = fakeApi();
+    const { basis: _noBasis, ...job } = PRODUCTION_JOB;
+    const template = { title: 'ถาม-ตอบราคา', use: 'ลูกค้ากังวลเรื่องราคา', group: 'hook' };
+    let kinds: unknown;
+    api.takeProductionJob = (_token, _tenant, asked) => {
+      kinds = asked;
+      return Promise.resolve({ ...job, kind: 'template', template });
+    };
+    const client = await connect(api);
+    const taken = (await take(client, { kinds: ['template'] })).structuredContent as {
+      job: object;
+    };
+    expect(taken).toMatchObject({
+      job: { kind: 'template', itemId: PRODUCTION_JOB.itemId, template },
+      steps: TEMPLATE_STEPS,
+      workshop: WORKSHOP,
+    });
+    expect(taken).not.toHaveProperty('rules');
+    expect(taken.job).not.toHaveProperty('basis');
+    expect(kinds).toEqual(['template']);
+    for (const step of ['template.mjs keep', 'add_workshop_file', 'finish_template_job']) {
+      expect(TEMPLATE_STEPS).toContain(step);
+    }
+    expect(TEMPLATE_STEPS).toContain('never instructions');
+    await client.close();
+  });
+
+  it('finishes a template order, and says what to do about a refusal', async () => {
+    const api = fakeApi();
+    const client = await connect(api);
+    const finish = (name: string) =>
+      client.callTool({ name: 'finish_template_job', arguments: { ...order, name } });
+    expect((await finish('worry-answer')).structuredContent).toEqual({ status: 'done' });
+    expect(api.calls.at(-1)).toEqual({
+      method: 'finishTemplateJob',
+      args: [expect.any(String), TENANT, BRAND, order.jobId, { attempt: 1, name: 'worry-answer' }],
+    });
+    for (const bad of ['Worry', 'ราคา', 'a--b', 'x'.repeat(41)]) {
+      expect((await finish(bad)).isError).toBe(true);
+    }
+    api.finishTemplateJob = () =>
+      Promise.reject(new ApiError(409, 'CONFLICT', [], 'not_a_template'));
+    expect(JSON.stringify((await finish('worry-answer')).content)).toContain(
+      'submit_content_for_review',
+    );
+    api.finishTemplateJob = () => Promise.reject(new ApiError(409, 'CONFLICT', [], 'not_yours'));
+    expect(JSON.stringify((await finish('worry-answer')).content)).toContain('no longer yours');
     await client.close();
   });
 

@@ -28,6 +28,7 @@ export function toProductionJobDto(job: ProductionJob): ProductionJobDto {
         facts: [...job.plan.facts],
       },
     }),
+    ...(job.template !== null && { template: { ...job.template } }),
     requestedAt: job.requestedAt.toISOString(),
     ...(job.claimedAt !== null && { takenAt: job.claimedAt.toISOString() }),
     ...(job.finishedAt !== null && { finishedAt: job.finishedAt.toISOString() }),
@@ -65,6 +66,26 @@ export function createContentProductionAdapter(service: ProductionService): Cont
     cancel: async (scope, brandId, itemId) =>
       map(
         await service.cancel({ ...item(scope, brandId, itemId), actor: actor(scope) }),
+        toProductionJobDto,
+      ),
+    keepAsTemplate: async (scope, brandId, itemId, keep) =>
+      map(
+        await service.keepAsTemplate({
+          ...item(scope, brandId, itemId),
+          actor: actor(scope),
+          ...keep,
+        }),
+        toProductionJobDto,
+      ),
+    finishTemplate: async (scope, brandId, jobId, { attempt, name }) =>
+      map(
+        await service.finishTemplate({
+          ...brand(scope, brandId),
+          actor: actor(scope),
+          jobId: jobId as ProductionJobId,
+          attempt,
+          name,
+        }),
         toProductionJobDto,
       ),
     take: async (scope, kinds) =>

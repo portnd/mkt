@@ -2,7 +2,13 @@ import { z } from 'zod';
 import type { ApiClient } from '../api/client';
 import { ApiProblem, problemMessage } from '../api/problem';
 import { contentPath } from './content-handlers';
-import { DEFAULT_HELPER_NAME, ORDER_BASES, ORDER_STYLES } from './content-inputs';
+import {
+  DEFAULT_HELPER_NAME,
+  ORDER_BASES,
+  ORDER_STYLES,
+  templateKeepForm,
+  templateTrialForm,
+} from './content-inputs';
 import { attempt, field, invalidForm, UNREACHABLE, type FormState } from './form-state';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
@@ -83,6 +89,78 @@ export async function orderPiece(api: ApiClient, ...raw: readonly unknown[]): Pr
     'ส่งให้ Claude แล้ว',
   );
   return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
+}
+
+const formOf = (form: FormData, names: readonly string[]) =>
+  Object.fromEntries(names.map((name) => [name, field(form, name)]));
+const templatesPath = (tenantId: string, brandId: string) =>
+  `${contentPath(tenantId, brandId)}/templates`;
+/** The title a trial piece carries, so the team knows it is one. */
+export const trialTitle = (title: string): string => `ลองแม่แบบ: ${title}`;
+
+/**
+ * Keeps an approved piece as a template (ADR 0068): writes the order, which Claude on the agency's
+ * computer turns into `templates/<name>.json`. The templates page shows it while it is prepared.
+ */
+export async function keepTemplate(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const input = brandInput.safeParse([rawTenantId, rawBrandId]);
+  if (!input.success) return STALE;
+  const keep = templateKeepForm.safeParse(formOf(form, ['itemId', 'title', 'use', 'group']));
+  if (!keep.success) return { state: invalidForm(keep.error) };
+  const [tenantId, brandId] = input.data;
+  const { itemId, ...words } = keep.data;
+  const state = await attempt(async () => {
+    await api.contentProduction.keepAsTemplate(tenantId, brandId, itemId, words);
+  }, 'ส่งให้ Claude เตรียมแม่แบบแล้ว');
+  return state.status === 'success'
+    ? { state, redirectTo: templatesPath(tenantId, brandId) }
+    : { state };
+}
+
+/**
+ * A story no approved piece tells yet: a trial piece made new in the style, with the story as its
+ * notes. Once the founder approves it, its page offers to keep it as a template.
+ */
+export async function orderTemplateTrial(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const input = brandInput.safeParse([rawTenantId, rawBrandId]);
+  if (!input.success) return STALE;
+  const trial = templateTrialForm.safeParse(formOf(form, ['style', 'title', 'story']));
+  if (!trial.success) return { state: invalidForm(trial.error) };
+  const [tenantId, brandId] = input.data;
+  let itemId: string | undefined;
+  const state = await attempt(async () => {
+    itemId = (
+      await api.createContent(tenantId, brandId, {
+        status: 'idea',
+        format: 'media_set',
+        channel: 'multi',
+        audience: 'b2c',
+        language: 'th',
+        title: trialTitle(trial.data.title),
+        body: '',
+        hashtags: [],
+        mediaLinks: [],
+        trendSignalIds: [],
+        mediaNotes: trial.data.story,
+      })
+    ).id;
+    await api.contentProduction.order(tenantId, brandId, itemId, {
+      style: trial.data.style,
+      basis: 'new',
+    });
+  }, 'ส่งให้ Claude ทำชิ้นทดลองแล้ว');
+  if (itemId === undefined) return { state };
+  return { state, redirectTo: `${contentPath(tenantId, brandId)}/${itemId}` };
 }
 
 export async function cancelPiece(api: ApiClient, ...raw: readonly unknown[]): Promise<Outcome> {

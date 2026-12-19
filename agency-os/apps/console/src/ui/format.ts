@@ -42,6 +42,13 @@ export function formatDate(date: string | undefined): string {
     : new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'UTC' }).format(parsed);
 }
 
+const ON_DAY = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' });
+/** The Bangkok day of an ISO timestamp, e.g. "19 ธ.ค. 2569"; unparseable input is "-". */
+export function formatOnDay(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '-' : ON_DAY.format(date);
+}
+
 /** A month (YYYY-MM) in Thai, e.g. "ม.ค. 2570". */
 export function formatMonth(month: string): string {
   const parsed = new Date(`${month}-01T00:00:00Z`);

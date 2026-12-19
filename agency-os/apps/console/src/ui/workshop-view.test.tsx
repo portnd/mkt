@@ -9,9 +9,15 @@ import {
   PictureLibrary,
   RawLibrary,
   SongLibrary,
+  countText,
+  TemplateDetail,
+  templateCounts,
+  templateFacts,
+  templateLight,
   TemplateList,
   workshopSrc,
 } from './workshop-view';
+import type { Piece } from './content-cards';
 
 afterEach(cleanup);
 
@@ -177,35 +183,62 @@ describe('RawLibrary and SongLibrary', () => {
   });
 });
 
+const card = (name: string, on: boolean, extra: Partial<TemplateCard> = {}): TemplateCard => ({
+  name,
+  title: name,
+  file: entry(`${on ? 'templates' : 'templates-off'}/${name}.json`),
+  on,
+  world: 'cut',
+  pages: [],
+  ...extra,
+});
+
 describe('TemplateList', () => {
-  const card = (name: string, on: boolean, extra: Partial<TemplateCard> = {}): TemplateCard => ({
-    name,
-    title: name,
-    file: entry(`${on ? 'templates' : 'templates-off'}/${name}.json`),
-    on,
-    ...extra,
-  });
   const cards = [
     card('every-nail', true, {
+      title: 'ทุกนิ้ว',
       use: 'art on every nail',
       group: 'hook',
-      format: 'A2 cut',
-      approved: 'founder',
+      pages: [{ scene: 'page', pic: 'hand' }, { scene: 'sign' }],
     }),
     card('old', false),
   ];
+  const list = (switchTo: Parameters<typeof TemplateList>[0]['switchTo']) => (
+    <TemplateList
+      cards={cards}
+      folder={FOLDER}
+      hrefOf={(one) => `/templates/${one.name}`}
+      covers={new Map([['every-nail', entry('pictures/hand.jpg')]])}
+      counts={new Map([['every-nail', { made: 6, passed: 5 }]])}
+      switchTo={switchTo}
+    />
+  );
 
-  it('shows templates in use apart from switched-off ones, each with its one switch', () => {
+  it('opens each template from its card, apart from its one switch', () => {
     const switchTo = vi.fn((_card: TemplateCard) =>
       vi.fn(() => Promise.resolve<FormState>({ status: 'idle' })),
     );
-    render(<TemplateList cards={cards} switchTo={switchTo} />);
+    render(list(switchTo));
     const using = screen.getByRole('region', { name: 'ใช้อยู่ (1)' });
+    const way = within(using).getByRole('link');
+    expect(way.getAttribute('href')).toBe('/templates/every-nail');
+    expect(way.className).toContain('min-h-11');
+    expect(way.className).toContain('hover:bg-ink/10');
+    expect(way.textContent).toContain('ทุกนิ้ว');
+    expect(way.textContent).toContain('every-nail · 2 หน้า');
+    expect(way.textContent).toContain('ดึงความสนใจ');
+    expect(way.textContent).toContain('ใช้ 6 ครั้ง · ผ่านตรวจ 5');
+    expect(way.querySelector('img')?.getAttribute('src')).toBe(
+      workshopSrc(FOLDER, entry('pictures/hand.jpg')),
+    );
+    expect(way.querySelector('img')?.getAttribute('loading')).toBe('lazy');
     expect(using.textContent).toContain('ใช้เมื่อ: art on every nail');
-    expect(using.textContent).toContain('อนุมัติโดย: founder');
-    expect(within(using).getByRole('button', { name: 'ไม่เอาแบบนี้' })).toBeTruthy();
+    // The switch is not inside the way in.
+    const button = within(using).getByRole('button', { name: 'ไม่เอาแบบนี้' });
+    expect(way.contains(button)).toBe(false);
     const off = screen.getByRole('region', { name: 'ปิดไว้ (1)' });
     expect(within(off).getByText('ปิดไว้', { selector: 'span' })).toBeTruthy();
+    expect(within(off).getByRole('link').textContent).not.toContain('ครั้ง');
     expect(within(off).getByRole('button', { name: 'เอากลับมาใช้' })).toBeTruthy();
     expect(switchTo.mock.calls.map(([one]) => one.name)).toEqual(['every-nail', 'old']);
     // Templates are switched, never deleted here.
@@ -213,9 +246,193 @@ describe('TemplateList', () => {
   });
 
   it('shows no switch to a reader, and says when there are none', () => {
-    const { rerender } = render(<TemplateList cards={cards} switchTo={undefined} />);
+    const { rerender } = render(list(undefined));
     expect(screen.queryAllByRole('button')).toHaveLength(0);
-    rerender(<TemplateList cards={[]} switchTo={undefined} />);
+    rerender(
+      <TemplateList
+        cards={[]}
+        folder={FOLDER}
+        hrefOf={() => '/'}
+        covers={new Map()}
+        counts={new Map()}
+        switchTo={undefined}
+      />,
+    );
     expect(screen.getByText(/ยังไม่มีแม่แบบ/)).toBeTruthy();
+  });
+});
+
+describe('template counts', () => {
+  it('counts the pieces still kept, and those that passed review', () => {
+    const counts = templateCounts(
+      new Map([
+        ['a', ['1', '2', '3', '4', 'gone']],
+        ['b', ['5']],
+      ]),
+      [
+        { id: '1', status: 'approved' },
+        { id: '2', status: 'published' },
+        { id: '3', status: 'in_review' },
+        { id: '4', status: 'archived' },
+        { id: '5', status: 'draft' },
+      ],
+    );
+    expect(Object.fromEntries(counts)).toEqual({
+      a: { made: 3, passed: 2 },
+      b: { made: 1, passed: 0 },
+    });
+    expect(countText(counts.get('a'))).toBe('ใช้ 3 ครั้ง · ผ่านตรวจ 2');
+    expect(countText({ made: 0, passed: 0 })).toBeUndefined();
+    expect(countText(undefined)).toBeUndefined();
+  });
+});
+
+const piece = (id: string, status: Piece['status'], media?: Piece['media']): Piece => ({
+  id,
+  title: `ชิ้น ${id}`,
+  body: '',
+  format: 'media_set',
+  status,
+  ...(media !== undefined && { media }),
+});
+const media = (extra: Partial<NonNullable<Piece['media']>>): NonNullable<Piece['media']> =>
+  ({ clips: 0, feed: 0, stories: 0, ...extra }) as NonNullable<Piece['media']>;
+
+describe('templateLight and templateFacts', () => {
+  const opening = entry('pictures/arms.jpg');
+
+  it("lights the page from the approved piece, else the story's first picture", () => {
+    expect(
+      templateLight(piece('p', 'approved', media({ storyId: 's', clipId: 'c' })), opening, FOLDER),
+    ).toEqual({
+      src: `${FOLDER}/s`,
+      kind: 'image',
+    });
+    expect(templateLight(piece('p', 'approved', media({ clipId: 'c' })), opening, FOLDER)).toEqual({
+      src: `${FOLDER}/c`,
+      kind: 'video',
+    });
+    expect(templateLight(undefined, opening, FOLDER)).toEqual({
+      src: workshopSrc(FOLDER, opening),
+      kind: 'image',
+    });
+    expect(templateLight(undefined, undefined, FOLDER)).toBeUndefined();
+  });
+
+  it('says when it was approved, its style and its song', () => {
+    expect(
+      templateFacts({ approved: 'founder, 19 Dec 2026 (gel 750)', world: 'cut', music: '983' }),
+    ).toMatch(/^ชิ้นที่คุณอนุมัติ 19 ธ\.ค\. 2569 · Cutout Poster · เพลง 983$/);
+    expect(templateFacts({ world: 'moon' })).toBe('ชิ้นที่คุณอนุมัติ · moon');
+  });
+});
+
+describe('TemplateDetail', () => {
+  const worry = card('worry-answer', true, {
+    title: 'ถาม-ตอบราคา',
+    use: 'ลูกค้ากังวลเรื่องราคา',
+    group: 'hook',
+    approved: 'founder, 19 Dec 2026',
+    music: '983',
+    pages: [
+      { scene: 'page', pic: 'arms', head: 'Extras?', line: 'ต้องจ่ายเพิ่มไหม' },
+      { scene: 'close', pic: 'arms' },
+      { scene: 'sign' },
+    ],
+  });
+  const pictures = new Map([['arms', entry('pictures/arms.jpg')]]);
+  const detail = (extra: Partial<Parameters<typeof TemplateDetail>[0]> = {}) => (
+    <TemplateDetail
+      card={worry}
+      folder={FOLDER}
+      pictures={pictures}
+      source={piece('src', 'approved', media({ clipId: 'clip', storyId: 'story' }))}
+      made={[piece('m1', 'approved'), piece('m2', 'in_review')]}
+      backHref="/templates"
+      orderHref="/content/new"
+      pieceHref={(id) => `/content/${id}`}
+      switchAction={vi.fn(() => Promise.resolve<FormState>({ status: 'idle' }))}
+      {...extra}
+    />
+  );
+
+  it('plays the approved piece and says what the template is for', () => {
+    render(detail());
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('ถาม-ตอบราคา');
+    const clip = screen.getByLabelText('คลิปของชิ้นต้นแบบ ถาม-ตอบราคา');
+    expect(clip.getAttribute('src')).toBe(`${FOLDER}/clip`);
+    expect(clip.getAttribute('poster')).toBe(`${FOLDER}/story`);
+    expect(screen.getByText(/ชิ้นที่คุณอนุมัติ 19 ธ\.ค\. 2569 · Cutout Poster · เพลง 983/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'ใช้เมื่อ' }).textContent).toContain('ลูกค้ากังวลเรื่องราคา');
+    const links = screen
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]);
+    expect(links).toContainEqual(['แม่แบบทั้งหมด', '/templates']);
+    expect(links).toContainEqual(['เปิดชิ้นต้นแบบ', '/content/src']);
+    expect(links).toContainEqual(['สั่งผลิตจากแม่แบบนี้', '/content/new']);
+    expect(screen.getByRole('button', { name: 'ไม่เอาแบบนี้' })).toBeTruthy();
+  });
+
+  it('shows the story place by place, with what stays and what Claude may change', () => {
+    render(detail());
+    const story = screen.getByRole('region', { name: 'เรื่องทีละหน้า' });
+    const places = within(story).getAllByRole('listitem');
+    expect(places.map((one) => one.textContent)).toEqual([
+      expect.stringContaining('1 · หน้า'),
+      expect.stringContaining('2 · ภาพใกล้'),
+      expect.stringContaining('3 · ป้ายปิดท้าย'),
+    ]);
+    expect(places[0]?.textContent).toContain('Extras?');
+    expect(places[0]?.textContent).toContain('ต้องจ่ายเพิ่มไหม');
+    expect(places[0]?.querySelector('img')?.getAttribute('src')).toBe(
+      workshopSrc(FOLDER, entry('pictures/arms.jpg')),
+    );
+    expect(places[2]?.querySelector('img')).toBeNull();
+    expect(story.textContent).toContain('ล็อกไว้: ลำดับหน้า รูป จังหวะ เพลง');
+    expect(story.textContent).toContain('Claude เปลี่ยนได้: คำในแต่ละหน้า');
+  });
+
+  it('lists the pieces made from it and how many passed review', () => {
+    render(detail());
+    const made = screen.getByRole('region', { name: 'ชิ้นที่ทำจากแม่แบบนี้ (2)' });
+    expect(made.textContent).toContain('ผ่านตรวจ 1 จาก 2');
+    expect(
+      within(made)
+        .getAllByRole('link')
+        .map((link) => [link.getAttribute('aria-label'), link.getAttribute('href')]),
+    ).toEqual([
+      ['เปิดชิ้นงาน ชิ้น m1', '/content/m1'],
+      ['เปิดชิ้นงาน ชิ้น m2', '/content/m2'],
+    ]);
+  });
+
+  it('shows the first picture without a piece, no switch to a reader, and says what is missing', () => {
+    render(
+      detail({
+        source: undefined,
+        made: [],
+        switchAction: undefined,
+        card: { ...worry, use: undefined },
+      }),
+    );
+    expect(screen.getByAltText('ภาพแรกของแม่แบบ ถาม-ตอบราคา').getAttribute('src')).toBe(
+      workshopSrc(FOLDER, entry('pictures/arms.jpg')),
+    );
+    expect(screen.queryByRole('link', { name: 'เปิดชิ้นต้นแบบ' })).toBeNull();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.getByText('ยังไม่ได้บอกว่าใช้เมื่อไหร่')).toBeTruthy();
+    expect(screen.getByText('ยังไม่มีชิ้นที่ทำจากแม่แบบนี้')).toBeTruthy();
+  });
+
+  it("shows the approved piece's picture when it has no clip, and an empty story plainly", () => {
+    render(
+      detail({
+        source: piece('src', 'approved', media({ coverId: 'cover' })),
+        card: { ...worry, on: false, pages: [] },
+      }),
+    );
+    expect(screen.getByAltText('ชิ้นต้นแบบ ถาม-ตอบราคา').getAttribute('src')).toBe(`${FOLDER}/cover`);
+    expect(screen.getByText('ไฟล์แม่แบบนี้ไม่ได้บอกลำดับหน้า')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'เอากลับมาใช้' })).toBeTruthy();
   });
 });
