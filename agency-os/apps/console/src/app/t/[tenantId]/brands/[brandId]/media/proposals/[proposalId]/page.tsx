@@ -6,7 +6,7 @@ import {
   markBudgetProposalAppliedAction,
 } from '../../../../../../../actions';
 import { load, requireApi } from '../../../../../../../../server/request';
-import { Badge, Card } from '../../../../../../../../ui/components';
+import { Badge, Card, CHIP_CLASS, Icon, ICON } from '../../../../../../../../ui/components';
 import { formatDate, formatDateTime } from '../../../../../../../../ui/format';
 import {
   MarkAppliedForm,
@@ -45,8 +45,9 @@ export default async function BudgetProposalPage({
 
   return (
     <div className="space-y-6">
-      <Link href={media} className="text-sm text-muted hover:text-ink">
-        ← โฆษณา
+      <Link href={media} className={CHIP_CLASS}>
+        <Icon path={ICON.back} className="size-4" />
+        โฆษณา
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">

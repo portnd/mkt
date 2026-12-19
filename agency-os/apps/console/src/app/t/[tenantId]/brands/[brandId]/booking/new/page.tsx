@@ -4,7 +4,16 @@ import type { ReactNode } from 'react';
 import { createBookingAction } from '../../../../../../booking-actions';
 import { load, requireApi } from '../../../../../../../server/request';
 import { newBookingQuery } from '../../../../../../../server/booking/view';
-import { Button, Card, EmptyState, Field, INPUT_CLASS } from '../../../../../../../ui/components';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  INPUT_CLASS,
+  CHIP_CLASS,
+  Icon,
+  ICON,
+} from '../../../../../../../ui/components';
 import { formatDay } from '../../../../../../../ui/format';
 import { NewBookingForm } from '../../../../../../../ui/forms/booking-forms';
 
@@ -52,8 +61,9 @@ export default async function NewBookingPage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={base} className="text-muted hover:text-ink">
-          ← กลับไปรายการจอง
+        <Link href={base} className={CHIP_CLASS}>
+          <Icon path={ICON.back} className="size-4" />
+          กลับไปรายการจอง
         </Link>
       </p>
       <Card title="1. เลือกบริการ พื้นที่ และวัน">

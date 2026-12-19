@@ -133,7 +133,7 @@ export default async function ReportsPage({
               className={`rounded px-3 py-1 text-sm ${
                 filter.value === shown.anomalies
                   ? 'bg-ink text-paper'
-                  : 'bg-panel text-ink hover:bg-raised'
+                  : 'bg-panel text-ink transition-colors hover:bg-ink/25'
               }`}
             >
               {filter.label}

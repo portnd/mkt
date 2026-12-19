@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IMAGE_ID, imageFile, VIDEO_ID, videoFile } from '../../test/content-media-fixtures';
-import { listLight, PiecePage, reelPiece, setLight } from './piece-page';
+import { brandLight, listLight, PiecePage, reelPiece, setLight } from './piece-page';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('./room-light', () => ({
@@ -34,6 +34,21 @@ describe('what lights the room', () => {
     expect(listLight([{}, item], '/m')).toEqual({ src: '/m/story', kind: 'image' });
     expect(listLight([{ media: { ...media, coverId: 'cover' } }], '/m')?.src).toBe('/m/cover');
     expect(listLight([{}], '/m')).toBeUndefined();
+  });
+
+  it('behind a brand is its finished work first, else work in hand, never a shelved piece', () => {
+    const piece = (status: string, storyId: string) =>
+      ({ status, media: { ...media, storyId } }) as unknown as Parameters<
+        typeof brandLight
+      >[0][number];
+    expect(brandLight([piece('draft', 'draft'), piece('published', 'live')], '/m')?.src).toBe(
+      '/m/live',
+    );
+    expect(brandLight([piece('archived', 'old'), piece('in_review', 'new')], '/m')?.src).toBe(
+      '/m/new',
+    );
+    expect(brandLight([piece('archived', 'old')], '/m')).toBeUndefined();
+    expect(brandLight([], '/m')).toBeUndefined();
   });
 });
 

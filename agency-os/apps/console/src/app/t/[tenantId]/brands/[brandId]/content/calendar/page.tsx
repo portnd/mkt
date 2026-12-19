@@ -40,7 +40,9 @@ export default async function ContentCalendarPage({
               href={link(period, query.date)}
               aria-current={period === query.period ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${
-                period === query.period ? 'bg-ink text-paper' : 'bg-panel text-ink hover:bg-raised'
+                period === query.period
+                  ? 'bg-ink text-paper'
+                  : 'bg-panel text-ink transition-colors hover:bg-ink/25'
               }`}
             >
               {period === 'week' ? 'สัปดาห์' : 'เดือน'}

@@ -48,10 +48,14 @@
 
 :root {
   color-scheme: dark;
-  /* Pages without a picture of their own sit in a plain dark room. */
-  --room: #1a1917;
+  /*
+   * The room's own colour, for pages with no work to light them: a deep blue, never black (the
+   * founder, 2026-12-20). A brand's pages take its work's colour (--room-brand) and a page with a
+   * picture of its own takes that (--room).
+   */
+  --room-default: #1d407b;
   --reel: clamp(300px, calc(100dvh - 470px), 820px);
-  background: #1a1917;
+  background: var(--room-default);
 }
 
 @layer base {
@@ -65,6 +69,23 @@
   input[type='checkbox'],
   input[type='radio'] {
     accent-color: var(--color-accent);
+  }
+  /*
+   * Whatever can be pressed shows a hand (Tailwind 4 leaves buttons with the arrow). Disabled
+   * controls say so instead.
+   */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  label:has(> input[type='checkbox']:not(:disabled)),
+  label:has(> input[type='radio']:not(:disabled)) {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
   }
   /* A list opened by the system has no room behind it. */
   option {
@@ -87,7 +108,7 @@
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-color: var(--room);
+  background-color: var(--room, var(--room-brand, var(--room-default)));
   transition: background-color 0.6s;
 }
 .room::after {

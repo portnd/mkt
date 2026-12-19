@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { reviewGapDocumentAction } from '../../../../../../../actions';
 import { load, requireApi } from '../../../../../../../../server/request';
-import { Card } from '../../../../../../../../ui/components';
+import { Card, CHIP_CLASS, Icon, ICON } from '../../../../../../../../ui/components';
 import { GapDocumentPreview, SourceQuestions } from '../../../../../../../../ui/feedback-view';
 import { formatDateTime } from '../../../../../../../../ui/format';
 import { GapDocumentReviewForm } from '../../../../../../../../ui/forms/feedback-forms';
@@ -33,8 +33,9 @@ export default async function GapDocumentPage({
 
   return (
     <div className="space-y-6">
-      <Link href={feedback} className="text-sm text-muted hover:text-ink">
-        ← ช่องว่างความรู้
+      <Link href={feedback} className={CHIP_CLASS}>
+        <Icon path={ICON.back} className="size-4" />
+        ช่องว่างความรู้
       </Link>
 
       {document.decision?.outcome === 'changes_requested' &&

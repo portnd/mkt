@@ -42,7 +42,9 @@ export default async function SeoOpportunitiesPage({
               href={`${base}?days=${String(period)}`}
               aria-current={period === days ? 'page' : undefined}
               className={`rounded px-3 py-1 text-sm ${
-                period === days ? 'bg-ink text-paper' : 'bg-panel text-ink hover:bg-raised'
+                period === days
+                  ? 'bg-ink text-paper'
+                  : 'bg-panel text-ink transition-colors hover:bg-ink/25'
               }`}
             >
               {period} วัน

@@ -26,7 +26,10 @@ export default async function HomePage(): Promise<ReactNode> {
       {me.platformOperator ? (
         <div className="mb-4">
           <Card>
-            <Link href="/admin" className="flex items-center justify-between hover:text-muted">
+            <Link
+              href="/admin"
+              className="-m-2 flex items-center justify-between rounded-xl p-2 transition-colors hover:bg-ink/10"
+            >
               <span className="font-medium">ผู้ดูแลแพลตฟอร์ม</span>
               <span className="text-xs text-muted">สร้าง workspace · งบ · เชิญคน</span>
             </Link>
@@ -42,7 +45,7 @@ export default async function HomePage(): Promise<ReactNode> {
               <li key={membership.tenantId}>
                 <Link
                   href={tenantHome(membership)}
-                  className="flex items-center justify-between py-3 hover:text-muted"
+                  className="-mx-3 flex items-center justify-between rounded-xl px-3 py-3 transition-colors hover:bg-ink/10"
                 >
                   <span className="font-medium">{membership.tenantName}</span>
                   <span className="text-xs text-muted">{roleLabel(membership.role)}</span>

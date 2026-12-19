@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { luminance, roomColour } from '../ui/room';
+import { luminance, ROOM_LIGHT, roomColour } from '../ui/room';
 
 /** Tailwind's own palette and plain white or black: colours that know nothing of the theme. */
 const FIXED =
@@ -92,5 +92,23 @@ describe('contrast (WCAG AA for text)', () => {
       expect(look(screen, room)).toBeGreaterThanOrEqual(4.5);
     }
     expect(look(paper, white)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('the room without work', () => {
+  const hex = /--room-default:\s*(#[0-9a-f]{6});/.exec(css)?.[1] ?? '';
+  const [r, g, b] = parse(hex);
+
+  it('is a colour, not black or grey', () => {
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeGreaterThan(40);
+  });
+
+  it('is no brighter than a room lit by work, so every word stays readable on it', () => {
+    expect(luminance([r / 255, g / 255, b / 255])).toBeLessThanOrEqual(ROOM_LIGHT);
+  });
+
+  it('is what the page and the room fall back to', () => {
+    expect(css).toContain('background-color: var(--room, var(--room-brand, var(--room-default)));');
+    expect(css).toContain('background: var(--room-default);');
   });
 });

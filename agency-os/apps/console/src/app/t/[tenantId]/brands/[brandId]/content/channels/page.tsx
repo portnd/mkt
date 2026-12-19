@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { connectChannelsAction, setAutoPostAction } from '../../../../../../actions';
 import { managesPosting } from '../../../../../../../server/content/publishing-access';
 import { load, membershipOf, requireApi } from '../../../../../../../server/request';
-import { Card } from '../../../../../../../ui/components';
+import { Card, CHIP_CLASS, Icon, ICON } from '../../../../../../../ui/components';
 import { ChannelAccounts, PostingProblems } from '../../../../../../../ui/content-publishing';
 import { ChannelConnectForm } from '../../../../../../../ui/forms/channel-connect-form';
 
@@ -28,8 +28,9 @@ export default async function ContentChannelsPage({
 
   return (
     <div className="space-y-6">
-      <Link href={content} className="text-sm text-muted hover:text-ink">
-        ← คอนเทนต์
+      <Link href={content} className={CHIP_CLASS}>
+        <Icon path={ICON.back} className="size-4" />
+        คอนเทนต์
       </Link>
       <Card title="โพสต์อัตโนมัติ">
         <p className="mb-4 max-w-3xl text-sm text-muted">

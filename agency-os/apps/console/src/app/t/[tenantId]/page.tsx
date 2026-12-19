@@ -34,7 +34,7 @@ export default async function BrandsPage({
                   <li key={brand.id}>
                     <Link
                       href={`${here}/brands/${brand.id}`}
-                      className="flex items-center justify-between py-3 hover:text-accent"
+                      className="-mx-3 flex items-center justify-between rounded-xl px-3 py-3 transition-colors hover:bg-ink/10"
                     >
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{brand.name}</span>

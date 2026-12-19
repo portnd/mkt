@@ -8,7 +8,7 @@ import {
   saveWeeklyHoursAction,
 } from '../../../../../../../booking-actions';
 import { load, requireApi } from '../../../../../../../../server/request';
-import { Card, EmptyState } from '../../../../../../../../ui/components';
+import { Card, EmptyState, CHIP_CLASS, Icon, ICON } from '../../../../../../../../ui/components';
 import { formatDateTime } from '../../../../../../../../ui/format';
 import { ActionButton } from '../../../../../../../../ui/forms/action-button';
 import { TimeOffForm, WeeklyHoursForm } from '../../../../../../../../ui/forms/booking-forms';
@@ -42,8 +42,9 @@ export default async function ProviderSchedulePage({
   return (
     <div className="space-y-6">
       <p className="text-sm">
-        <Link href={`${base}/catalogue`} className="text-muted hover:text-ink">
-          ← บริการและผู้ให้บริการ
+        <Link href={`${base}/catalogue`} className={CHIP_CLASS}>
+          <Icon path={ICON.back} className="size-4" />
+          บริการและผู้ให้บริการ
         </Link>
       </p>
       <h2 className="text-lg font-semibold">{provider.displayName}</h2>

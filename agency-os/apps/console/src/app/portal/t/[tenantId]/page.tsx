@@ -32,7 +32,7 @@ export default async function PortalBrandsPage({
             <li key={brand.id}>
               <Link
                 href={portalBrandPath(tenantId, brand.id)}
-                className="flex min-h-14 items-center justify-between gap-3 p-4 font-medium hover:bg-raised"
+                className="flex min-h-14 items-center justify-between gap-3 p-4 font-medium transition-colors hover:bg-ink/10"
               >
                 {brand.name}
                 <Icon path={ICON.next} className="size-6 text-muted" />

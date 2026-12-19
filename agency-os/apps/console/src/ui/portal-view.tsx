@@ -173,7 +173,7 @@ export function PendingList({
         <li key={row.key}>
           <Link
             href={row.href}
-            className="flex items-center gap-3 p-4 hover:bg-raised [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1"
+            className="flex items-center gap-3 p-4 transition-colors hover:bg-ink/10 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1"
           >
             <span className="space-y-1">
               <span className="flex flex-wrap items-center gap-2">

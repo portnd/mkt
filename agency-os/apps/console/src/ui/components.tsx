@@ -7,17 +7,31 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
+/**
+ * What every pressable thing does under the pointer (the founder, 2026-12-20: "hover แล้วไม่มีอะไร
+ * เปลี่ยนเลย"): a hand cursor, a lift and a change you cannot miss, and a press that gives a little.
+ * Nothing moves for people who ask for less motion.
+ */
+export const PRESS =
+  'cursor-pointer transition-[background-color,color,border-color,box-shadow,translate,scale] ' +
+  'duration-150 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/40 active:translate-y-0 ' +
+  'active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-colors';
+
+/** A light button lights up further; an outlined one fills in, so its words turn dark. */
+const FILLS = 'hover:border-ink hover:bg-ink hover:text-paper';
+
 const BUTTON_BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-base font-semibold ' +
-  'transition-colors ' +
-  'disabled:cursor-not-allowed disabled:opacity-60';
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 text-base font-semibold ${PRESS} ` +
+  'disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-none';
 
 const BUTTON_VARIANTS: Readonly<Record<ButtonVariant, string>> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-strong',
-  secondary: 'border border-ink/45 text-ink hover:border-ink hover:bg-raised',
-  danger: 'bg-bad text-paper hover:opacity-90',
+  primary:
+    'bg-accent text-on-accent hover:bg-accent-strong hover:ring-4 hover:ring-accent/35 ' +
+    'disabled:hover:ring-0',
+  secondary: `border border-ink/45 text-ink ${FILLS}`,
+  danger: 'bg-bad text-paper hover:ring-4 hover:ring-bad/40',
   // The quiet one still has an edge: nothing pressable is bare text (ADR 0057).
-  ghost: 'border border-line text-ink hover:border-ink hover:bg-raised',
+  ghost: `border border-line text-ink ${FILLS}`,
 };
 
 export function buttonClass(variant: ButtonVariant = 'primary'): string {
@@ -31,15 +45,15 @@ export function buttonClass(variant: ButtonVariant = 'primary'): string {
  */
 export const GO_CLASS =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-ink/35 px-4 ' +
-  'font-medium text-ink transition-colors hover:border-ink hover:bg-raised';
+  `font-medium text-ink ${PRESS} ${FILLS}`;
 
 export const CHIP_CLASS =
   'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm ' +
-  'text-ink transition-colors hover:border-ink hover:bg-raised';
+  `text-ink ${PRESS} ${FILLS}`;
 
 export const ROUND_CLASS =
   'grid size-11 shrink-0 place-items-center rounded-full border border-ink/35 bg-raised ' +
-  'text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper';
+  `text-ink ${PRESS} ${FILLS}`;
 
 /** A round arrow that cannot go anywhere: there, but plainly out of use. */
 export const ROUND_OFF_CLASS =
@@ -93,9 +107,14 @@ export function Icon({
 
 /** One word in a row of links: the open one is bright, the rest wait. */
 export const rowLink = (current: boolean): string =>
-  `flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap focus-visible:-outline-offset-3 ${
+  `-mx-2.5 flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 whitespace-nowrap transition-colors focus-visible:-outline-offset-3 hover:bg-ink/10 ${
     current ? 'font-semibold text-ink' : 'text-muted hover:text-ink'
   }`;
+
+/** A word in the top bar: as quiet as a row link, and it shows the same pill under the pointer. */
+export const BAR_LINK =
+  '-mx-2.5 inline-flex min-h-11 cursor-pointer items-center rounded-full px-2.5 text-muted ' +
+  'transition-colors hover:bg-ink/10 hover:text-ink';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;

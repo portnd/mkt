@@ -137,7 +137,7 @@ export function IdeaPicker({
               {ORDER_BASES.map((value) => (
                 <label
                   key={value}
-                  className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 whitespace-nowrap text-ink hover:bg-raised has-checked:bg-accent has-checked:font-semibold has-checked:text-on-accent has-focus-visible:ring-2 has-focus-visible:ring-accent/40 max-sm:grow"
+                  className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 whitespace-nowrap text-ink transition-colors hover:bg-ink/25 has-checked:bg-accent has-checked:font-semibold has-checked:text-on-accent has-focus-visible:ring-2 has-focus-visible:ring-accent/40 max-sm:grow"
                 >
                   <input
                     type="radio"
