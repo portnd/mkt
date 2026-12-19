@@ -3,11 +3,14 @@
 // node engine/fetch.mjs --keep <folder>       Keeps a folder's files for the next order (setup.mjs does this).
 // The copies are kept by their SHA-256 in WORKSHOP_CACHE, or ~/.cache/agency-workshop, and checked when used.
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
 
 export const LIST = '.workshop.json';
 /** The most files one request may say it keeps; the API refuses more. */
@@ -116,16 +119,34 @@ export function prune(cache, days = 30, now = Date.now()) {
   return gone;
 }
 
+/** Asks the workshop address for its ZIP; the answer's HTTP status. curl writes the archive to `zip`. */
+async function ask(url, zip, have) {
+  const post = have
+    ? [
+        '-X',
+        'POST',
+        '-H',
+        'content-type: application/json',
+        '--data-binary',
+        JSON.stringify({ have }),
+      ]
+    : [];
+  const { stdout } = await run(
+    'curl',
+    ['-sS', '--proto', '=https,http', '-o', zip, '-w', '%{http_code}', ...post, '--url', url],
+    { maxBuffer: 1 << 16 },
+  );
+  return Number(stdout.trim());
+}
+
 async function download(url, have, zip) {
   // POST names what this computer keeps; an API without it answers the whole folder to GET
-  let r = await fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ have }),
-  });
-  if (r.status === 404 && have.length) r = await fetch(url);
-  if (!r.ok) throw new Error(`the workshop answered ${r.status}: ask for a new address`);
-  fs.writeFileSync(zip, Buffer.from(await r.arrayBuffer()));
+  let status = await ask(url, zip, have);
+  if (status === 404 && have.length) status = await ask(url, zip, null);
+  if (status < 200 || status > 299) {
+    fs.rmSync(zip, { force: true });
+    throw new Error(`the workshop answered ${status}: ask for a new address`);
+  }
 }
 
 const unzip = (zip, folder) => {

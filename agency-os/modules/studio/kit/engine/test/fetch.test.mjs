@@ -148,3 +148,28 @@ test('no order is laid out on a nearly full disk', () => {
   assert.throws(() => roomFor(here, 15, () => 9.5), /9\.5 GB free, under 15 GB.*ดิสก์ใกล้เต็ม/);
   assert.doesNotThrow(() => roomFor(here, 15, () => 40));
 });
+
+test('an address the workshop refuses is an error, an old API without POST is asked by GET, and no ZIP is left', async () => {
+  const methods = [];
+  const server = http.createServer((req, res) => {
+    methods.push(req.method);
+    req.resume();
+    req.on('end', () => res.writeHead(req.url.endsWith('/gone') ? 410 : 404).end('no'));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${server.address().port}/v1/public/workshop`;
+  try {
+    const cache = temp(),
+      folder = temp();
+    await assert.rejects(lay(`${at}/gone`, folder, cache), /answered 410: ask for a new address/);
+    assert.ok(!fs.existsSync(path.join(folder, '.workshop.zip')));
+    fs.mkdirSync(path.join(cache, 'files'), { recursive: true });
+    fs.writeFileSync(path.join(cache, 'files', sha('kept')), 'kept');
+    methods.length = 0;
+    await assert.rejects(lay(`${at}/old`, temp(), cache), /answered 404/);
+    assert.deepEqual(methods, ['POST', 'GET']);
+    await assert.rejects(lay('file:///etc/hosts', temp(), cache), /./);
+  } finally {
+    server.close();
+  }
+});
