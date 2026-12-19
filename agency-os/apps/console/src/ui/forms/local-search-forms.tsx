@@ -22,7 +22,7 @@ import {
   VERDICTS,
 } from '../../server/actions/local-search-inputs';
 import type { Location, LocalGeoView, ReviewRequest } from '../../server/api/local-search-client';
-import { Button, describedBy, Field, INPUT_CLASS } from '../components';
+import { Button, describedBy, Field, FILE_INPUT_CLASS, INPUT_CLASS } from '../components';
 import {
   ASSISTANT_LABELS,
   CHANNEL_LABELS,
@@ -288,7 +288,13 @@ export function ReviewImportForm({
         error={fieldError(state, 'locationId')}
       />
       <Field id="import-file" label="ไฟล์ CSV" hint="ต้องมีคอลัมน์ rating และ date" error={undefined}>
-        <input id="import-file" type="file" accept=".csv,text/csv" onChange={readFile} />
+        <input
+          id="import-file"
+          type="file"
+          accept=".csv,text/csv"
+          onChange={readFile}
+          className={FILE_INPUT_CLASS}
+        />
       </Field>
       <Field id="import-csv" label="ข้อมูลรีวิว (CSV)" error={csvError}>
         <textarea

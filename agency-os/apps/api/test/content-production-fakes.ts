@@ -137,6 +137,8 @@ export function fakeContentWorkshop() {
     next: undefined as { ok: false; error: AppError } | undefined,
     /** Whether a ticket opens. */
     valid: true,
+    /** Whether the stored copy of a picture or clip is lost. */
+    lost: false,
     received: '',
   };
   const answer = <T>(method: keyof ContentWorkshopPort, args: unknown[], value: T) => {
@@ -163,6 +165,24 @@ export function fakeContentWorkshop() {
         expiresAt,
       }),
     readText: (...args) => answer('readText', args, { path: file.path, sha256: SHA, text: '# x' }),
+    media: (...args) =>
+      answer('media', args, {
+        path: 'raw/shop.mp4',
+        byteSize: 10,
+        sha256: SHA,
+        contentType: 'video/mp4',
+        open: (range?: { start: number; end: number }) =>
+          Promise.resolve(
+            port.lost
+              ? undefined
+              : (async function* () {
+                  await Promise.resolve();
+                  yield Buffer.from('0123456789'.slice(range?.start ?? 0, (range?.end ?? 9) + 1));
+                })(),
+          ),
+      }),
+    remove: (...args) => answer('remove', args, undefined),
+    move: (...args) => answer('move', args, { ...file, path: 'templates-off/a.json' }),
     open: (...args) =>
       port.valid
         ? answer('open', args, {

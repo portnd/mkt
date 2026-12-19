@@ -30,6 +30,9 @@ export function createContentWorkshopAdapter(
       createDownload: unavailable,
       createUpload: unavailable,
       readText: unavailable,
+      media: unavailable,
+      remove: unavailable,
+      move: unavailable,
       open: () => Promise.resolve(undefined),
       acceptUpload: () => Promise.resolve(undefined),
     };
@@ -39,6 +42,7 @@ export function createContentWorkshopAdapter(
     tenantId: scope.tenantId,
     brandId: brandId as BrandId,
   });
+  const actorOf = (scope: TenantAccessScope) => ({ type: 'user' as const, id: scope.userId });
   const address = (token: string) => new URL(`${WORKSHOP_PATH}/${token}`, publicUrl).href;
 
   return {
@@ -83,6 +87,17 @@ export function createContentWorkshopAdapter(
     },
 
     readText: async (scope, brandId, path) => service.read({ ...brand(scope, brandId), path }),
+
+    media: async (scope, brandId, path) => service.media({ ...brand(scope, brandId), path }),
+
+    remove: async (scope, brandId, file) =>
+      service.remove({ ...brand(scope, brandId), actor: actorOf(scope), ...file }),
+
+    move: async (scope, brandId, move) =>
+      map(
+        await service.move({ ...brand(scope, brandId), actor: actorOf(scope), ...move }),
+        ({ path, byteSize, sha256 }) => ({ path, byteSize, sha256 }),
+      ),
 
     async open(token, have) {
       const holder = tickets.openDownload(token);

@@ -1476,6 +1476,15 @@ export interface WorkshopFileDto {
   readonly sha256: string;
 }
 
+export interface WorkshopMediaDto extends WorkshopFileDto {
+  readonly contentType: string;
+  /** The bytes in [start, end], or the whole file; undefined when the stored copy is lost. */
+  open(range?: {
+    readonly start: number;
+    readonly end: number;
+  }): Promise<AsyncIterable<Uint8Array> | undefined>;
+}
+
 /** The brands' workshops (ADR 0063): the folder that travels with every order. */
 export interface ContentWorkshopPort {
   describe(
@@ -1520,6 +1529,24 @@ export interface ContentWorkshopPort {
   ): Promise<
     Result<{ readonly path: string; readonly sha256: string; readonly text: string }, AppError>
   >;
+  /** A picture, clip or song of the brand's workshop, to see or hear (ADR 0067). */
+  media(
+    scope: TenantAccessScope,
+    brandId: string,
+    path: string,
+  ): Promise<Result<WorkshopMediaDto, AppError>>;
+  /** Takes a file out for good, when it is still the one with this SHA-256 (ADR 0067). */
+  remove(
+    scope: TenantAccessScope,
+    brandId: string,
+    file: { readonly path: string; readonly sha256: string },
+  ): Promise<Result<void, AppError>>;
+  /** Puts a file in another place without sending its bytes again (ADR 0067). */
+  move(
+    scope: TenantAccessScope,
+    brandId: string,
+    move: { readonly from: string; readonly to: string; readonly sha256: string },
+  ): Promise<Result<WorkshopFileDto, AppError>>;
   /**
    * Undefined when the ticket is forged, damaged or expired. Files whose SHA-256 is in `have` are
    * left out of the ZIP; its `.workshop.json` lists them all.

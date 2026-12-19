@@ -1,6 +1,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { checkWorkshopPath, MAX_WORKSHOP_PATH_CHARS } from './workshop.js';
+import {
+  checkWorkshopPath,
+  MAX_WORKSHOP_PATH_CHARS,
+  workshopExtension,
+  workshopMediaType,
+} from './workshop.js';
 
 const reason = (path: string) => {
   const allowed = checkWorkshopPath(path);
@@ -64,5 +69,37 @@ describe('checkWorkshopPath', () => {
         expect(path.split('/').every((part) => part !== '' && !part.startsWith('.'))).toBe(true);
       }),
     );
+  });
+});
+
+describe('workshopMediaType', () => {
+  it.each([
+    ['pictures/hand.jpg', 'image/jpeg'],
+    ['raw/a.jpeg', 'image/jpeg'],
+    ['pictures/hand-cut.png', 'image/png'],
+    ['raw/shop.mp4', 'video/mp4'],
+    ['raw/shop.mov', 'video/quicktime'],
+    ['music/371.mp3', 'audio/mpeg'],
+    ['music/a.m4a', 'audio/mp4'],
+  ])('serves %s as %s', (path, type) => {
+    expect(workshopMediaType(path)).toBe(type);
+  });
+
+  it.each(['STANDARD.md', 'pictures/library.json', 'worlds/a.js', 'fonts/a.woff2', 'a.JPG', 'jpg'])(
+    'serves %s as no picture, clip or song',
+    (path) => {
+      expect(workshopMediaType(path)).toBeUndefined();
+    },
+  );
+});
+
+describe('workshopExtension', () => {
+  it.each([
+    ['templates/a.json', '.json'],
+    ['templates-off/every-nail.json', '.json'],
+    ['a.b/c', ''],
+    ['noext', ''],
+  ])('reads %s as %j', (path, extension) => {
+    expect(workshopExtension(path)).toBe(extension);
   });
 });

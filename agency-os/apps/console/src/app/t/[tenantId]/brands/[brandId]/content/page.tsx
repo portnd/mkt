@@ -85,6 +85,14 @@ export default async function ContentPage({
             <Icon path={ICON.calendar} className="size-4" />
             ปฏิทิน
           </Link>
+          <Link href={`${base}/library`} className={`${buttonClass('ghost')} max-lg:hidden`}>
+            <Icon path={ICON.picture} className="size-4" />
+            คลังรูปและวิดีโอ
+          </Link>
+          <Link href={`${base}/templates`} className={`${buttonClass('ghost')} max-lg:hidden`}>
+            <Icon path={ICON.template} className="size-4" />
+            แม่แบบ
+          </Link>
           {permissions.includes('content.write') ? (
             <Link href={`${base}/new`} className={buttonClass('secondary')}>
               สั่งผลิตชิ้นใหม่
@@ -135,6 +143,14 @@ export default async function ContentPage({
         <Link href={`${base}/calendar`} className={`${CHIP_CLASS} sm:hidden`}>
           <Icon path={ICON.calendar} className="size-4" />
           ปฏิทิน
+        </Link>
+        <Link href={`${base}/library`} className={`${CHIP_CLASS} lg:hidden`}>
+          <Icon path={ICON.picture} className="size-4" />
+          คลังรูปและวิดีโอ
+        </Link>
+        <Link href={`${base}/templates`} className={`${CHIP_CLASS} lg:hidden`}>
+          <Icon path={ICON.template} className="size-4" />
+          แม่แบบ
         </Link>
         <Link href={`${base}?status=archived`} className={CHIP_CLASS}>
           ดูงานที่เก็บเข้าคลัง

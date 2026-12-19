@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition, type ReactNode } from 'react';
 import { IDLE, type FormState } from '../../server/actions/form-state';
 import type { ContentMediaFile, MediaOrigin } from '../../server/api/content-media-client';
-import { Button, EmptyState, INPUT_CLASS } from '../components';
+import { Button, EmptyState, FILE_INPUT_CLASS, INPUT_CLASS } from '../components';
 import { MediaFigure, originLabel } from '../content-media';
 import { FormNotice } from './form-notice';
 
@@ -148,7 +148,7 @@ export function ContentMediaForm({
             multiple
             accept={ACCEPTED}
             disabled={pending}
-            className={INPUT_CLASS}
+            className={FILE_INPUT_CLASS}
           />
         </label>
         <label className="text-sm text-ink">

@@ -18,6 +18,8 @@ import {
   MAX_WORKSHOP_TEXT_BYTES,
   MAX_WORKSHOP_FILE_BYTES,
   MAX_WORKSHOP_FILES,
+  workshopExtension,
+  workshopMediaType,
   type WorkshopFile,
 } from '../domain/workshop.js';
 import type { AssetRef, MediaArchiver, MediaStore } from './media-ports.js';
@@ -43,6 +45,20 @@ export interface WorkshopText {
   readonly path: string;
   readonly sha256: string;
   readonly text: string;
+}
+
+/** A picture, clip or song of a workshop, to be seen or heard by a person. */
+export interface WorkshopMedia {
+  readonly path: string;
+  readonly sha256: string;
+  /** At most MAX_WORKSHOP_FILE_BYTES, as every workshop file. */
+  readonly byteSize: number;
+  readonly contentType: string;
+  /** The bytes in [start, end], or the whole file; undefined when the stored copy is lost. */
+  open(range?: {
+    readonly start: number;
+    readonly end: number;
+  }): Promise<AsyncIterable<Uint8Array> | undefined>;
 }
 
 export interface WorkshopArchive {
@@ -79,6 +95,37 @@ export interface WorkshopService {
   ): Promise<Result<void, AppError>>;
   /** A text file of the brand as it is now, to add lines to: `NOT_FOUND` when there is none. */
   read(ref: BrandRef & { readonly path: string }): Promise<Result<WorkshopText, AppError>>;
+  /**
+   * A picture, clip or song of the brand as it is now, for the team to see or hear (ADR 0067).
+   * `VALIDATION_FAILED` `not_media` for any other file, `NOT_FOUND` when there is none.
+   */
+  media(ref: BrandRef & { readonly path: string }): Promise<Result<WorkshopMedia, AppError>>;
+  /**
+   * Takes a file out of the workshop for good, its bytes included (ADR 0067). `sha256` is the file
+   * as the person last saw it: `CONFLICT` `workshop_file_changed` when it changed meanwhile,
+   * `NOT_FOUND` when it is gone. Only what is named goes: a picture's cut-out is a file of its own.
+   */
+  remove(
+    command: BrandRef & {
+      readonly actor: Actor;
+      readonly path: string;
+      readonly sha256: string;
+    },
+  ): Promise<Result<void, AppError>>;
+  /**
+   * Puts a file in another place without its bytes being sent again, e.g. a template the team
+   * switched off, from `templates/` to `templates-off/` (ADR 0067). The file keeps its extension.
+   * `CONFLICT` `workshop_file_changed` as for `remove`, and `workshop_file_exists` when the place
+   * is taken.
+   */
+  move(
+    command: BrandRef & {
+      readonly actor: Actor;
+      readonly from: string;
+      readonly to: string;
+      readonly sha256: string;
+    },
+  ): Promise<Result<WorkshopFile, AppError>>;
   /**
    * The house studio and the brand's files as one folder in a ZIP, with `.workshop.json` listing
    * every file of the folder (`path`, `sha256`, `byteSize`). Files whose SHA-256 is in `have` are
@@ -182,6 +229,118 @@ export function createWorkshopService(deps: {
       const chunks: Uint8Array[] = [];
       for await (const chunk of body) chunks.push(chunk);
       return ok({ path, sha256: file.sha256, text: Buffer.concat(chunks).toString('utf8') });
+    },
+
+    async media({ path, ...ref }) {
+      const contentType = workshopMediaType(path);
+      if (contentType === undefined) {
+        return err(
+          new AppError('VALIDATION_FAILED', 'Only pictures, clips and songs are shown', {
+            details: { field: 'path', reason: 'not_media' },
+          }),
+        );
+      }
+      const found = await filesOf(ref);
+      if (!found.ok) return found;
+      const file = found.value.find((there) => there.path === path);
+      if (file === undefined) return err(new AppError('NOT_FOUND', 'No such file in the workshop'));
+      const { sha256, byteSize } = file;
+      return ok({
+        path,
+        sha256,
+        byteSize,
+        contentType,
+        open: (range) => deps.store.open(keyOf(file), range),
+      });
+    },
+
+    async remove({ actor, path, sha256, ...ref }) {
+      const allowed = checkWorkshopPath(path);
+      if (!allowed.ok) return allowed;
+      if (!(await deps.brands.brandExists(ref))) {
+        return err(new AppError('NOT_FOUND', 'Brand not found'));
+      }
+      const removed = await deps.uow.run(
+        { tenantId: ref.tenantId },
+        async (tx): Promise<Result<WorkshopFile, AppError>> => {
+          // The same lock as a save, so what was checked is what goes.
+          await tx.media.lockLibrary();
+          const there = (await tx.workshop.list(ref.brandId)).find((file) => file.path === path);
+          if (there === undefined) {
+            return err(new AppError('NOT_FOUND', 'No such file in the workshop'));
+          }
+          const conflict = changed(path, there, sha256);
+          if (conflict !== undefined) return err(conflict);
+          await tx.workshop.remove(there);
+          expectOk(
+            await tx.effects.audit({
+              occurredAt: deps.clock.now(),
+              actor,
+              action: 'content.workshop_file_removed',
+              target: { type: 'workshop_file', id: there.id },
+              metadata: { brandId: there.brandId, path, bytes: there.byteSize },
+            }),
+          );
+          return ok(there);
+        },
+      );
+      if (!removed.ok) return removed;
+      // After the commit, as for a replaced file.
+      await deps.store.remove(keyOf(removed.value));
+      return ok(undefined);
+    },
+
+    async move({ actor, from, to, sha256, ...ref }) {
+      for (const path of [from, to]) {
+        const allowed = checkWorkshopPath(path);
+        if (!allowed.ok) return allowed;
+      }
+      if (from === to || workshopExtension(from) !== workshopExtension(to)) {
+        return err(
+          new AppError('VALIDATION_FAILED', 'A file moves to another place with its own type', {
+            details: { field: 'to', reason: from === to ? 'same_place' : 'type_changed' },
+          }),
+        );
+      }
+      if (!(await deps.brands.brandExists(ref))) {
+        return err(new AppError('NOT_FOUND', 'Brand not found'));
+      }
+      return deps.uow.run({ tenantId: ref.tenantId }, async (tx) => {
+        await tx.media.lockLibrary();
+        const files = await tx.workshop.list(ref.brandId);
+        const there = files.find((file) => file.path === from);
+        if (there === undefined) {
+          return err(new AppError('NOT_FOUND', 'No such file in the workshop'));
+        }
+        const conflict = changed(from, there, sha256);
+        if (conflict !== undefined) return err(conflict);
+        if (files.some((file) => file.path === to)) {
+          return err(
+            new AppError('CONFLICT', 'Another file is in that place', {
+              details: { reason: 'workshop_file_exists', path: to },
+            }),
+          );
+        }
+        // The same id: the bytes are kept under it, so nothing is copied and nothing can be lost.
+        const moved: WorkshopFile = {
+          ...there,
+          path: to,
+          savedBy: actor,
+          savedAt: deps.clock.now(),
+        };
+        await tx.workshop.remove(there);
+        await tx.workshop.insert(moved);
+        expectOk(
+          await tx.effects.audit({
+            occurredAt: moved.savedAt,
+            actor,
+            action: 'content.workshop_file_moved',
+            target: { type: 'workshop_file', id: moved.id },
+            metadata: { brandId: moved.brandId, from, to },
+          }),
+        );
+        return ok(moved);
+      });
     },
 
     async save({ actor, path, body, expectedSha256, replaces, ...ref }) {

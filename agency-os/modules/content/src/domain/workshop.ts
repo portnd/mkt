@@ -56,3 +56,25 @@ export function checkWorkshopPath(path: string): Result<void, AppError> {
   }
   return ok(undefined);
 }
+
+const MEDIA_TYPES: Readonly<Record<string, string>> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+};
+
+/**
+ * The type a picture, clip or song of a workshop is served as, for a person to look at or listen
+ * to; undefined for any other file, which is read as text or not at all.
+ */
+export function workshopMediaType(path: string): string | undefined {
+  const extension = /\.([a-z0-9]+)$/.exec(path)?.[1];
+  return extension === undefined ? undefined : MEDIA_TYPES[extension];
+}
+
+/** The extension, lower case as the path has it; a file keeps it when it moves. */
+export const workshopExtension = (path: string): string => /\.[^./]+$/.exec(path)?.[0] ?? '';

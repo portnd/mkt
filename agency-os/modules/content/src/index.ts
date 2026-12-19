@@ -217,6 +217,7 @@ export {
   type HouseFile,
   type Workshop,
   type WorkshopArchive,
+  type WorkshopMedia,
   type WorkshopText,
   type WorkshopService,
 } from './application/workshop-service.js';

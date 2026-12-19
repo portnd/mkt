@@ -9159,6 +9159,163 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    /**
+     * Take a file out of a brand's workshop for good
+     * @description Its bytes go too, and it cannot be undone. `sha256` is the file as the person last saw it: 409 `workshop_file_changed` when it changed meanwhile, 404 when it is gone. Only the named file goes: a picture and its cut-out are two calls. 400 `path_reserved` for `engine/` and `guide/`.
+     */
+    delete: {
+      parameters: {
+        query: {
+          /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+          path: string;
+          sha256: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file/bytes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A picture, clip or song of a brand's workshop
+     * @description For the team to see or hear what the workshop holds: pictures (jpg, png), clips (mp4, mov) and songs (mp3, m4a), each at most 50 MB. Supports one `Range`, which players need. With `sha256`, 409 `workshop_file_changed` when the file is no longer that one, and the browser may keep the answer. 400 `not_media` for any other file.
+     */
+    get: {
+      parameters: {
+        query: {
+          /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+          path: string;
+          sha256?: string;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+        /** @description Default Response */
+        206: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+        /** @description Default Response */
+        304: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+        /** @description Default Response */
+        416: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': unknown;
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file/move': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Put a file of a brand's workshop in another place
+     * @description Without sending its bytes again, e.g. a template the team switched off, from `templates/` to `templates-off/`, where no worker uses it. The file keeps its type. 409 `workshop_file_changed` when it is no longer the file with `sha256`, `workshop_file_exists` when another file is at `to`; 400 `same_place`, `type_changed`, `path_invalid` or `path_reserved`.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+            from: string;
+            sha256: string;
+            /** @description Where the file lies in the folder, e.g. `pictures/hand.jpg` */
+            to: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              byteSize: number;
+              path: string;
+              sha256: string;
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;

@@ -7,6 +7,7 @@ import * as content from '../server/actions/content-handlers';
 import { reviewContentMedia, setContentMedia } from '../server/actions/content-media-handlers';
 import * as production from '../server/actions/content-production-handlers';
 import * as publishing from '../server/actions/content-publishing-handlers';
+import * as workshop from '../server/actions/content-workshop-handlers';
 import * as feedback from '../server/actions/feedback-handlers';
 import * as growth from '../server/actions/growth-handlers';
 import * as insight from '../server/actions/insight-handlers';
@@ -1004,5 +1005,49 @@ export async function requestPerformanceRunAction(
 ): Promise<FormState> {
   return finish(
     await research.requestPerformanceRun(await requireApi('/'), tenantId, brandId, form),
+  );
+}
+
+// A brand's workshop, curated by the team (ADR 0067).
+
+export async function findWorkshopUsesAction(
+  tenantId: string,
+  brandId: string,
+  path: string,
+): Promise<workshop.UsesAnswer> {
+  return workshop.findUses(await requireApi('/'), tenantId, brandId, path);
+}
+
+export async function removeWorkshopFilesAction(
+  tenantId: string,
+  brandId: string,
+  files: readonly { readonly path: string; readonly sha256: string }[],
+): Promise<FormState> {
+  return finish(await workshop.removeFiles(await requireApi('/'), tenantId, brandId, files));
+}
+
+export async function recordWorkshopAddedAction(
+  tenantId: string,
+  brandId: string,
+  added: {
+    readonly folder: 'raw' | 'music';
+    readonly names: readonly string[];
+    readonly source: unknown;
+  },
+): Promise<FormState> {
+  return finish(await workshop.recordAdded(await requireApi('/'), tenantId, brandId, added));
+}
+
+export async function switchTemplateAction(
+  tenantId: string,
+  brandId: string,
+  name: string,
+  sha256: string,
+  on: boolean,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await workshop.switchTemplate(await requireApi('/'), tenantId, brandId, name, sha256, on),
   );
 }

@@ -10,6 +10,7 @@ import {
   createContentProductionClient,
   type ContentProductionClient,
 } from './content-production-client';
+import { createContentWorkshopClient, type ContentWorkshopClient } from './content-workshop-client';
 import {
   createContentPublishingClient,
   type ContentPublishingClient,
@@ -391,6 +392,8 @@ export interface ApiClient {
   readonly contentMedia: ContentMediaClient;
   readonly contentProduction: ContentProductionClient;
   readonly contentPublishing: ContentPublishingClient;
+  /** A brand's workshop (ADR 0063, ADR 0067): the files every order brings along. */
+  readonly contentWorkshop: ContentWorkshopClient;
   /** Local Search (ADR 0050): listings, own reviews, replies, requests, area pages, GEO. */
   readonly localSearch: LocalSearchClient;
   /** Content items of a brand, newest first; without a status, everything but archived. */
@@ -652,6 +655,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }),
     contentProduction: createContentProductionClient(client),
     contentPublishing: createContentPublishingClient(client),
+    contentWorkshop: createContentWorkshopClient(client, {
+      baseUrl,
+      accessToken: options.accessToken,
+      fetch: options.fetch,
+    }),
     localSearch: createLocalSearchClient(client),
 
     async me(): Promise<Me> {

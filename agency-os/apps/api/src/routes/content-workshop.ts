@@ -5,6 +5,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
 import { access, requireTenantScope } from '../http/access.js';
+import { parseByteRange } from '../http/byte-range.js';
 import { WORKSHOP_PATH } from '../http/upload-path.js';
 import type { ContentWorkshopPort } from '../ports.js';
 
@@ -17,6 +18,8 @@ const path = z
   .describe('Where the file lies in the folder, e.g. `pictures/hand.jpg`');
 const fileView = z.object({ path: z.string(), byteSize: z.number().int(), sha256: z.string() });
 const ticketParams = z.object({ ticket: z.string().regex(/^[A-Za-z0-9_-]{100,400}$/) });
+/** A page of a workshop shows hundreds of pictures, so they have a budget of their own. */
+const FILE_READS_PER_MINUTE = 1_500;
 
 /**
  * A brand's workshop (ADR 0063): the folder every worker starts from. The signed-in person gets
@@ -154,6 +157,133 @@ export const contentWorkshopRoutes: FastifyPluginCallbackZod<{
           requireTenantScope(request.principal),
           request.params.brandId,
           request.query.path,
+        ),
+      ),
+  );
+
+  app.get(
+    `${base}/file/bytes`,
+    {
+      config: {
+        access: access.tenant('content.draft.read'),
+        rateLimit: { max: FILE_READS_PER_MINUTE, timeWindow: 60_000 },
+      },
+      schema: {
+        summary: "A picture, clip or song of a brand's workshop",
+        description:
+          'For the team to see or hear what the workshop holds: pictures (jpg, png), clips (mp4, ' +
+          'mov) and songs (mp3, m4a), each at most 50 MB. Supports one `Range`, which players ' +
+          'need. With `sha256`, 409 `workshop_file_changed` when the file is no longer that one, ' +
+          'and the browser may keep the answer. 400 `not_media` for any other file.',
+        tags: ['content'],
+        params: brandParams,
+        querystring: z.object({ path, sha256: sha256.optional() }),
+        response: { 200: z.unknown(), 206: z.unknown(), 304: z.unknown(), 416: z.unknown() },
+      },
+    },
+    async (request, reply) => {
+      const { path: wanted, sha256: seen } = request.query;
+      const file = unwrap(
+        await workshop.media(requireTenantScope(request.principal), request.params.brandId, wanted),
+      );
+      if (seen !== undefined && seen !== file.sha256) {
+        throw new AppError('CONFLICT', 'The file changed since the page was opened', {
+          details: { reason: 'workshop_file_changed', path: wanted, current: file.sha256 },
+        });
+      }
+      const tag = `"${file.sha256}"`;
+      if (request.headers['if-none-match'] === tag) {
+        return reply.code(304).header('etag', tag).send();
+      }
+      const range = parseByteRange(request.headers.range, file.byteSize);
+      void reply.header('accept-ranges', 'bytes');
+      if (range.kind === 'unsatisfiable') {
+        return reply
+          .code(416)
+          .header('content-range', `bytes */${String(file.byteSize)}`)
+          .send();
+      }
+      const part = range.kind === 'part' ? { start: range.start, end: range.end } : undefined;
+      const body = await file.open(part);
+      if (body === undefined) {
+        throw new AppError('INTERNAL', 'The stored file is missing; save it again');
+      }
+      if (part !== undefined) {
+        void reply
+          .code(206)
+          .header(
+            'content-range',
+            `bytes ${String(part.start)}-${String(part.end)}/${String(file.byteSize)}`,
+          );
+      }
+      return (
+        reply
+          .type(file.contentType)
+          .header('content-length', part === undefined ? file.byteSize : part.end - part.start + 1)
+          .header('etag', tag)
+          // Asked by its SHA-256 the bytes never change; by their place alone they may.
+          .header(
+            'cache-control',
+            seen === undefined ? 'private, no-cache' : 'private, max-age=86400, immutable',
+          )
+          .send(Readable.from(body))
+      );
+    },
+  );
+
+  app.delete(
+    `${base}/file`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: "Take a file out of a brand's workshop for good",
+        description:
+          'Its bytes go too, and it cannot be undone. `sha256` is the file as the person last ' +
+          'saw it: 409 `workshop_file_changed` when it changed meanwhile, 404 when it is gone. ' +
+          'Only the named file goes: a picture and its cut-out are two calls. 400 `path_reserved` ' +
+          'for `engine/` and `guide/`.',
+        tags: ['content'],
+        params: brandParams,
+        querystring: z.strictObject({ path, sha256 }),
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      unwrap(
+        await workshop.remove(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.query,
+        ),
+      );
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    `${base}/file/move`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: "Put a file of a brand's workshop in another place",
+        description:
+          'Without sending its bytes again, e.g. a template the team switched off, from ' +
+          '`templates/` to `templates-off/`, where no worker uses it. The file keeps its type. ' +
+          '409 `workshop_file_changed` when it is no longer the file with `sha256`, ' +
+          '`workshop_file_exists` when another file is at `to`; 400 `same_place`, ' +
+          '`type_changed`, `path_invalid` or `path_reserved`.',
+        tags: ['content'],
+        params: brandParams,
+        body: z.strictObject({ from: path, to: path, sha256 }),
+        response: { 200: fileView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await workshop.move(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body,
         ),
       ),
   );

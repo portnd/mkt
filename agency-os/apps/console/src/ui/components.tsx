@@ -68,6 +68,9 @@ export const ICON = {
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   clock: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   power: 'M12 3v8M6.5 6.5a8 8 0 1 0 11 0',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  picture: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01',
+  template: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
 } as const;
 
 export function Icon({
@@ -107,6 +110,16 @@ export function Button({ variant = 'primary', className, type, ...rest }: Button
     />
   );
 }
+
+/**
+ * A file picker: its "choose files" part is a real bordered pill at least 44 px tall, so it never
+ * reads as a text field (ADR 0057).
+ */
+export const FILE_INPUT_CLASS =
+  'block w-full text-base text-muted cursor-pointer ' +
+  'file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-full file:border file:border-solid ' +
+  'file:border-ink/45 file:bg-raised file:px-5 file:py-2 file:text-base file:font-semibold ' +
+  'file:text-ink hover:file:border-ink disabled:cursor-not-allowed disabled:opacity-60';
 
 export const INPUT_CLASS =
   'block min-h-11 w-full rounded-xl border border-ink/45 bg-panel px-3 py-2 text-base text-ink ' +

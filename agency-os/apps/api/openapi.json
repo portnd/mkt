@@ -24669,6 +24669,186 @@
             }
           }
         }
+      },
+      "delete": {
+        "summary": "Take a file out of a brand's workshop for good",
+        "tags": ["content"],
+        "description": "Its bytes go too, and it cannot be undone. `sha256` is the file as the person last saw it: 409 `workshop_file_changed` when it changed meanwhile, 404 when it is gone. Only the named file goes: a picture and its cut-out are two calls. 400 `path_reserved` for `engine/` and `guide/`.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
+          },
+          {
+            "schema": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "in": "query",
+            "name": "sha256",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "Default Response" } }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file/bytes": {
+      "get": {
+        "summary": "A picture, clip or song of a brand's workshop",
+        "tags": ["content"],
+        "description": "For the team to see or hear what the workshop holds: pictures (jpg, png), clips (mp4, mov) and songs (mp3, m4a), each at most 50 MB. Supports one `Range`, which players need. With `sha256`, 409 `workshop_file_changed` when the file is no longer that one, and the browser may keep the answer. 400 `not_media` for any other file.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
+          },
+          {
+            "schema": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "in": "query",
+            "name": "sha256",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": { "application/json": { "schema": {} } }
+          },
+          "206": {
+            "description": "Default Response",
+            "content": { "application/json": { "schema": {} } }
+          },
+          "304": {
+            "description": "Default Response",
+            "content": { "application/json": { "schema": {} } }
+          },
+          "416": {
+            "description": "Default Response",
+            "content": { "application/json": { "schema": {} } }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/workshop/file/move": {
+      "post": {
+        "summary": "Put a file of a brand's workshop in another place",
+        "tags": ["content"],
+        "description": "Without sending its bytes again, e.g. a template the team switched off, from `templates/` to `templates-off/`, where no worker uses it. The file keeps its type. 409 `workshop_file_changed` when it is no longer the file with `sha256`, `workshop_file_exists` when another file is at `to`; 400 `same_place`, `type_changed`, `path_invalid` or `path_reserved`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Where the file lies in the folder, e.g. `pictures/hand.jpg`"
+                  },
+                  "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+                },
+                "required": ["from", "to", "sha256"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": { "type": "string" },
+                    "byteSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sha256": { "type": "string" }
+                  },
+                  "required": ["path", "byteSize", "sha256"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/tenants/{tenantId}/brands/{brandId}/content/channels": {

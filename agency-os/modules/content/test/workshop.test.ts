@@ -23,6 +23,7 @@ const { adminUrl, appUrl } = inject('postgres');
 const ids = uuidV7Generator;
 const WORKER = { type: 'user' as const, id: 'worker' };
 const QUOTA = 1_000;
+const SHA_OF_A = createHash('sha256').update('a').digest('hex');
 
 const shaOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 function value<T>(result: Result<T, AppError>): T {
@@ -339,5 +340,138 @@ describe('workshops (PostgreSQL)', () => {
     ]) {
       expect(problem(result)).toEqual(['NOT_FOUND', undefined]);
     }
+  });
+
+  const actions = async () => {
+    const { rows } = await withClient(adminUrl, (client) =>
+      client.query<{ action: string; metadata: Record<string, unknown> }>(
+        `SELECT action, metadata FROM core.audit_events WHERE tenant_id = $1
+         ORDER BY occurred_at, id`,
+        [ref.tenantId],
+      ),
+    );
+    return rows;
+  };
+
+  it('takes a file out for good, bytes and all, only as the person last saw it', async () => {
+    const picture = value(await save('pictures/hand.jpg', 'jpeg'));
+    value(await save('pictures/hand-cut.png', 'png'));
+    const remove = (path: string, sha256: string) =>
+      workshop.remove({ ...ref, actor: WORKER, path, sha256 });
+    expect(problem(await remove('pictures/hand.jpg', shaOf(Buffer.from('older'))))).toEqual([
+      'CONFLICT',
+      'workshop_file_changed',
+    ]);
+    expect(problem(await remove('pictures/gone.jpg', picture.sha256))).toEqual([
+      'NOT_FOUND',
+      undefined,
+    ]);
+    expect(problem(await remove('engine/film.mjs', picture.sha256))).toEqual([
+      'VALIDATION_FAILED',
+      'path_reserved',
+    ]);
+    expect(stored()).toBe(2);
+
+    expect((await remove('pictures/hand.jpg', picture.sha256)).ok).toBe(true);
+    // Only what is named goes: the cut-out stays until it is named too.
+    expect(value(await workshop.describe(ref)).files.map(({ path }) => path)).toEqual([
+      'pictures/hand-cut.png',
+    ]);
+    expect(stored()).toBe(1);
+    expect((await actions()).at(-1)).toEqual({
+      action: 'content.workshop_file_removed',
+      metadata: { brandId: ref.brandId, path: 'pictures/hand.jpg', bytes: 4 },
+    });
+    const unknown = { ...ref, brandId: ids.next<'BrandId'>() };
+    expect(
+      problem(await workshop.remove({ ...unknown, actor: WORKER, path: 'a.md', sha256: SHA_OF_A })),
+    ).toEqual(['NOT_FOUND', undefined]);
+  });
+
+  it('moves a file without its bytes, and back, keeping what it is', async () => {
+    const on = value(await save('templates/every-nail.json', '{"name":"every-nail"}'));
+    const move = (from: string, to: string, sha256 = on.sha256) =>
+      workshop.move({ ...ref, actor: WORKER, from, to, sha256 });
+    const off = value(await move('templates/every-nail.json', 'templates-off/every-nail.json'));
+    expect(off).toMatchObject({
+      id: on.id,
+      path: 'templates-off/every-nail.json',
+      sha256: on.sha256,
+    });
+    expect(value(await workshop.describe(ref)).files.map(({ path }) => path)).toEqual([
+      'templates-off/every-nail.json',
+    ]);
+    expect(value(await workshop.read({ ...ref, path: 'templates-off/every-nail.json' })).text).toBe(
+      '{"name":"every-nail"}',
+    );
+    expect(stored()).toBe(1);
+    value(await move('templates-off/every-nail.json', 'templates/every-nail.json'));
+    expect((await actions()).at(-1)).toEqual({
+      action: 'content.workshop_file_moved',
+      metadata: {
+        brandId: ref.brandId,
+        from: 'templates-off/every-nail.json',
+        to: 'templates/every-nail.json',
+      },
+    });
+
+    value(await save('templates-off/every-nail.json', '{"name":"older"}'));
+    expect(
+      problem(await move('templates/every-nail.json', 'templates-off/every-nail.json')),
+    ).toEqual(['CONFLICT', 'workshop_file_exists']);
+    expect(
+      problem(await move('templates/every-nail.json', 'templates-off/x.json', SHA_OF_A)),
+    ).toEqual(['CONFLICT', 'workshop_file_changed']);
+    expect(problem(await move('templates/gone.json', 'templates-off/gone.json'))).toEqual([
+      'NOT_FOUND',
+      undefined,
+    ]);
+    for (const [from, to, reason] of [
+      ['templates/every-nail.json', 'templates/every-nail.json', 'same_place'],
+      ['templates/every-nail.json', 'templates-off/every-nail.md', 'type_changed'],
+      ['templates/every-nail.json', 'engine/every-nail.json', 'path_reserved'],
+      ['../every-nail.json', 'templates-off/every-nail.json', 'path_invalid'],
+    ] as const) {
+      expect(problem(await move(from, to))).toEqual(['VALIDATION_FAILED', reason]);
+    }
+    const unknown = { ...ref, brandId: ids.next<'BrandId'>() };
+    expect(
+      problem(
+        await workshop.move({
+          ...unknown,
+          actor: WORKER,
+          from: 'a.md',
+          to: 'b.md',
+          sha256: SHA_OF_A,
+        }),
+      ),
+    ).toEqual(['NOT_FOUND', undefined]);
+  });
+
+  it('shows a picture, clip or song as it is now, whole or in part', async () => {
+    const clip = value(await save('raw/shop.mp4', '0123456789'));
+    const media = value(await workshop.media({ ...ref, path: 'raw/shop.mp4' }));
+    expect(media).toMatchObject({
+      path: 'raw/shop.mp4',
+      sha256: clip.sha256,
+      byteSize: 10,
+      contentType: 'video/mp4',
+    });
+    const read = async (range?: { start: number; end: number }) => {
+      const body = await media.open(range);
+      if (body === undefined) throw new Error('lost');
+      return Buffer.from(await collect(body)).toString();
+    };
+    expect(await read()).toBe('0123456789');
+    expect(await read({ start: 2, end: 4 })).toBe('234');
+    value(await save('STANDARD.md', 'x'));
+    expect(problem(await workshop.media({ ...ref, path: 'STANDARD.md' }))).toEqual([
+      'VALIDATION_FAILED',
+      'not_media',
+    ]);
+    expect(problem(await workshop.media({ ...ref, path: 'raw/gone.mp4' }))[0]).toBe('NOT_FOUND');
+    expect(problem(await workshop.media({ ...(await brand()), path: 'raw/shop.mp4' }))[0]).toBe(
+      'NOT_FOUND',
+    );
   });
 });

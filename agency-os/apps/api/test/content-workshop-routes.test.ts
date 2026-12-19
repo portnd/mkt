@@ -14,10 +14,11 @@ const WORKSHOP = `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/content/workshop`;
 const SCOPE = { tenantId: TENANT_A, userId: ALICE };
 const FILE = { path: 'pictures/hand.jpg', sha256: SHA };
 const PUBLIC = `/v1/public/workshop/${'t'.repeat(150)}`;
+const MOVE = { from: 'templates/a.json', to: 'templates-off/a.json', sha256: SHA };
 
 interface RouteCase {
   readonly name: string;
-  readonly method: 'GET' | 'POST';
+  readonly method: 'GET' | 'POST' | 'DELETE';
   readonly url: string;
   readonly permission: Permission;
   readonly status: number;
@@ -53,6 +54,28 @@ const ROUTES: readonly RouteCase[] = [
     permission: 'content.draft.read',
     status: 200,
   },
+  {
+    name: 'see',
+    method: 'GET',
+    url: `${WORKSHOP}/file/bytes?path=raw/shop.mp4`,
+    permission: 'content.draft.read',
+    status: 200,
+  },
+  {
+    name: 'remove',
+    method: 'DELETE',
+    url: `${WORKSHOP}/file?path=raw/a.jpg&sha256=${SHA}`,
+    permission: 'content.write',
+    status: 204,
+  },
+  {
+    name: 'move',
+    method: 'POST',
+    url: `${WORKSHOP}/file/move`,
+    permission: 'content.write',
+    status: 200,
+    payload: MOVE,
+  },
 ];
 
 describe('content workshop routes', () => {
@@ -69,6 +92,7 @@ describe('content workshop routes', () => {
     api.contentWorkshopPort.calls.length = 0;
     api.contentWorkshopPort.next = undefined;
     api.contentWorkshopPort.valid = true;
+    api.contentWorkshopPort.lost = false;
     api.world.roles.set(`${ALICE}:${TENANT_A}`, 'agency_owner');
   });
   const send = (route: Pick<RouteCase, 'method' | 'url' | 'payload'>, auth = true) =>
@@ -119,6 +143,78 @@ describe('content workshop routes', () => {
       expect((await send({ method: 'POST', url, payload })).statusCode).toBe(400);
     }
     expect(calls()).toHaveLength(0);
+  });
+
+  it('plays a clip whole or in parts, and lets the browser keep it only by its SHA-256', async () => {
+    const see = (query: string, headers: Record<string, string> = {}) =>
+      api.app.inject({
+        method: 'GET',
+        url: `${WORKSHOP}/file/bytes?${query}`,
+        headers: { authorization: `Bearer ${token}`, ...headers },
+      });
+    const whole = await see('path=raw/shop.mp4');
+    expect(whole.statusCode).toBe(200);
+    expect(whole.body).toBe('0123456789');
+    expect(whole.headers).toMatchObject({
+      'content-type': 'video/mp4',
+      'content-length': '10',
+      'accept-ranges': 'bytes',
+      etag: `"${SHA}"`,
+      'cache-control': 'private, no-cache',
+    });
+    expect(calls().at(-1)).toEqual({ method: 'media', args: [SCOPE, BRAND_ID, 'raw/shop.mp4'] });
+    const kept = await see(`path=raw/shop.mp4&sha256=${SHA}`, { range: 'bytes=2-4' });
+    expect(kept.statusCode).toBe(206);
+    expect(kept.body).toBe('234');
+    expect(kept.headers).toMatchObject({
+      'content-range': 'bytes 2-4/10',
+      'content-length': '3',
+      'cache-control': 'private, max-age=86400, immutable',
+    });
+    expect((await see('path=raw/shop.mp4', { range: 'bytes=20-' })).statusCode).toBe(416);
+    const same = await see('path=raw/shop.mp4', { 'if-none-match': `"${SHA}"` });
+    expect(same.statusCode).toBe(304);
+    expect(same.body).toBe('');
+    const stale = await see(`path=raw/shop.mp4&sha256=${'b'.repeat(64)}`);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ details: { reason: 'workshop_file_changed' } });
+    expect(stale.headers['cache-control']).not.toContain('immutable');
+    api.contentWorkshopPort.lost = true;
+    const lost = await see(`path=raw/shop.mp4&sha256=${SHA}`);
+    expect(lost.statusCode).toBe(500);
+    expect(lost.headers['cache-control']).not.toContain('immutable');
+    calls().length = 0;
+    for (const bad of ['path=', `path=a.jpg&sha256=abc`, '']) {
+      expect((await see(bad)).statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('takes out and moves only the file named, as it was seen', async () => {
+    const remove = (query: string) => send({ method: 'DELETE', url: `${WORKSHOP}/file?${query}` });
+    expect((await remove(`path=raw/a.jpg&sha256=${SHA}`)).body).toBe('');
+    expect(calls()).toEqual([
+      { method: 'remove', args: [SCOPE, BRAND_ID, { path: 'raw/a.jpg', sha256: SHA }] },
+    ]);
+    const move = (payload: Record<string, unknown>) =>
+      send({ method: 'POST', url: `${WORKSHOP}/file/move`, payload });
+    const moved = await move(MOVE);
+    expect(moved.json()).toEqual({ path: 'templates-off/a.json', byteSize: 3, sha256: SHA });
+    expect(calls().at(-1)).toEqual({ method: 'move', args: [SCOPE, BRAND_ID, MOVE] });
+    calls().length = 0;
+    for (const query of ['path=raw/a.jpg', `sha256=${SHA}`, `path=a.jpg&sha256=${SHA}&x=1`]) {
+      expect((await remove(query)).statusCode).toBe(400);
+    }
+    for (const bad of [{ from: '' }, { sha256: 'abc' }, { to: undefined }, { extra: 1 }]) {
+      expect((await move({ ...MOVE, ...bad })).statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+    api.contentWorkshopPort.next = err(
+      new AppError('CONFLICT', 'Taken', { details: { reason: 'workshop_file_exists' } }),
+    );
+    const taken = await move(MOVE);
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toMatchObject({ details: { reason: 'workshop_file_exists' } });
   });
 
   it('gives the folder out at its address, without a sign-in, and to no cache', async () => {
@@ -199,6 +295,11 @@ describe('createContentWorkshopAdapter', () => {
     save: vi.fn(() => Promise.resolve(ok({ ...FILE, byteSize: 3, id: 'hidden' }))),
     checkReplaces: vi.fn((): Promise<Result<void, AppError>> => Promise.resolve(ok(undefined))),
     read: vi.fn(() => Promise.resolve(ok({ path: 'STANDARD.md', sha256: SHA, text: '#' }))),
+    media: vi.fn(() => Promise.resolve(ok({ path: 'raw/a.mp4', sha256: SHA, byteSize: 3 }))),
+    remove: vi.fn(() => Promise.resolve(ok(undefined))),
+    move: vi.fn(() =>
+      Promise.resolve(ok({ ...FILE, path: 'templates-off/a.json', byteSize: 3, id: 'hidden' })),
+    ),
     open: vi.fn(() => Promise.resolve(ok({ version: 'v1', byteSize: 3, body: [] }))),
   };
   const clock = new ManualClock('2026-12-18T03:00:00.000Z');
@@ -271,6 +372,18 @@ describe('createContentWorkshopAdapter', () => {
     ).toMatchObject({ ok: false, error: { details: { reason: 'path_reserved' } } });
   });
 
+  it('shows, takes out and moves files as the person who asked', async () => {
+    expect(await port.media(scope, BRAND_ID, 'raw/a.mp4')).toMatchObject({ ok: true });
+    expect(service.media).toHaveBeenCalledWith({ ...ref, path: 'raw/a.mp4' });
+    expect(await port.remove(scope, BRAND_ID, FILE)).toEqual(ok(undefined));
+    expect(service.remove).toHaveBeenCalledWith({ ...ref, actor, ...FILE });
+    const move = { from: 'templates/a.json', to: 'templates-off/a.json', sha256: SHA };
+    expect(await port.move(scope, BRAND_ID, move)).toEqual(
+      ok({ path: 'templates-off/a.json', byteSize: 3, sha256: SHA }),
+    );
+    expect(service.move).toHaveBeenCalledWith({ ...ref, actor, ...move });
+  });
+
   it('is closed where there is nowhere to keep files', async () => {
     const none = createContentWorkshopAdapter(undefined);
     const closed = { ok: false, error: { code: 'CONFIG_INVALID' } };
@@ -278,6 +391,11 @@ describe('createContentWorkshopAdapter', () => {
     expect(await none.createDownload(scope, BRAND_ID)).toMatchObject(closed);
     expect(await none.createUpload(scope, BRAND_ID, FILE)).toMatchObject(closed);
     expect(await none.readText(scope, BRAND_ID, 'STANDARD.md')).toMatchObject(closed);
+    expect(await none.media(scope, BRAND_ID, 'raw/a.mp4')).toMatchObject(closed);
+    expect(await none.remove(scope, BRAND_ID, FILE)).toMatchObject(closed);
+    expect(
+      await none.move(scope, BRAND_ID, { from: 'a.json', to: 'b.json', sha256: SHA }),
+    ).toMatchObject(closed);
     expect(await none.open('x')).toBeUndefined();
     expect(await none.acceptUpload('x', {} as AsyncIterable<Uint8Array>)).toBeUndefined();
   });
