@@ -97,6 +97,23 @@ describe('posteriors', () => {
     });
   });
 
+  it.each([
+    // Weights that add up to 3 only up to floating-point noise are 3 trials, not "little data"
+    // (found by the property below on 20 Dec 2026: 3.0000000000000004 against 3).
+    [[0.9990000000000017, 0.9999999999999996, 0.001000000000000001, 0.9999999999999983], false],
+    [[1, 1, 1], false],
+    [[1, 1, 0.9999], true],
+    [[0.5, 0.5], true],
+  ] as const)('reads weights %j as lowData=%s at the boundary', (weights, low) => {
+    const trials = weights.map((weight, index) => ({
+      arm: 'number',
+      weight,
+      won: index % 2 === 0,
+    }));
+    const [arm] = posteriors(['number'], trials, new Set());
+    expect(arm?.lowData).toBe(low);
+  });
+
   it('keeps every posterior within bounds (property)', () => {
     fc.assert(
       fc.property(fc.array(trialArb, { maxLength: 80 }), (trials) => {
@@ -108,7 +125,7 @@ describe('posteriors', () => {
           expect(arm.leadItems).toBeLessThanOrEqual(arm.items);
           expect(arm.effectiveTrials).toBeLessThanOrEqual(arm.items + 1e-9);
           expect(arm.alpha + arm.beta - 2).toBeCloseTo(arm.effectiveTrials, 3);
-          expect(arm.lowData).toBe(arm.alpha + arm.beta - 2 < BANDIT_RULE.lowDataTrials + 1e-3);
+          expect(arm.lowData).toBe(arm.effectiveTrials < BANDIT_RULE.lowDataTrials);
         }
       }),
     );

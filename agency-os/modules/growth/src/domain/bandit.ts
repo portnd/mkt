@@ -104,7 +104,8 @@ export function posteriors(
       alpha: round4(alpha),
       beta: round4(beta),
       posteriorMean: round4(alpha / (alpha + beta)),
-      lowData: wins + losses < BANDIT_RULE.lowDataTrials,
+      // The same rounded number the arm shows: 2.9999999999999996 trials is 3, not "little data".
+      lowData: round4(wins + losses) < BANDIT_RULE.lowDataTrials,
       fatigued: fatigued.has(value),
     };
   });

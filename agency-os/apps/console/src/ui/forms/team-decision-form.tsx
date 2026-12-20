@@ -17,6 +17,7 @@ export function TeamDecisionForm({
   canSendBack,
   needsListening,
   sendBackLabel,
+  next,
 }: {
   readonly action: FormAction<FormState>;
   readonly canPass: boolean;
@@ -25,6 +26,8 @@ export function TeamDecisionForm({
   /** Nobody has heard the clip yet, and the reviewer of the pictures cannot hear. */
   readonly needsListening: boolean;
   readonly sendBackLabel: string;
+  /** The piece to go on to once this one is decided; the list when there is none. */
+  readonly next?: string | undefined;
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action);
   return (
@@ -44,6 +47,7 @@ export function TeamDecisionForm({
           </label>
         ) : null}
       </DecideButtons>
+      {next === undefined ? null : <input type="hidden" name="next" value={next} />}
       {canApprove ? (
         <details className="text-sm text-muted">
           <summary className="cursor-pointer py-2 font-medium">ลูกค้าให้เราตัดสินแทน</summary>

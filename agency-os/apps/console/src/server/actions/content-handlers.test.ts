@@ -16,7 +16,8 @@ import {
 const T = '01938f3e-0000-7000-8000-000000000001';
 const B = '01938f3e-0000-7000-8000-000000000002';
 const I = '01938f3e-0000-7000-8000-000000000003';
-const ITEM_PAGE = `/t/${T}/brands/${B}/content/${I}`;
+const CONTENT = `/t/${T}/brands/${B}/content`;
+const ITEM_PAGE = `${CONTENT}/${I}`;
 
 function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): ApiClient {
   const ok = () => Promise.resolve(undefined);
@@ -247,6 +248,62 @@ describe('item handlers', () => {
       form({ decision: 'request_changes', comment: '' }),
     );
     expect(invalid.state).toMatchObject({ fieldErrors: { comment: 'กรุณาบอกว่าต้องแก้ไขอะไร' } });
+  });
+
+  describe('after deciding, on to the next piece', () => {
+    const next = '01a28cd1-0000-7000-8000-000000000009';
+
+    it.each(['pass_to_client', 'approve', 'request_changes'] as const)(
+      'goes to the next piece at the step after %s',
+      async (decision) => {
+        const api = stubApi();
+        const outcome = await reviewContentItem(
+          api,
+          T,
+          B,
+          I,
+          form({ decision, comment: 'แก้', next, soundHeard: 'yes' }),
+        );
+        expect(outcome.redirectTo).toBe(`${CONTENT}/${next}?decided=${decision}`);
+        expect(outcome.revalidate).toBe(ITEM_PAGE);
+      },
+    );
+
+    it('goes to the list, saying nothing is left, when there is no next piece', async () => {
+      const outcome = await reviewContentItem(
+        stubApi(),
+        T,
+        B,
+        I,
+        form({ decision: 'approve', comment: '' }),
+      );
+      expect(outcome.redirectTo).toBe(`${CONTENT}?decided=approve&last=1`);
+    });
+
+    it('only goes to an id, never to an address someone sent', async () => {
+      const outcome = await reviewContentItem(
+        stubApi(),
+        T,
+        B,
+        I,
+        form({ decision: 'approve', comment: '', next: 'https://evil.example/x' }),
+      );
+      expect(outcome.redirectTo).toBe(`${CONTENT}?decided=approve&last=1`);
+    });
+
+    it('stays on the piece when the decision did not go through', async () => {
+      const refusal = new ApiProblem(409, 'CONFLICT', undefined, 'sound_not_heard');
+      const outcome = await reviewContentItem(
+        stubApi({ passContentToClient: vi.fn(() => Promise.reject(refusal)) }),
+        T,
+        B,
+        I,
+        form({ decision: 'pass_to_client', next }),
+      );
+      expect(outcome.state.status).toBe('error');
+      expect(outcome.redirectTo).toBeUndefined();
+      expect(outcome.revalidate).toBe(ITEM_PAGE);
+    });
   });
 
   it('passes a piece to the client, and says when the clip was not heard yet', async () => {

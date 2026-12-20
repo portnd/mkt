@@ -43,3 +43,26 @@ export function nextAfter(
 
 /** What the client sees on arriving after sending a piece back. */
 export const SENT_BACK = 'ส่งให้ทีมแก้แล้ว ทีมจะแก้แล้วส่งกลับมาให้ดูอีกครั้ง';
+
+/** What the team sees on the next piece after deciding on one (`?decided=`), in order of the buttons. */
+export const TEAM_DECIDED = {
+  pass_to_client: 'ส่งให้ลูกค้าแล้ว นี่คือชิ้นถัดไป',
+  approve: 'อนุมัติแล้ว ไฟล์อยู่ในไฟล์พร้อมใช้ นี่คือชิ้นถัดไป',
+  request_changes: 'ส่งกลับไปแก้แล้ว นี่คือชิ้นถัดไป',
+} as const;
+
+/** The same words when there is no next piece, so the page is the list. */
+export const TEAM_DECIDED_LAST = {
+  pass_to_client: 'ส่งให้ลูกค้าแล้ว ไม่มีชิ้นอื่นรอตรวจแล้ว',
+  approve: 'อนุมัติแล้ว ไม่มีชิ้นอื่นรอตรวจแล้ว',
+  request_changes: 'ส่งกลับไปแก้แล้ว ไม่มีชิ้นอื่นรอตรวจแล้ว',
+} as const;
+
+export type TeamDecision = keyof typeof TEAM_DECIDED;
+
+export const isTeamDecision = (value: unknown): value is TeamDecision =>
+  typeof value === 'string' && Object.hasOwn(TEAM_DECIDED, value);
+
+/** What the client sees after approving one piece: they are already on the next one. */
+export const APPROVED = 'อนุมัติแล้ว ขอบคุณค่ะ นี่คือชิ้นถัดไปที่รอคุณ';
+export const APPROVED_LAST = 'อนุมัติแล้ว ไม่มีชิ้นอื่นรออนุมัติแล้ว';
