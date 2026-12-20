@@ -215,7 +215,11 @@ describe('production helpers (PostgreSQL)', () => {
 
   it('knows a key, and refuses a malformed, unknown or revoked one alike', async () => {
     const { helper, token } = await connect();
-    expect(await identity(token)).toEqual({ id: helper.id, tenantId: ref.tenantId });
+    expect(await identity(token)).toEqual({
+      id: helper.id,
+      tenantId: ref.tenantId,
+      connectedBy: owner,
+    });
     const unknown = randomBytes(32).toString('base64url');
     for (const raw of ['nope', unknown, `${token.slice(0, 42)}=`]) {
       expect(code(await helpers.authenticate(raw))).toEqual(['UNAUTHENTICATED', undefined]);

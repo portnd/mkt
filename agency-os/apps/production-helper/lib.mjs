@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** At most this many orders run at once: the subscription's usage limits (founder, 19 Dec 2026). */
 export const MAX_JOBS = 2;
@@ -20,19 +21,54 @@ export const PROGRESS_EVERY_MS = 60 * 1000;
 const MAX_ATTEMPT = 3;
 /** An order Claude ended on is not started again for this long, so a failing start never loops. */
 export const RETRY_MS = 10 * 60 * 1000;
+/**
+ * How long to wait before asking again when orders wait but none can start yet (all running, too
+ * little disk, or each ended a moment ago). The server answers such a question at once and takes 10
+ * a minute; asking every 5 s was refused all night (20 Dec 2026).
+ */
+export const BUSY_WAIT_MS = 30 * 1000;
+/** The script Claude Code runs for the key when it connects to Agency OS (ADR 0069). */
+export const HEADERS_SCRIPT = fileURLToPath(new URL('./mcp-headers.mjs', import.meta.url));
 /** The Keychain item that holds each workspace's helper token, one account per tenant id. */
 export const KEYCHAIN_SERVICE = 'agency-os-production-helper';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Every kind of order Claude works on; `template` keeps an approved piece as a template (ADR 0068). */
 const KINDS = new Set(['ideas', 'make', 'fix', 'template']);
 
+const HEX = '0123456789abcdef';
+const DASHES = new Set([8, 13, 18, 23]);
+/** A lower-case UUID, checked without a regex: it guards what goes on to a shell (ADR 0069). */
+export function isUuid(s) {
+  if (typeof s !== 'string' || s.length !== 36) return false;
+  for (let i = 0; i < s.length; i++) {
+    if (DASHES.has(i) ? s[i] !== '-' : !HEX.includes(s[i])) return false;
+  }
+  return true;
+}
+
 export const home = (env = process.env) => env.HOME ?? os.homedir();
 export const supportDir = (env = process.env) =>
   path.join(home(env), 'Library', 'Application Support', 'AgencyOS');
 
+/** An https address, or http on this computer only. */
+function serviceUrl(raw, name, fail) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    fail(`${name} is not a URL`);
+  }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))
+    fail(`${name} must be https (http only on this computer)`);
+  return url;
+}
+
 /**
  * The helper's settings, from helper.json: where the API is, which workspaces to wait for, and
- * the MCP configuration Claude gets. Refuses anything unexpected rather than guessing.
+ * how Claude reaches Agency OS. `mcpUrl` signs Claude in with the computer's own key (ADR 0069);
+ * `mcpConfig`, a file, leaves it to a person's login as before. Refuses anything unexpected
+ * rather than guessing.
  */
 export function parseConfig(text, env = process.env) {
   const raw = JSON.parse(text);
@@ -40,22 +76,20 @@ export function parseConfig(text, env = process.env) {
     throw new Error(`helper.json: ${why}`);
   };
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) fail('not an object');
-  let api;
-  try {
-    api = new URL(raw.apiUrl);
-  } catch {
-    fail('apiUrl is not a URL');
-  }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(api.hostname);
-  if (api.protocol !== 'https:' && !(local && api.protocol === 'http:'))
-    fail('apiUrl must be https (http only on this computer)');
+  const api = serviceUrl(raw.apiUrl, 'apiUrl', fail);
   if (!Array.isArray(raw.tenants) || raw.tenants.length === 0 || raw.tenants.length > 20)
     fail('tenants must list 1 to 20 workspaces');
   const tenants = raw.tenants.map((t) => {
     if (!UUID.test(t?.tenantId ?? '')) fail('a tenantId is not a UUID');
     return { tenantId: t.tenantId, name: String(t.name ?? t.tenantId).slice(0, 80) };
   });
-  if (typeof raw.mcpConfig !== 'string' || !path.isAbsolute(raw.mcpConfig))
+  if ((raw.mcpUrl === undefined) === (raw.mcpConfig === undefined))
+    fail('give either mcpUrl or mcpConfig');
+  const mcpUrl = raw.mcpUrl === undefined ? undefined : serviceUrl(raw.mcpUrl, 'mcpUrl', fail).href;
+  if (
+    raw.mcpConfig !== undefined &&
+    (typeof raw.mcpConfig !== 'string' || !path.isAbsolute(raw.mcpConfig))
+  )
     fail('mcpConfig must be an absolute path');
   const maxJobs = raw.maxJobs ?? MAX_JOBS;
   if (!Number.isInteger(maxJobs) || maxJobs < 1 || maxJobs > MAX_JOBS)
@@ -63,7 +97,7 @@ export function parseConfig(text, env = process.env) {
   return {
     apiUrl: api.origin,
     tenants,
-    mcpConfig: raw.mcpConfig,
+    ...(mcpUrl === undefined ? { mcpConfig: raw.mcpConfig } : { mcpUrl }),
     claude: typeof raw.claude === 'string' ? raw.claude : undefined,
     maxJobs,
     jobsDir:
@@ -167,10 +201,18 @@ function isAlive(pid) {
   }
 }
 
-/** Why Claude could not work, read from the start of its log; undefined when nothing is known. */
+/** Why Claude could not work, read from the end of its log; undefined when nothing is known. */
 export function trouble(log) {
   if (/Not logged in|Please run \/login|Invalid API key|OAuth token has expired/i.test(log))
     return 'Claude Code on this computer is not signed in: sign in once with `claude auth login`';
+  // Words Claude Code and the API use when Agency OS refuses the sign-in (20 Dec 2026: a person's
+  // login lapsed after 30 idle minutes and every order ended in seconds).
+  if (
+    /needs you to sign in again|run \/mcp|Unknown production helper|Access token rejected/i.test(
+      log,
+    )
+  )
+    return 'Agency OS refused the sign-in: connect this computer again in the console (เครื่องที่มี Claude)';
   if (/usage limit|rate limit/i.test(log))
     return 'the Claude plan has reached its usage limit for now';
   return undefined;
@@ -204,14 +246,39 @@ export const ALLOWED_TOOLS = [
   'WebFetch',
 ];
 
+/** A word the shell reads as it is, spaces and quotes included. */
+const shellWord = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
+
+/**
+ * The agency-os MCP server for one workspace, signed in with the computer's key (ADR 0069).
+ * Claude Code runs `headersHelper` when it connects; the script reads the key from the Keychain,
+ * so the key is in no file, no command line and not in Claude's environment.
+ */
+export function mcpServers(
+  tenantId,
+  mcpUrl,
+  { node = process.execPath, script = HEADERS_SCRIPT } = {},
+) {
+  if (!isUuid(tenantId)) throw new Error('a tenantId is not a UUID');
+  return JSON.stringify({
+    mcpServers: {
+      'agency-os': {
+        type: 'http',
+        url: mcpUrl,
+        headersHelper: [node, script, tenantId].map(shellWord).join(' '),
+      },
+    },
+  });
+}
+
 /** The command line for one order: only the agency-os MCP server, only the allowed tools. */
-export function claudeArgs(job, config) {
+export function claudeArgs(job, config, tenantId, options) {
   return [
     '-p',
     prompt(job),
     '--strict-mcp-config',
     '--mcp-config',
-    config.mcpConfig,
+    config.mcpUrl === undefined ? config.mcpConfig : mcpServers(tenantId, config.mcpUrl, options),
     '--permission-mode',
     'dontAsk',
     '--allowedTools',

@@ -32,7 +32,8 @@ no added cost; Claude Code runs on the founder's own subscription on that comput
    way, as before.
 4. **Claude does the order, not the helper.** For each waiting order the helper starts Claude Code
    headless (`claude -p`) in a fresh folder. Claude takes the order with `take_production_job` over
-   the agency-os MCP server under the founder's own login, exactly as a person-started worker does
+   the agency-os MCP server under the founder's own login (since ADR 0069: signed in with the
+   computer's own key, for the person who connected it), exactly as a person-started worker does
    (lease, reports, hand-in: ADR 0062 §3, 0063). The helper goes straight back to waiting.
 5. **Limits.** At most two orders at once (the subscription's usage limits); more wait their turn.
    No order starts below 15 GB of free disk; the console says so. An order is stopped after two

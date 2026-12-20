@@ -1,8 +1,9 @@
-import { AppError, ok } from '@agency-os/kernel';
+import { AppError, ok, type UserId } from '@agency-os/kernel';
 import type {
   ContentIdeasPort,
   ContentProductionHelperPort,
   ContentProductionPort,
+  AuthenticatedHelperCaller,
   HelperCaller,
   HelperPresenceDto,
   WaitingJobDto,
@@ -225,6 +226,8 @@ export function fakeContentWorkshop() {
 export const HELPER_1 = '00000000-0000-7000-8000-0000000000f7';
 /** A well-formed key the fake knows; any other is unknown. */
 export const HELPER_KEY = 'k'.repeat(43);
+/** Who connected HELPER_1; Claude on it acts for them (ADR 0069). */
+export const HELPER_OWNER = '00000000-0000-7000-8000-0000000000f8' as UserId;
 
 export const helperPresenceDto = (): HelperPresenceDto => ({
   online: true,
@@ -251,7 +254,11 @@ export function fakeContentProductionHelpers(tenantId: HelperCaller['tenantId'])
     calls: [] as { method: keyof ContentProductionHelperPort; args: unknown[] }[],
     next: undefined as { ok: false; error: AppError } | undefined,
     /** What the key HELPER_KEY belongs to. */
-    caller: { helperId: HELPER_1, tenantId } as HelperCaller,
+    caller: {
+      helperId: HELPER_1,
+      tenantId,
+      connectedBy: HELPER_OWNER,
+    } as AuthenticatedHelperCaller,
     /** Settles a waiting question; replaced by each call to `wait`. */
     arrive: (_jobs: WaitingJobDto[]): void => {
       // Replaced by each call to `wait`.

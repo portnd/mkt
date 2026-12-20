@@ -4,7 +4,7 @@ import type { FastifyReply } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
-import { access, requireTenantScope } from '../http/access.js';
+import { access, HELPER, requireTenantScope } from '../http/access.js';
 import { parseByteRange } from '../http/byte-range.js';
 import { WORKSHOP_PATH } from '../http/upload-path.js';
 import type { ContentWorkshopPort } from '../ports.js';
@@ -61,7 +61,7 @@ export const contentWorkshopRoutes: FastifyPluginCallbackZod<{
   app.post(
     `${base}/downloads`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: "Get an address to download a brand's workshop from",
         description:
@@ -96,7 +96,7 @@ export const contentWorkshopRoutes: FastifyPluginCallbackZod<{
   app.post(
     `${base}/uploads`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: "Get an address that puts one file in a brand's workshop",
         description:

@@ -2,15 +2,16 @@
 // node helper.mjs [helper.json]
 // Waits for production orders and starts Claude Code on each the moment it is ordered (ADR 0066).
 // macOS starts it at login (install.mjs). Waiting is a plain HTTP request the server holds open,
-// so it spends no tokens; only an order starts Claude. The helper's token can only wait, and say
-// that Claude still runs on an order it started (no words of its own): Claude takes and reports
-// the order through the agency-os MCP server under the founder's own login.
+// so it spends no tokens; only an order starts Claude. Claude takes and reports the order through
+// the agency-os MCP server, signed in with the same key (ADR 0069): only its workspace, only what
+// an order needs, for the person who connected the computer, until the key is revoked.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   backoff,
+  BUSY_WAIT_MS,
   choose,
   claudeArgs,
   findClaude,
@@ -137,7 +138,7 @@ export function start(config, deps = {}) {
     fs.mkdirSync(dir, { recursive: true });
     const out = fs.openSync(path.join(config.logDir, `${job.id}.log`), 'a');
     // Claude gets the environment of a login session minus anything of ours.
-    const child = spawnImpl(claude, claudeArgs(job, config), {
+    const child = spawnImpl(claude, claudeArgs(job, config, tenant.tenantId), {
       cwd: dir,
       stdio: ['ignore', out, out],
       env: { ...process.env, AGENCY_HELPER: '1' },
@@ -186,7 +187,7 @@ export function start(config, deps = {}) {
         const now = choose(jobs, running, { maxJobs: config.maxJobs, freeGb: gb, ended });
         for (const job of now) launch(job, tenant, secret);
         // orders wait but none can start (cap or disk): ask again in a while, not at once
-        if (jobs.length > 0 && now.length === 0) await sleep(5_000, signal);
+        if (jobs.length > 0 && now.length === 0) await sleep(BUSY_WAIT_MS, signal);
       } catch (e) {
         if (signal?.aborted) break;
         failures++;

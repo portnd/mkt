@@ -43,14 +43,17 @@ export function createPostgresAdapters(db: Database, clock: Clock = systemClock)
     findRole: (userId, tenantId) =>
       withAccessScope(db, { tenantId, userId }, async (trx) => {
         // A suspended or offboarded tenant is closed to its members (ADR 0048); operators still
-        // manage it through the platform routes.
+        // manage it through the platform routes. A disabled person has no role anywhere, so a
+        // computer they connected stops with them (ADR 0069).
         const row = await trx
           .selectFrom('core.memberships as m')
           .innerJoin('core.tenants as t', 't.id', 'm.tenant_id')
+          .innerJoin('core.users as u', 'u.id', 'm.user_id')
           .select('m.role')
           .where('m.tenant_id', '=', tenantId)
           .where('m.user_id', '=', userId)
           .where('t.status', '=', 'active')
+          .where('u.status', '=', 'active')
           .executeTakeFirst();
         return row ? toRole(row.role) : undefined;
       }),

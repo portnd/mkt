@@ -118,7 +118,7 @@ export function createKyselyHelperKeys(db: Database): HelperKeys {
         );
         const row = await trx
           .selectFrom('content.production_helpers')
-          .select(['id', 'tenant_id', 'revoked_at'])
+          .select(['id', 'tenant_id', 'created_by', 'revoked_at'])
           .where('token_sha256', '=', Buffer.from(tokenSha256, 'hex'))
           .executeTakeFirst();
         return row === undefined
@@ -126,6 +126,7 @@ export function createKyselyHelperKeys(db: Database): HelperKeys {
           : {
               id: row.id as ProductionHelperId,
               tenantId: row.tenant_id as TenantId,
+              connectedBy: row.created_by as UserId,
               revoked: row.revoked_at !== null,
             };
       }),

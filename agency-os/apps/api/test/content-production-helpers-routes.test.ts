@@ -8,6 +8,7 @@ import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
 import {
   HELPER_1,
   HELPER_KEY,
+  HELPER_OWNER,
   helperPresenceDto,
   JOB_1,
   waitingJobDto,
@@ -199,7 +200,7 @@ describe('content production helper routes', () => {
         {
           method: 'wait',
           args: [
-            { helperId: HELPER_1, tenantId: TENANT_A },
+            { helperId: HELPER_1, tenantId: TENANT_A, connectedBy: HELPER_OWNER },
             BEAT,
             { signal: expect.any(AbortSignal) as AbortSignal, holdMs: 5_000, intervalMs: 1_000 },
           ],
@@ -292,7 +293,7 @@ describe('progress route', () => {
       {
         method: 'progress',
         args: [
-          { helperId: HELPER_1, tenantId: TENANT_A },
+          { helperId: HELPER_1, tenantId: TENANT_A, connectedBy: HELPER_OWNER },
           { brandId: BODY.brandId, jobId: JOB_1, attempt: 2 },
         ],
       },
@@ -471,7 +472,9 @@ describe('createContentProductionHelperAdapter', () => {
         }),
       ),
     ),
-    authenticate: vi.fn(() => Promise.resolve(ok({ id: HELPER_1, tenantId: TENANT_A }))),
+    authenticate: vi.fn(() =>
+      Promise.resolve(ok({ id: HELPER_1, tenantId: TENANT_A, connectedBy: HELPER_OWNER })),
+    ),
     wait: vi.fn(() =>
       Promise.resolve(ok([job(), job({ kind: 'ideas', itemId: null, attempts: 1 })])),
     ),
@@ -526,7 +529,7 @@ describe('createContentProductionHelperAdapter', () => {
 
   it('checks a key and waits as its helper, leaving the item out of an order for ideas', async () => {
     expect(await port.authenticate(HELPER_KEY)).toEqual(
-      ok({ helperId: HELPER_1, tenantId: TENANT_A }),
+      ok({ helperId: HELPER_1, tenantId: TENANT_A, connectedBy: HELPER_OWNER }),
     );
     service.authenticate.mockResolvedValueOnce(err(new AppError('UNAUTHENTICATED', 'x')) as never);
     expect((await port.authenticate('x')).ok).toBe(false);

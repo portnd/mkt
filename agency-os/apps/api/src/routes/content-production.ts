@@ -19,7 +19,7 @@ import {
 import type { AppError, Result } from '@agency-os/kernel';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { access, requireTenantScope } from '../http/access.js';
+import { access, HELPER, requireTenantScope } from '../http/access.js';
 import type { ContentProductionPort } from '../ports.js';
 
 const tenantParams = z.object({ tenantId: z.uuid() });
@@ -251,7 +251,7 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
   app.post(
     `${brand}/production/:jobId/template`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: 'Say a template order is saved',
         description:
@@ -282,7 +282,7 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
   app.put(
     `${brand}/production/:jobId/plan`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: 'Write down what a taken piece is going to be',
         description:
@@ -310,7 +310,7 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
   app.post(
     `${brand}/production/:jobId/report`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: 'Say how a taken order goes',
         description:
@@ -341,7 +341,7 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
   app.post(
     '/v1/tenants/:tenantId/content/production/take',
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: "Take the workspace's oldest waiting production order",
         description:

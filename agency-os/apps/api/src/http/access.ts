@@ -9,20 +9,77 @@ import type { ContentAccessScope, TenantAccessScope } from '../ports.js';
 export type RouteAccess =
   | { readonly kind: 'public' }
   | { readonly kind: 'authenticated' }
-  | { readonly kind: 'tenant'; readonly permission: Permission }
+  | {
+      readonly kind: 'tenant';
+      readonly permission: Permission;
+      /**
+       * Claude on a connected computer may also call this route with the computer's key (ADR 0069).
+       * Only the writes an order needs say so; a helper may otherwise only read, and only what
+       * {@link HELPER_READS} lists.
+       */
+      readonly helper?: true;
+    }
   /** Platform operators only (core.platform_operators, ADR 0048): outside every tenant. */
   | { readonly kind: 'platform' };
+
+/** Opens a tenant route to Claude on a connected computer as well (ADR 0069). */
+export const HELPER = { helper: true } as const;
 
 export const access = {
   public: (): RouteAccess => ({ kind: 'public' }),
   authenticated: (): RouteAccess => ({ kind: 'authenticated' }),
-  tenant: (permission: Permission): RouteAccess => ({ kind: 'tenant', permission }),
+  tenant: (permission: Permission, options?: { readonly helper: true }): RouteAccess => ({
+    kind: 'tenant',
+    permission,
+    ...(options?.helper === true && { helper: true }),
+  }),
   platform: (): RouteAccess => ({ kind: 'platform' }),
 };
 
+/**
+ * What Claude on a connected computer may read with the computer's key (ADR 0069): the brand and
+ * its work, never customers' personal data (bookings, the sales pipeline), members, budgets or
+ * approvals.
+ */
+export const HELPER_READS: ReadonlySet<Permission> = new Set<Permission>([
+  'tenant.read',
+  'brand.read',
+  'content.read',
+  'content.draft.read',
+  'media.read',
+  'research.read',
+  'growth.read',
+  'insight.read',
+  'analytics.read',
+  'feedback.read',
+  'local_search.read',
+]);
+
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+
+/**
+ * Whether a helper's key opens this tenant route: one marked for helpers, or a read of what
+ * {@link HELPER_READS} lists. Anything else is refused, whatever the person's role (deny by default).
+ */
+export function helperMayCall(policy: RouteAccess, method: string): boolean {
+  if (policy.kind !== 'tenant') return false;
+  if (policy.helper === true) return true;
+  return READ_METHODS.has(method) && HELPER_READS.has(policy.permission);
+}
+
+/** The computer a request came from, when it came with a helper's key rather than a person's login. */
+export interface HelperOrigin {
+  readonly helperId: string;
+  /** The one workspace the computer was connected to. */
+  readonly tenantId: TenantId;
+}
+
 export interface Principal {
+  /** The person: for a helper's key, whoever connected the computer (ADR 0069). */
   readonly userId: UserId;
   readonly subject: string;
+  /** Set when the caller is Claude on a connected computer, not a person. */
+  readonly helper?: HelperOrigin;
   readonly tenant?: { readonly tenantId: TenantId; readonly role: Role };
   /** Set by the authorization hook on platform routes only. */
   readonly platformOperator?: true;

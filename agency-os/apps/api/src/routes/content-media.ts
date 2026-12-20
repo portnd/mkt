@@ -19,7 +19,7 @@ import { AppError } from '@agency-os/kernel';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
-import { access, requireContentScope, requireTenantScope } from '../http/access.js';
+import { access, HELPER, requireContentScope, requireTenantScope } from '../http/access.js';
 import { UPLOAD_PATH } from '../http/upload-path.js';
 import { attachment } from '../http/attachment.js';
 import { parseByteRange } from '../http/byte-range.js';
@@ -218,7 +218,7 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
   app.post(
     `${base}/media/uploads`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: 'Get an address that takes one file',
         description:
@@ -433,7 +433,7 @@ export const contentMediaRoutes: FastifyPluginCallbackZod<{ media: ContentMediaP
   app.put(
     `${base}/items/:itemId/media`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: "Replace a content item's files, in this order",
         description:

@@ -26,7 +26,7 @@ import {
 } from '@agency-os/content';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { access, requireContentScope, requireTenantScope } from '../http/access.js';
+import { access, HELPER, requireContentScope, requireTenantScope } from '../http/access.js';
 import { decodeIdCursor, encodeIdCursor } from '../http/cursor.js';
 import type {
   ContentAccessScope,
@@ -351,7 +351,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
   app.patch(
     `${base}/items/:itemId`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: 'Change the words or the plan of an item that is still being written',
         description:
@@ -390,7 +390,7 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
   app.post(
     `${base}/items/:itemId/guardrail-check`,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: "Check an item against the approved profile's guardrails and store the findings",
         description:
@@ -470,7 +470,10 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
     app.post(
       `${base}/items/:itemId/${path}`,
       {
-        config: { access: access.tenant(permission) },
+        // Claude on a connected computer hands a finished piece in for review (ADR 0069).
+        config: {
+          access: path === 'submit' ? access.tenant(permission, HELPER) : access.tenant(permission),
+        },
         schema: {
           summary,
           description: `${description} 409 when the item's status does not allow it.`,

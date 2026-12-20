@@ -1,4 +1,4 @@
-import type { TenantId } from '@agency-os/kernel';
+import type { TenantId, UserId } from '@agency-os/kernel';
 import type { BrandId, ContentItemId } from '../domain/content-item.js';
 import type { ContentIdea, CustomerGroups, IdeaBatch, IdeaId } from '../domain/ideas.js';
 import type { ProductionJob, ProductionJobId, ProductionKind } from '../domain/production.js';
@@ -65,6 +65,8 @@ export interface HelperKeys {
     | {
         readonly id: ProductionHelperId;
         readonly tenantId: TenantId;
+        /** Whoever connected the computer; Claude on it acts on their behalf (ADR 0069). */
+        readonly connectedBy: UserId;
         readonly revoked: boolean;
       }
     | undefined
