@@ -27,7 +27,8 @@ account reaches every client's workspace.
    it. The browser flow's conditional second-factor step is disabled, so accounts that set a code up
    before are not asked for it. Their stored code stays, unused.
 2. **New accounts** are created with `UPDATE_PASSWORD` as their only first-sign-in action.
-3. **Longer passwords.** With a single factor the realm's minimum length goes from 8 to 15
+3. **Longer passwords** (amended by ADR [0070](0070-the-password-minimum-is-8-again.md): the minimum is
+   8 again). With a single factor the realm's minimum length goes from 8 to 15
    characters (NIST SP 800-63B), with the rest of the policy unchanged (maximum 128, not the user
    name or email, history 3). A password set before keeps working until it is next changed.
 4. **What still protects an account:** brute-force lockout (5 failures, waits up to 15 minutes),

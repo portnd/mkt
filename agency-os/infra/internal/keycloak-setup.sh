@@ -54,9 +54,11 @@ if ! kc get realms/agency-os >/dev/null 2>&1; then
 fi
 
 # Security baseline (ASVS-aligned): no self sign-up, brute-force lockout, strong passwords,
-# short tokens and sessions. A password alone signs in (ADR 0061), so the minimum is 15
-# characters (NIST SP 800-63B for a single-factor password); a password set before keeps working
-# until it is next changed.
+# short tokens and sessions. A password alone signs in (ADR 0061). The minimum is 8 characters,
+# the founder's choice (ADR 0070: ADR 0061 had raised it to 15); NIST SP 800-63B asks for 15 when a
+# password is the only factor, so a leaked or guessed password is enough to sign in, and
+# brute-force lockout and breach-checking are what stand in the way. A password set before keeps
+# working until it is next changed.
 kc update realms/agency-os \
   -s registrationAllowed=false \
   -s resetPasswordAllowed=false \
@@ -68,7 +70,7 @@ kc update realms/agency-os \
   -s failureFactor=5 \
   -s maxFailureWaitSeconds=900 \
   -s waitIncrementSeconds=60 \
-  -s 'passwordPolicy=length(15) and maxLength(128) and notUsername and notEmail and passwordHistory(3)' \
+  -s 'passwordPolicy=length(8) and maxLength(128) and notUsername and notEmail and passwordHistory(3)' \
   -s accessTokenLifespan=300 \
   -s ssoSessionIdleTimeout=1800 \
   -s ssoSessionMaxLifespan=36000 \

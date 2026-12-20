@@ -14,7 +14,7 @@
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
   "failureFactor": 30,
-  "passwordPolicy": "length(15) and notUsername",
+  "passwordPolicy": "length(8) and notUsername",
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
