@@ -45,6 +45,14 @@ export interface HelperIdentity {
   readonly tenantId: TenantId;
 }
 
+/**
+ * A checked key, with the person who connected the computer: Claude on it takes orders on their
+ * behalf, never with more than their role allows (ADR 0069).
+ */
+export interface AuthenticatedHelper extends HelperIdentity {
+  readonly connectedBy: UserId;
+}
+
 export interface ConnectedHelper {
   readonly helper: ProductionHelper;
   readonly online: boolean;
@@ -77,7 +85,7 @@ export interface ProductionHelperService {
   connected(tenantId: TenantId): Promise<Result<readonly ConnectedHelper[], AppError>>;
   presence(tenantId: TenantId): Promise<Result<QueuePresence, AppError>>;
   /** `UNAUTHENTICATED`, with nothing about why, for a malformed, unknown or revoked key. */
-  authenticate(rawToken: string): Promise<Result<HelperIdentity, AppError>>;
+  authenticate(rawToken: string): Promise<Result<AuthenticatedHelper, AppError>>;
   /**
    * Records what the helper said, then answers at once when orders wait; otherwise looks again
    * every `intervalMs` until one does or `holdMs` ran out, and records it again before answering.
@@ -204,7 +212,7 @@ export function createProductionHelperService(deps: {
       if (!token.ok) return token;
       const found = await deps.keys.find(hashHelperToken(token.value));
       if (found === undefined || found.revoked) return err(unknownHelper());
-      return ok({ id: found.id, tenantId: found.tenantId });
+      return ok({ id: found.id, tenantId: found.tenantId, connectedBy: found.connectedBy });
     },
 
     async wait(command) {

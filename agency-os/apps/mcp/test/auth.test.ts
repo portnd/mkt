@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { bearerChallenge, createTokenVerifier } from '../src/auth.js';
+import { authorizationHeader, bearerChallenge, createTokenVerifier } from '../src/auth.js';
 import { AUDIENCE, ISSUER, testIssuer } from './fixtures.js';
 
 describe('token verifier', () => {
@@ -17,6 +17,29 @@ describe('token verifier', () => {
       ok: true,
       caller: { token, subject: 'user-1' },
     });
+  });
+
+  it('passes a connected computer’s key on for the API to check (ADR 0069)', async () => {
+    const key = 'k'.repeat(43);
+    expect(await verify(`Helper ${key}`)).toEqual({
+      ok: true,
+      caller: { token: `Helper ${key}`, subject: 'production-helper' },
+    });
+    expect(authorizationHeader(`Helper ${key}`)).toBe(`Helper ${key}`);
+  });
+
+  it('calls the API with a person’s token as a bearer token', () => {
+    expect(authorizationHeader('abc.def.ghi')).toBe('Bearer abc.def.ghi');
+  });
+
+  it.each([
+    [`Helper ${'k'.repeat(42)}`, 'invalid_request'],
+    [`Helper ${'k'.repeat(44)}`, 'invalid_request'],
+    [`Helper ${'k'.repeat(42)}=`, 'invalid_request'],
+    [`helper ${'k'.repeat(43)}`, 'invalid_request'],
+    [`Helper  ${'k'.repeat(43)}`, 'invalid_request'],
+  ])('refuses a malformed key %j', async (header, error) => {
+    expect(await verify(header)).toMatchObject({ ok: false, error });
   });
 
   it.each([

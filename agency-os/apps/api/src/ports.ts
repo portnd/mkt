@@ -1752,6 +1752,11 @@ export interface HelperCaller {
   readonly tenantId: TenantId;
 }
 
+/** A checked key, with the person Claude on that computer acts for (ADR 0069). */
+export interface AuthenticatedHelperCaller extends HelperCaller {
+  readonly connectedBy: UserId;
+}
+
 export interface ContentProductionHelperPort {
   /** The key is in this answer only. */
   connect(
@@ -1764,7 +1769,7 @@ export interface ContentProductionHelperPort {
   list(scope: TenantAccessScope): Promise<Result<ProductionHelperDto[], AppError>>;
   presence(scope: TenantAccessScope): Promise<Result<HelperPresenceDto, AppError>>;
   /** `UNAUTHENTICATED`, with nothing about why, for an unknown or revoked key. */
-  authenticate(token: string): Promise<Result<HelperCaller, AppError>>;
+  authenticate(token: string): Promise<Result<AuthenticatedHelperCaller, AppError>>;
   wait(
     caller: HelperCaller,
     heartbeat: { readonly running: number; readonly diskFreeGb: number },

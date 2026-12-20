@@ -192,6 +192,7 @@ export {
   DEFAULT_HELPER_INTERVAL_MS,
   MAX_CONNECTED_HELPERS,
   type ConnectedHelper,
+  type AuthenticatedHelper,
   type HelperIdentity,
   type ProductionHelperService,
   type QueuePresence,

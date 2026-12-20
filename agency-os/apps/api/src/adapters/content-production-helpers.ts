@@ -69,6 +69,7 @@ export function createContentProductionHelperAdapter(
       map(await service.authenticate(token), (helper) => ({
         helperId: helper.id,
         tenantId: helper.tenantId,
+        connectedBy: helper.connectedBy,
       })),
     wait: async (caller, heartbeat, options) =>
       map(

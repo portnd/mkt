@@ -6,11 +6,15 @@ import { test } from 'node:test';
 import {
   ALLOWED_TOOLS,
   backoff,
+  BUSY_WAIT_MS,
   choose,
   claudeArgs,
   findClaude,
   MAX_JOBS,
   MIN_FREE_GB,
+  HEADERS_SCRIPT,
+  isUuid,
+  mcpServers,
   parseConfig,
   PROGRESS_EVERY_MS,
   progressBody,
@@ -45,6 +49,9 @@ test('reads helper.json and refuses what it does not expect', () => {
     [{ ...good, tenants: [] }, /1 to 20/],
     [{ ...good, tenants: [{ tenantId: 'x' }] }, /UUID/],
     [{ ...good, mcpConfig: 'mcp.json' }, /absolute/],
+    [{ ...good, mcpUrl: 'https://mcp.example.com/mcp' }, /either/],
+    [{ apiUrl: good.apiUrl, tenants: good.tenants }, /either/],
+    [{ apiUrl: good.apiUrl, tenants: good.tenants, mcpUrl: 'http://mcp.example.com/mcp' }, /https/],
     [{ ...good, maxJobs: 3 }, /maxJobs/],
   ])
     assert.throws(() => parseConfig(JSON.stringify(bad), env), why);
@@ -92,6 +99,60 @@ test('starts the oldest waiting orders up to the cap, never twice, and none on a
     ),
     [],
   );
+});
+
+test('signs Claude in with the computer’s key when helper.json names the MCP address (ADR 0069)', () => {
+  const c = parseConfig(
+    JSON.stringify({
+      apiUrl: good.apiUrl,
+      tenants: good.tenants,
+      mcpUrl: 'https://mcp.example.com/mcp',
+    }),
+    env,
+  );
+  assert.equal(c.mcpUrl, 'https://mcp.example.com/mcp');
+  assert.equal(c.mcpConfig, undefined);
+  const local = { apiUrl: 'http://127.0.0.1:58082', tenants: good.tenants };
+  assert.equal(
+    parseConfig(JSON.stringify({ ...local, mcpUrl: 'http://127.0.0.1:58092/mcp' }), env).mcpUrl,
+    'http://127.0.0.1:58092/mcp',
+  );
+
+  const node = "/Users/x/it's node";
+  const script = '/Users/x/Library/Application Support/AgencyOS/helper-app/mcp-headers.mjs';
+  const config = JSON.parse(mcpServers(T, c.mcpUrl, { node, script }));
+  const server = config.mcpServers['agency-os'];
+  assert.deepEqual(Object.keys(config.mcpServers), ['agency-os']);
+  assert.equal(server.type, 'http');
+  assert.equal(server.url, 'https://mcp.example.com/mcp');
+  // The key is fetched when Claude connects: no key, no header, in what Claude is given.
+  assert.equal(server.headers, undefined);
+  assert.equal(server.headersHelper, `'/Users/x/it'\\''s node' '${script}' '${T}'`);
+  assert.throws(() => mcpServers('x; rm -rf ~', c.mcpUrl), /UUID/);
+  assert.ok(HEADERS_SCRIPT.endsWith('/mcp-headers.mjs'));
+
+  const args = claudeArgs({ id: id(1), kind: 'make' }, c, T, { node, script });
+  assert.equal(args[args.indexOf('--mcp-config') + 1], mcpServers(T, c.mcpUrl, { node, script }));
+  assert.ok(args.includes('--strict-mcp-config'));
+});
+
+test('knows a workspace id without a regex', () => {
+  assert.equal(isUuid(T), true);
+  for (const bad of [
+    undefined,
+    7,
+    '',
+    T.toUpperCase(),
+    `${T}0`,
+    T.replaceAll('-', '0'),
+    `${T.slice(0, 35)}g`,
+  ])
+    assert.equal(isUuid(bad), false);
+});
+
+test('asks again in a while, not at once, when orders wait but none can start', () => {
+  // The server answers such a question at once and takes 10 a minute.
+  assert.ok(60_000 / BUSY_WAIT_MS <= 5);
 });
 
 test('tells Claude only the kind, never the order text, and keeps it to the queue tools', () => {
@@ -167,6 +228,12 @@ test('does not start an order again soon after Claude ended on it', () => {
 test('says why Claude could not work', () => {
   assert.match(trouble('Not logged in · Please run /login'), /not signed in/);
   assert.match(trouble('You have hit your usage limit'), /usage limit/);
+  for (const said of [
+    'MCP server "agency-os" needs you to sign in again (run /mcp to re-authenticate)',
+    'แล้วพิมพ์ `/mcp` เพื่อยืนยันตัวตน... run /mcp',
+    '{"code":"UNAUTHENTICATED","detail":"Unknown production helper"}',
+  ])
+    assert.match(trouble(said), /refused the sign-in/);
   assert.equal(trouble('done'), undefined);
 });
 

@@ -18,7 +18,7 @@ import {
 import type { AppError, Result } from '@agency-os/kernel';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { access, requireTenantScope } from '../http/access.js';
+import { access, HELPER, requireTenantScope } from '../http/access.js';
 import type { ContentIdeasPort } from '../ports.js';
 import { jobView, orderBasis, orderStyle } from './content-production.js';
 
@@ -164,7 +164,7 @@ export const contentIdeasRoutes: FastifyPluginCallbackZod<{ ideas: ContentIdeasP
   app.post(
     base,
     {
-      config: { access: access.tenant('content.write') },
+      config: { access: access.tenant('content.write', HELPER) },
       schema: {
         summary: 'Save the ideas a round of research found',
         description:

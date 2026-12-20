@@ -44,6 +44,21 @@ function api(respond: (url: URL, init?: RequestInit) => Response) {
 }
 
 describe('Agency OS API client', () => {
+  it('calls the API with a connected computer’s key as it is (ADR 0069)', async () => {
+    const { requests, client } = api(() =>
+      Response.json({
+        id: BRAND,
+        name: 'B',
+        businessModel: null,
+        claimPacks: [],
+        createdAt: '2026-12-01T00:00:00.000Z',
+      }),
+    );
+    const key = `Helper ${'k'.repeat(43)}`;
+    await client.brand(key, TENANT, BRAND);
+    expect(requests.map((r) => r.authorization)).toEqual([key]);
+  });
+
   it('calls each endpoint with the caller token and validates the answer', async () => {
     const { requests, client } = api((url) => {
       if (url.pathname === '/v1/me')

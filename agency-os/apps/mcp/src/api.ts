@@ -6,6 +6,7 @@ import {
 } from '@agency-os/brand-brain/contract';
 import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
+import { authorizationHeader } from './auth.js';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createInsightApi, type InsightApi } from './insight-api.js';
@@ -789,7 +790,7 @@ export function createAgencyApi(deps: {
       url.searchParams.set(key, value);
     }
     const headers: Record<string, string> = {
-      authorization: `Bearer ${token}`,
+      authorization: authorizationHeader(token),
       accept: 'application/json',
     };
     if (request.body !== undefined) headers['content-type'] = 'application/json';

@@ -2162,6 +2162,68 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       expect(JSON.stringify(rows)).not.toContain(token);
     });
 
+    it('lets Claude on a connected computer work with its key, for its person, until revoked (ADR 0069)', async () => {
+      const owner = await seed('agency_owner');
+      const other = await seed('agency_owner');
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Key Brand' })).json<{
+        id: string;
+      }>().id;
+      const items = `${brands}/${brandId}/content/items`;
+      const item = (
+        await call(owner.subject, 'POST', items, {
+          format: 'caption',
+          channel: 'facebook',
+          audience: 'b2c',
+          language: 'th',
+          title: 'เล็บเจล',
+          body: 'ทำเล็บเจล',
+        })
+      ).json<{ id: string }>();
+      await call(owner.subject, 'PUT', `${items}/${item.id}/production`);
+      const production = `/v1/tenants/${owner.tenantId}/content/production`;
+      const { token } = (
+        await call(owner.subject, 'POST', `${production}/helpers`, { name: 'Mac' })
+      ).json<{ token: string }>();
+      const asHelper = (method: 'GET' | 'POST', url: string, payload?: unknown, key = token) =>
+        app.inject({
+          method,
+          url,
+          headers: { authorization: `Helper ${key}` },
+          ...(payload !== undefined && { payload: payload as Record<string, unknown> }),
+        });
+
+      // It reads the brand's work and takes the order, recorded as the person who connected it.
+      expect((await asHelper('GET', items)).statusCode).toBe(200);
+      const taken = await asHelper('POST', `${production}/take`, { kinds: ['make'] });
+      expect(taken.statusCode).toBe(200);
+      expect(taken.json()).toMatchObject({ job: { itemId: item.id, attempt: 1 } });
+      // A write no order needs, and another workspace, stay shut.
+      expect((await asHelper('POST', `${items}/${item.id}/archive`)).statusCode).toBe(403);
+      const elsewhere = `/v1/tenants/${other.tenantId}/content/production/take`;
+      expect((await asHelper('POST', elsewhere, { kinds: ['make'] })).statusCode).toBe(404);
+      expect((await asHelper('GET', '/v1/me')).statusCode).toBe(403);
+
+      // Disabling the person stops the computer they connected; enabling them brings it back.
+      const setStatus = (status: string) =>
+        withClient(adminUrl, (client) =>
+          client.query('UPDATE core.users SET status = $2 WHERE id = $1', [owner.userId, status]),
+        );
+      await setStatus('disabled');
+      expect((await asHelper('GET', items)).statusCode).toBe(404);
+      await setStatus('active');
+      expect((await asHelper('GET', items)).statusCode).toBe(200);
+
+      // Revoking the key in the console stops it at the next call.
+      const { helpers } = (await call(owner.subject, 'GET', `${production}/helpers`)).json<{
+        helpers: { id: string }[];
+      }>();
+      for (const { id } of helpers) {
+        await call(owner.subject, 'DELETE', `${production}/helpers/${id}`);
+      }
+      expect((await asHelper('GET', items)).statusCode).toBe(401);
+    });
+
     it('runs content from draft to published with a review, guardrails, results and RLS', async () => {
       const owner = await seed('agency_owner');
       const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;

@@ -97,7 +97,7 @@ import {
 } from '../routes/provisioning.js';
 import type { ProvisioningPort } from '../provisioning-port.js';
 import { tenantRoutes } from '../routes/tenants.js';
-import type { Principal } from './access.js';
+import { helperMayCall, type Principal } from './access.js';
 import { mapError } from './problem.js';
 import { requestIdGenerator } from './request-id.js';
 
@@ -163,6 +163,8 @@ export type ApiServer = FastifyInstance<
 >;
 
 const BEARER = /^Bearer ([A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]*)$/;
+/** A connected computer's key (ADR 0066), which Claude on it also signs in with (ADR 0069). */
+const HELPER_KEY = /^Helper ([A-Za-z0-9_-]{43})$/;
 
 export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   const app = Fastify({
@@ -213,7 +215,12 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     // A signed-in person has a budget of their own: the console calls from one address for
     // everybody, so counting addresses would let one busy person lock the others out. The limiter
     // runs after authentication, so the id is never one a caller merely claims.
-    keyGenerator: (request) => request.principal?.userId ?? normalizeIP(request.ip),
+    // Claude on a connected computer counts apart from the person who connected it (ADR 0069).
+    keyGenerator: (request) => {
+      const principal = request.principal;
+      if (principal?.helper) return `helper:${principal.helper.helperId}`;
+      return principal?.userId ?? normalizeIP(request.ip);
+    },
     errorResponseBuilder: () => new AppError('RATE_LIMITED', 'Rate limit exceeded'),
     ...(deps.rateLimit.store && {
       redis: deps.rateLimit.store,
@@ -236,7 +243,34 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     transform: jsonSchemaTransform,
   });
 
+  /**
+   * Claude on a connected computer: the key's own workspace, on behalf of whoever connected it, and
+   * never more than that person's role allows (ADR 0069). Revoking the key in the console stops it
+   * at the next call; nothing here expires on its own. Undefined when the header holds no known
+   * key, so the caller goes on to a person's token; a failed lookup is an error.
+   */
+  async function helperPrincipal(
+    authorization: string,
+  ): Promise<Result<Principal | undefined, AppError>> {
+    // A header that holds no key is checked like an unknown key: the answer, not the header,
+    // decides whether this is a computer.
+    const helper = await deps.contentProductionHelpers.authenticate(
+      HELPER_KEY.exec(authorization)?.[1] ?? '',
+    );
+    if (helper.ok) {
+      return ok({
+        userId: helper.value.connectedBy,
+        subject: `production-helper:${helper.value.helperId}`,
+        helper: { helperId: helper.value.helperId, tenantId: helper.value.tenantId },
+      });
+    }
+    return helper.error.code === 'UNAUTHENTICATED' ? ok(undefined) : helper;
+  }
+
   async function authenticate(request: FastifyRequest): Promise<Result<Principal, AppError>> {
+    const helper = await helperPrincipal(request.headers.authorization ?? '');
+    if (!helper.ok) return helper;
+    if (helper.value) return ok(helper.value);
     const bearerToken = BEARER.exec(request.headers.authorization ?? '')?.[1];
     if (bearerToken === undefined) {
       return err(new AppError('UNAUTHENTICATED', 'Missing or malformed bearer token'));
@@ -264,8 +298,17 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
           done(result.error);
           return;
         }
-        request.principal = result.value;
-        runWithContext({ requestId: request.id, actorId: result.value.userId }, done);
+        const principal = result.value;
+        // A helper's key opens tenant routes only; which of them, the tenant check decides.
+        if (principal.helper && policy.kind !== 'tenant') {
+          done(new AppError('FORBIDDEN', 'Not open to a connected computer'));
+          return;
+        }
+        request.principal = principal;
+        const actorId = principal.helper
+          ? `production-helper:${principal.helper.helperId}`
+          : principal.userId;
+        runWithContext({ requestId: request.id, actorId }, done);
       },
       (error: unknown) => {
         done(error instanceof Error ? error : new Error(String(error)));
@@ -318,6 +361,17 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
         ),
       );
       return;
+    }
+    if (principal.helper) {
+      // Its own workspace only, answered like any workspace one is not a member of.
+      if (principal.helper.tenantId !== tenantId.value) {
+        done(new AppError('NOT_FOUND', 'Tenant not found or not accessible'));
+        return;
+      }
+      if (!helperMayCall(policy, request.method)) {
+        done(new AppError('FORBIDDEN', 'Not open to a connected computer'));
+        return;
+      }
     }
     deps.identity.findRole(principal.userId, tenantId.value).then(
       (role) => {
