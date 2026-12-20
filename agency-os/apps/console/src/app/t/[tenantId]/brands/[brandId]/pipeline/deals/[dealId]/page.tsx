@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '../../../../../../../../ui/back-link';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { moveDealStageAction } from '../../../../../../../actions';
@@ -39,6 +40,7 @@ export default async function DealPage({
 
   return (
     <div className="space-y-6">
+      <BackLink href={base} label="ดีลทั้งหมด" />
       <h2 className="text-xl font-semibold text-ink">{deal.title}</h2>
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">

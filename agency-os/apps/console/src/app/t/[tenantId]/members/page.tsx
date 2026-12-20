@@ -13,7 +13,11 @@ export default async function MembersPage({
   const { tenantId } = await params;
   return (
     <PageFrame>
-      <MembersContent tenantId={tenantId} path={`/t/${tenantId}/members`} />
+      <MembersContent
+        tenantId={tenantId}
+        path={`/t/${tenantId}/members`}
+        back={{ href: `/t/${tenantId}`, label: 'กลับหน้าหลัก' }}
+      />
     </PageFrame>
   );
 }

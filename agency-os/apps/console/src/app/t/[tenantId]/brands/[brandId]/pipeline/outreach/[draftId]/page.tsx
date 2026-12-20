@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '../../../../../../../../ui/back-link';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -36,6 +37,7 @@ export default async function OutreachPage({
 
   return (
     <div className="space-y-6">
+      <BackLink href={`${base}/accounts/${draft.accountId}`} label="กลับไปที่ลูกค้าเป้าหมาย" />
       <OutreachDetail draft={draft} contact={contact} />
       <Card title="ขั้นตอนถัดไป">
         {draft.status === 'draft' ? (

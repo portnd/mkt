@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Button } from '../ui/components';
+import { Button, buttonClass } from '../ui/components';
 
 /**
  * Anything a page did not handle. Shows no error details: in production Next.js replaces the
@@ -21,9 +21,12 @@ export default function ErrorPage({
       {error.digest === undefined ? null : (
         <p className="mt-2 text-xs text-muted">รหัสอ้างอิง {error.digest}</p>
       )}
-      <Button className="mt-6" onClick={reset}>
-        ลองใหม่
-      </Button>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Button onClick={reset}>ลองใหม่</Button>
+        <a href="/" className={buttonClass('secondary')}>
+          กลับหน้าหลัก
+        </a>
+      </div>
     </main>
   );
 }

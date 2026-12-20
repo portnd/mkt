@@ -16,7 +16,7 @@ import {
   updateContentAction,
 } from '../../../../../../actions';
 import { MAX_MEDIA_FILES } from '../../../../../../../server/actions/content-media-handlers';
-import { stageOf } from '../../../../../../../server/content/stages';
+import { neighboursOf, stageOf } from '../../../../../../../server/content/stages';
 import { portalBrandPath } from '../../../../../../../server/portal/access';
 import { load, membershipOf, requireApi } from '../../../../../../../server/request';
 import { buttonClass, CHIP_CLASS, GO_CLASS, Icon, ICON } from '../../../../../../../ui/components';
@@ -116,7 +116,7 @@ export default async function ContentItemPage({
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
   const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
-  const [item, files, mediaReview, publishing, job, presence] = await load(here, () =>
+  const [item, files, mediaReview, publishing, job, presence, all] = await load(here, () =>
     Promise.all([
       api.getContent(tenantId, brandId, itemId),
       api.contentMedia.itemMedia(tenantId, brandId, itemId),
@@ -124,6 +124,7 @@ export default async function ContentItemPage({
       api.contentPublishing.item(tenantId, brandId, itemId),
       api.contentProduction.job(tenantId, brandId, itemId),
       api.contentProduction.presence(tenantId),
+      api.listContent(tenantId, brandId),
     ]),
   );
   const can = (action: string) => (item.allowedActions as readonly string[]).includes(action);
@@ -137,6 +138,9 @@ export default async function ContentItemPage({
   const folder = mediaFolder(tenantId, brandId);
   const stage = stageOf(item.status);
   const ready = stage === 'ready';
+  // The pieces at the same step, in the order the list shows them: previous and next without
+  // going back to the list each time (founder, 20 Dec 2026).
+  const queue = neighboursOf(all, item, (id) => `${content}/${id}`);
   // Nothing to say about a post that a person published, or about a channel the system never uses.
   const postsByItself =
     (item.channel === 'facebook' || item.channel === 'instagram') &&
@@ -162,6 +166,7 @@ export default async function ContentItemPage({
         files={files}
         folder={folder}
         downloadable={ready}
+        {...(queue !== undefined && { queue })}
         back={
           ready
             ? { href: `${content}/files`, label: 'ไฟล์พร้อมใช้' }

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { assignableRoles } from '../../server/actions/provisioning-handlers';
 import { currentMe, load, membershipOf, requireApi } from '../../server/request';
+import { BackLink } from '../../ui/back-link';
 import { PageHeader } from '../../ui/components';
 import { MembersPanel } from '../../ui/members-view';
 import {
@@ -21,9 +22,12 @@ import {
 export async function MembersContent({
   tenantId,
   path,
+  back,
 }: {
   readonly tenantId: string;
   readonly path: string;
+  /** The way out: a page with no tabs of its own always offers one. */
+  readonly back: { readonly href: string; readonly label: string };
 }): Promise<ReactNode> {
   const membership = await membershipOf(tenantId);
   if (!membership.permissions.includes('member.read')) notFound();
@@ -34,6 +38,7 @@ export async function MembersContent({
 
   return (
     <>
+      <BackLink href={back.href} label={back.label} />
       <PageHeader title="สมาชิก" description="คนที่เข้าถึง workspace นี้ได้ และลิงก์เชิญที่ยังไม่ถูกใช้" />
       <MembersPanel
         members={members}

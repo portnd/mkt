@@ -62,6 +62,7 @@ export const ROUND_OFF_CLASS =
 /** Line drawings for controls, 24 × 24. */
 export const ICON = {
   back: 'M19 12H5M11 6l-6 6 6 6',
+  home: 'M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10',
   forward: 'M5 12h14M13 6l6 6-6 6',
   previous: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',

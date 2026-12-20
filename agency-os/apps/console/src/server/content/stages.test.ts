@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { byUrgency, countStages, hasUse, inStage, parseFileUse, parseStage } from './stages';
+import {
+  byUrgency,
+  countStages,
+  hasUse,
+  inStage,
+  neighboursOf,
+  parseFileUse,
+  parseStage,
+} from './stages';
 
 const items = [
   { status: 'idea' },
@@ -49,5 +57,44 @@ describe('content stages', () => {
       false,
       false,
     ]);
+  });
+});
+
+describe('neighboursOf', () => {
+  type Status = 'draft' | 'in_review' | 'client_review' | 'approved' | 'archived';
+  const at = (id: string, status: Status) => ({ id, status });
+  const items = [
+    at('a', 'in_review'),
+    at('b', 'draft'),
+    at('c', 'in_review'),
+    at('d', 'client_review'),
+    at('e', 'in_review'),
+    at('z', 'archived'),
+  ];
+  const href = (id: string) => `/content/${id}`;
+
+  it('gives the piece before and after it among those at the same step, in list order', () => {
+    expect(neighboursOf(items, at('c', 'in_review'), href)).toEqual({
+      position: 2,
+      total: 3,
+      previous: '/content/a',
+      next: '/content/e',
+    });
+  });
+
+  it('has no previous at the first and no next at the last', () => {
+    const first = neighboursOf(items, at('a', 'in_review'), href);
+    expect(first).toMatchObject({ position: 1, next: '/content/c' });
+    expect(first).not.toHaveProperty('previous');
+    expect(neighboursOf(items, at('e', 'in_review'), href)).not.toHaveProperty('next');
+  });
+
+  it('never steps to a piece at another step', () => {
+    expect(neighboursOf(items, at('d', 'client_review'), href)).toEqual({ position: 1, total: 1 });
+  });
+
+  it('gives nothing to an archived piece, or one the list does not hold', () => {
+    expect(neighboursOf(items, at('z', 'archived'), href)).toBeUndefined();
+    expect(neighboursOf(items, at('x', 'in_review'), href)).toBeUndefined();
   });
 });

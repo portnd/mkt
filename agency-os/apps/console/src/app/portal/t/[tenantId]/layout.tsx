@@ -29,13 +29,15 @@ export default async function PortalLayout({
       ) : null}
       <header className="text-sm">
         <div className="flex flex-wrap items-center gap-x-4 px-[clamp(16px,3vw,44px)] pt-1.5">
-          <Link href={portalBase(tenantId)} className="text-base font-semibold break-words">
-            {membership.tenantName}
-          </Link>
+          <span className="text-base font-semibold break-words">{membership.tenantName}</span>
           <span className="hidden text-xs text-muted sm:inline">
             พอร์ทัลลูกค้า · {roleLabel(membership.role)}
           </span>
-          <div className="ml-auto flex items-center gap-2 py-1.5">
+          <div className="ml-auto flex flex-wrap items-center gap-2 py-1.5">
+            <Link href={portalBase(tenantId)} className={CHIP_CLASS}>
+              <Icon path={ICON.home} className="size-4" />
+              หน้าหลัก
+            </Link>
             {membership.permissions.includes('member.read') ? (
               <Link href={`${portalBase(tenantId)}/members`} className={CHIP_CLASS}>
                 <Icon path={ICON.people} className="size-4" />
