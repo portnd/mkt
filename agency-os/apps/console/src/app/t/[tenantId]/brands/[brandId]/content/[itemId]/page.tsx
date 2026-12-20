@@ -45,6 +45,7 @@ import {
 } from '../../../../../../../ui/forms/content-forms';
 import { ContentMediaForm } from '../../../../../../../ui/forms/content-media-form';
 import { MediaReviewForm } from '../../../../../../../ui/forms/media-review-form';
+import { needsListening } from '../../../../../../../server/content/listening';
 import { TeamDecisionForm } from '../../../../../../../ui/forms/team-decision-form';
 import { MediaReviewSummary } from '../../../../../../../ui/media-review';
 import { PiecePage } from '../../../../../../../ui/piece-page';
@@ -149,7 +150,7 @@ export default async function ContentItemPage({
       canPass={mayPass && can('pass_to_client')}
       canApprove={mayApprove && can('approve')}
       canSendBack={mayApprove && can('request_changes')}
-      needsListening={stage === 'team' && review === 'awaiting_listener'}
+      needsListening={needsListening({ stage, hasSound: mediaReview.hasSound, review })}
       sendBackLabel={stage === 'client' ? 'ดึงกลับมาแก้' : 'ขอให้แก้'}
     />
   );
