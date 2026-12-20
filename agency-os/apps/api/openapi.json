@@ -559,6 +559,85 @@
         }
       }
     },
+    "/v1/tenants/{tenantId}/members/{membershipId}/password-reset": {
+      "post": {
+        "summary": "Give a member's sign-in account a new one-time password (never yourself)",
+        "tags": ["tenancy"],
+        "description": "The password is in this answer only and is never stored or logged. The person must change it at their next sign-in, and every session of theirs ends now. Audited as `member.password_reset`. Only the roles you may manage (ADR 0072).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "membershipId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "temporaryPassword": {
+                      "type": "string",
+                      "description": "A one-time password; show it once to whoever sends it to the person."
+                    }
+                  },
+                  "required": ["temporaryPassword"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/members/{membershipId}/account": {
+      "delete": {
+        "summary": "Delete a member's account, not only their place in the tenant (never yourself)",
+        "tags": ["tenancy"],
+        "description": "The sign-in account is deleted and the person's row is anonymised: the history keeps its actors and the email is free for a new account. 409 `member_in_other_workspaces` while they belong to another workspace (remove them there first). Audited as `member.account_deleted`. Only the roles you may manage (ADR 0072).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "membershipId",
+            "required": true
+          }
+        ],
+        "responses": { "204": { "description": "Default Response" } }
+      }
+    },
     "/v1/tenants/{tenantId}/members": {
       "get": {
         "summary": "The tenant's members and its open (pending or expired) invitations",

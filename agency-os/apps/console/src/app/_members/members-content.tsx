@@ -7,7 +7,9 @@ import { MembersPanel } from '../../ui/members-view';
 import {
   changeMemberRoleAction,
   inviteMemberAction,
+  deleteMemberAccountAction,
   removeMemberAction,
+  resetMemberPasswordAction,
   revokeInvitationAction,
 } from '../provisioning-actions';
 
@@ -44,6 +46,10 @@ export async function MembersContent({
               changeMemberRoleAction.bind(null, tenantId, membershipId, path),
             remove: (membershipId: string) =>
               removeMemberAction.bind(null, tenantId, membershipId, path),
+            resetPassword: (membershipId: string) =>
+              resetMemberPasswordAction.bind(null, tenantId, membershipId, path),
+            deleteAccount: (membershipId: string) =>
+              deleteMemberAccountAction.bind(null, tenantId, membershipId, path),
             revoke: (invitationId: string) =>
               revokeInvitationAction.bind(null, tenantId, invitationId, path),
           },

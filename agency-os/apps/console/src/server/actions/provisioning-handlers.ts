@@ -31,6 +31,8 @@ export const PROVISIONING_REASONS: Readonly<Record<string, string>> = {
   tenant_inactive: 'workspace นี้ถูกระงับการใช้งานอยู่',
   tenant_offboarded: 'workspace นี้ปิดถาวรแล้ว เปลี่ยนสถานะไม่ได้',
   identity_taken: 'บัญชีเข้าสู่ระบบนี้ผูกกับบุคคลอื่นอยู่แล้ว กรุณาติดต่อผู้ดูแลระบบ',
+  member_in_other_workspaces:
+    'คนนี้ยังเป็นสมาชิกของ workspace อื่นด้วย จึงลบบัญชีไม่ได้ ให้นำออกจาก workspace อื่นให้หมดก่อน หรือกด "นำออก" เฉพาะ workspace นี้',
 };
 
 function refusal(error: unknown): FormState {
@@ -313,6 +315,51 @@ export async function removeMember(
   const state = await run(
     () => api.members.remove(tenantId.data, membershipId.data),
     'นำสมาชิกออกแล้ว',
+  );
+  return { state, revalidate };
+}
+
+/** What the reset button shows: the one-time password, once, or why not. */
+export type ResetState =
+  | FormState
+  | {
+      readonly status: 'reset';
+      /** Shown once on the page; never stored by the console. */
+      readonly temporaryPassword: string;
+    };
+
+export interface ResetOutcome {
+  readonly state: ResetState;
+}
+
+export async function resetMemberPassword(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawMembershipId: unknown,
+): Promise<ResetOutcome> {
+  const tenantId = id.safeParse(rawTenantId);
+  const membershipId = id.safeParse(rawMembershipId);
+  if (!tenantId.success || !membershipId.success) return { state: BAD_REFERENCE };
+  try {
+    const reset = await api.members.resetPassword(tenantId.data, membershipId.data);
+    return { state: { status: 'reset', temporaryPassword: reset.temporaryPassword } };
+  } catch (error) {
+    return { state: refusal(error) };
+  }
+}
+
+export async function deleteMemberAccount(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawMembershipId: unknown,
+  revalidate: string,
+): Promise<Outcome> {
+  const tenantId = id.safeParse(rawTenantId);
+  const membershipId = id.safeParse(rawMembershipId);
+  if (!tenantId.success || !membershipId.success) return { state: BAD_REFERENCE };
+  const state = await run(
+    () => api.members.deleteAccount(tenantId.data, membershipId.data),
+    'ลบบัญชีแล้ว',
   );
   return { state, revalidate };
 }

@@ -31,7 +31,10 @@ import type { Invitation, InvitationId } from '../domain/invitation.js';
 import { isMemberRole, type MemberRole } from '../domain/roles.js';
 import {
   BUDGET_CURRENCY,
+  TOMBSTONE_NAME,
   TENANT_STATUSES,
+  tombstoneEmail,
+  tombstoneSubject,
   type Email,
   type TenantStatus,
 } from '../domain/values.js';
@@ -220,7 +223,7 @@ function users(trx: ScopedTransaction): UserStore {
     idpSubject: row.idp_subject,
     email: row.email,
     displayName: row.display_name,
-    status: narrow(['active', 'disabled'] as const, row.status, 'user status'),
+    status: narrow(['active', 'disabled', 'deleted'] as const, row.status, 'user status'),
   });
   return {
     async findByEmail(email) {
@@ -230,6 +233,37 @@ function users(trx: ScopedTransaction): UserStore {
         .where('email', '=', email)
         .executeTakeFirst();
       return row && toUser(row);
+    },
+    async findById(id) {
+      const row = await trx
+        .selectFrom('core.users')
+        .select(columns)
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return row && toUser(row);
+    },
+    async membershipCount(id) {
+      // Only this person's memberships, across tenants, and only for this one query.
+      await sql`SELECT set_config('app.probe_user_id', ${id}, true)`.execute(trx);
+      const row = await trx
+        .selectFrom('core.memberships')
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .where('user_id', '=', id)
+        .executeTakeFirstOrThrow();
+      await sql`SELECT set_config('app.probe_user_id', '', true)`.execute(trx);
+      return Number(row.count);
+    },
+    async markDeleted(id) {
+      await trx
+        .updateTable('core.users')
+        .set({
+          idp_subject: tombstoneSubject(id),
+          email: tombstoneEmail(id),
+          display_name: TOMBSTONE_NAME,
+          status: 'deleted',
+        })
+        .where('id', '=', id)
+        .execute();
     },
     insert(user) {
       return unique(

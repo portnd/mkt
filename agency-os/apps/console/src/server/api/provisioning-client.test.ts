@@ -150,6 +150,25 @@ describe('platform and members clients', () => {
     expect(calls[0]?.method).toBe('DELETE');
   });
 
+  it('asks for a new one-time password and returns it', async () => {
+    const { api, calls } = fakeApi(() =>
+      Response.json({ temporaryPassword: 'Reset-Password-456' }),
+    );
+    await expect(api.members.resetPassword(TENANT, MEMBER)).resolves.toEqual({
+      temporaryPassword: 'Reset-Password-456',
+    });
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/members/${MEMBER}/password-reset`);
+    expect(calls[0]?.authorization).toBe('Bearer token-123');
+  });
+
+  it('deletes a member account (204, no body), apart from removing the membership', async () => {
+    const { api, calls } = fakeApi(() => new Response(null, { status: 204 }));
+    await expect(api.members.deleteAccount(TENANT, MEMBER)).resolves.toBeUndefined();
+    expect(calls[0]?.method).toBe('DELETE');
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/members/${MEMBER}/account`);
+  });
+
   it('turns refusals into ApiProblems carrying the reason', async () => {
     const problem = () =>
       Response.json(

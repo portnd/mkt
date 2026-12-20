@@ -116,6 +116,23 @@ function fakeUnitOfWork(state: {
         users: {
           findByEmail: (email) =>
             Promise.resolve([...w.users.values()].find((u) => u.email === email)),
+          findById: (id) => Promise.resolve(w.users.get(id)),
+          // Across tenants, as the real store does through its one-person probe.
+          membershipCount: (id) =>
+            Promise.resolve([...w.members.values()].filter((m) => m.userId === id).length),
+          markDeleted: (id) => {
+            const user = w.users.get(id);
+            if (user) {
+              w.users.set(id, {
+                ...user,
+                idpSubject: `deleted:${id}`,
+                email: `deleted-${id}@deleted.invalid`,
+                displayName: 'ผู้ใช้ที่ถูกลบ',
+                status: 'deleted',
+              });
+            }
+            return Promise.resolve();
+          },
           insert: (user) => {
             if (
               [...w.users.values()].some(
@@ -229,6 +246,10 @@ interface Harness {
   readonly idp: {
     calls: Parameters<IdentityProviderAdmin['ensureAccount']>[0][];
     result: () => Result<IdentityAccount, AppError>;
+    /** What was done to existing accounts, in order. */
+    accounts: string[];
+    resetResult: () => Result<{ readonly temporaryPassword: string }, AppError>;
+    deleteResult: () => Result<void, AppError>;
   };
   readonly service: ReturnType<typeof createProvisioningService>;
 }
@@ -241,6 +262,9 @@ function harness(): Harness {
     calls: [],
     result: () =>
       ok({ subject: 'kc-new-user', username: 'somchai', temporaryPassword: 'Temp-Password-123' }),
+    accounts: [],
+    resetResult: () => ok({ temporaryPassword: 'Reset-Password-456' }),
+    deleteResult: () => ok(undefined),
   };
   const service = createProvisioningService({
     uow: fakeUnitOfWork(state),
@@ -248,6 +272,14 @@ function harness(): Harness {
       ensureAccount: (input) => {
         idp.calls.push(input);
         return Promise.resolve(idp.result());
+      },
+      resetPassword: (subject) => {
+        idp.accounts.push(`reset ${subject}`);
+        return Promise.resolve(idp.resetResult());
+      },
+      deleteAccount: (subject) => {
+        idp.accounts.push(`delete ${subject}`);
+        return Promise.resolve(idp.deleteResult());
       },
     },
     random: {
@@ -448,6 +480,8 @@ describe('createTenant', () => {
       },
       identityProvider: {
         ensureAccount: () => Promise.resolve(ok({ subject: 's', username: 's' })),
+        resetPassword: () => Promise.resolve(ok({ temporaryPassword: 'x' })),
+        deleteAccount: () => Promise.resolve(ok(undefined)),
       },
       random: { bytes: (length) => new Uint8Array(length) },
       ids: new SequentialIdGenerator(),
@@ -697,6 +731,214 @@ describe('changeMemberRole and removeMember', () => {
         metadata: { role: 'strategist', userId: STRATEGIST },
       }),
     ]);
+  });
+});
+
+describe('resetMemberPassword and deleteMemberAccount (ADR 0072)', () => {
+  const VIEWER = '00000000-0000-7000-8000-0000000000a4' as UserId;
+  const STRATEGIST = '00000000-0000-7000-8000-0000000000a5' as UserId;
+  let ownerMembership: MembershipId;
+  let viewerMembership: MembershipId;
+  let strategistMembership: MembershipId;
+  const OTHER_TENANT = '00000000-0000-7000-8000-0000000000e2' as TenantId;
+
+  beforeEach(() => {
+    seedTenant(h.state.world);
+    ownerMembership = seedMember(h.state.world, OWNER, 'agency_owner');
+    seedMember(h.state.world, CLIENT_ADMIN, 'client_admin');
+    viewerMembership = seedMember(h.state.world, VIEWER, 'client_viewer');
+    strategistMembership = seedMember(h.state.world, STRATEGIST, 'strategist');
+  });
+
+  describe('resetMemberPassword', () => {
+    it('gives the new password once, for that account, and audits it without the password', async () => {
+      const reset = expectOk(await h.service.resetMemberPassword(owner, TENANT, viewerMembership));
+      expect(reset).toEqual({ temporaryPassword: 'Reset-Password-456' });
+      expect(h.idp.accounts).toEqual([`reset kc-${VIEWER}`]);
+      expect(h.state.world.audit).toEqual([
+        expect.objectContaining({
+          action: 'member.password_reset',
+          actorId: OWNER,
+          metadata: { role: 'client_viewer', userId: VIEWER },
+        }),
+      ]);
+      expect(JSON.stringify(h.state.world.audit)).not.toContain('Reset-Password-456');
+    });
+
+    it('lets a client admin reset a client member, never an agency one', async () => {
+      expectOk(await h.service.resetMemberPassword(clientAdmin, TENANT, viewerMembership));
+      expect(
+        codeOf(await h.service.resetMemberPassword(clientAdmin, TENANT, strategistMembership)),
+      ).toBe('FORBIDDEN');
+      expect(h.idp.accounts).toEqual([`reset kc-${VIEWER}`]);
+    });
+
+    it('refuses your own account and a member the workspace does not have', async () => {
+      expect(reasonOf(await h.service.resetMemberPassword(owner, TENANT, ownerMembership))).toBe(
+        'own_membership',
+      );
+      const missing = '00000000-0000-7000-8000-0000000000ff' as MembershipId;
+      expect(codeOf(await h.service.resetMemberPassword(owner, TENANT, missing))).toBe('NOT_FOUND');
+      expect(h.idp.accounts).toEqual([]);
+    });
+
+    it('answers NOT_FOUND when the identity provider has no such account, and audits nothing', async () => {
+      h.idp.resetResult = () => err(new AppError('NOT_FOUND', 'Account not found'));
+      expect(codeOf(await h.service.resetMemberPassword(owner, TENANT, viewerMembership))).toBe(
+        'NOT_FOUND',
+      );
+      expect(h.state.world.audit).toEqual([]);
+    });
+
+    it('passes on an identity provider failure and audits nothing', async () => {
+      h.idp.resetResult = () => err(new AppError('DEPENDENCY_UNAVAILABLE', 'down'));
+      expect(codeOf(await h.service.resetMemberPassword(owner, TENANT, viewerMembership))).toBe(
+        'DEPENDENCY_UNAVAILABLE',
+      );
+      expect(h.state.world.audit).toEqual([]);
+    });
+
+    it('answers NOT_FOUND when the member has no person behind them', async () => {
+      h.state.world.users.delete(VIEWER);
+      expect(codeOf(await h.service.resetMemberPassword(owner, TENANT, viewerMembership))).toBe(
+        'NOT_FOUND',
+      );
+      expect(codeOf(await h.service.deleteMemberAccount(owner, TENANT, viewerMembership))).toBe(
+        'NOT_FOUND',
+      );
+      expect(h.idp.accounts).toEqual([]);
+    });
+
+    it('does not reset the account of someone already deleted', async () => {
+      expectOk(await h.service.deleteMemberAccount(owner, TENANT, viewerMembership));
+      h.idp.accounts.length = 0;
+      expect(codeOf(await h.service.resetMemberPassword(owner, TENANT, viewerMembership))).toBe(
+        'NOT_FOUND',
+      );
+      expect(h.idp.accounts).toEqual([]);
+    });
+  });
+
+  describe('deleteMemberAccount', () => {
+    it('deletes the account first, then anonymises the row and removes the place, with an audit', async () => {
+      expectOk(await h.service.deleteMemberAccount(owner, TENANT, viewerMembership));
+      expect(h.idp.accounts).toEqual([`delete kc-${VIEWER}`]);
+      expect(h.state.world.users.get(VIEWER)).toEqual({
+        id: VIEWER,
+        idpSubject: `deleted:${VIEWER}`,
+        email: `deleted-${VIEWER}@deleted.invalid`,
+        displayName: 'ผู้ใช้ที่ถูกลบ',
+        status: 'deleted',
+      });
+      expect(h.state.world.members.has(viewerMembership)).toBe(false);
+      expect(h.state.world.audit).toEqual([
+        expect.objectContaining({
+          action: 'member.account_deleted',
+          actorId: OWNER,
+          metadata: { role: 'client_viewer', userId: VIEWER },
+        }),
+      ]);
+      // The audit event keeps the person's id and role, never their address or name.
+      expect(JSON.stringify(h.state.world.audit)).not.toContain('example.com');
+    });
+
+    it('frees the address: the same email can be invited again and makes a new account', async () => {
+      const email = h.state.world.users.get(VIEWER)?.email ?? '';
+      expectOk(await h.service.deleteMemberAccount(owner, TENANT, viewerMembership));
+      const invited = expectOk(
+        await h.service.inviteMember(owner, TENANT, { email, role: 'client_viewer' }),
+      );
+      const accepted = expectOk(
+        await h.service.acceptInvitation({ token: invited.token, displayName: 'Back' }),
+      );
+      expect(accepted.temporaryPassword).toBe('Temp-Password-123');
+      expect(h.idp.calls.at(-1)?.email).toBe(email);
+    });
+
+    it('refuses while the person is in another workspace, without naming it or touching anything', async () => {
+      const elsewhere = '00000000-0000-7000-8000-0000000000f1' as MembershipId;
+      h.state.world.members.set(elsewhere, {
+        id: elsewhere,
+        tenantId: OTHER_TENANT,
+        userId: VIEWER,
+        role: 'client_viewer',
+        createdAt: new Date(START),
+      });
+      const result = await h.service.deleteMemberAccount(owner, TENANT, viewerMembership);
+      expect(reasonOf(result)).toBe('member_in_other_workspaces');
+      expect(JSON.stringify(result)).not.toContain(OTHER_TENANT);
+      expect(h.idp.accounts).toEqual([]);
+      expect(h.state.world.users.get(VIEWER)?.status).toBe('active');
+      expect(h.state.world.members.has(viewerMembership)).toBe(true);
+    });
+
+    it('keeps a client admin to client roles, and yourself out', async () => {
+      expect(
+        codeOf(await h.service.deleteMemberAccount(clientAdmin, TENANT, strategistMembership)),
+      ).toBe('FORBIDDEN');
+      expect(reasonOf(await h.service.deleteMemberAccount(owner, TENANT, ownerMembership))).toBe(
+        'own_membership',
+      );
+      expectOk(await h.service.deleteMemberAccount(clientAdmin, TENANT, viewerMembership));
+    });
+
+    it('answers NOT_FOUND for a membership outside the workspace', async () => {
+      const missing = '00000000-0000-7000-8000-0000000000ff' as MembershipId;
+      expect(codeOf(await h.service.deleteMemberAccount(owner, TENANT, missing))).toBe('NOT_FOUND');
+    });
+
+    it('changes nothing in our database when the identity provider fails', async () => {
+      h.idp.deleteResult = () => err(new AppError('DEPENDENCY_UNAVAILABLE', 'down'));
+      expect(codeOf(await h.service.deleteMemberAccount(owner, TENANT, viewerMembership))).toBe(
+        'DEPENDENCY_UNAVAILABLE',
+      );
+      expect(h.state.world.users.get(VIEWER)?.status).toBe('active');
+      expect(h.state.world.members.has(viewerMembership)).toBe(true);
+      expect(h.state.world.audit).toEqual([]);
+    });
+
+    it('finishes quietly when the membership went away while the account was deleted', async () => {
+      h.idp.deleteResult = () => {
+        h.state.world.members.delete(viewerMembership);
+        return ok(undefined);
+      };
+      expectOk(await h.service.deleteMemberAccount(owner, TENANT, viewerMembership));
+      expect(h.state.world.audit).toEqual([]);
+    });
+
+    it('can be tried again after a failure, and then finishes', async () => {
+      h.idp.deleteResult = () => err(new AppError('DEPENDENCY_UNAVAILABLE', 'down'));
+      await h.service.deleteMemberAccount(owner, TENANT, viewerMembership);
+      h.idp.deleteResult = () => ok(undefined);
+      expectOk(await h.service.deleteMemberAccount(owner, TENANT, viewerMembership));
+      expect(h.state.world.users.get(VIEWER)?.status).toBe('deleted');
+    });
+
+    it('rolls the database step back as one: nothing is anonymised if the audit fails', async () => {
+      const uow = fakeUnitOfWork(h.state);
+      const service = createProvisioningService({
+        uow: {
+          run: (scope, work) =>
+            uow.run(scope, (tx) =>
+              work({
+                ...tx,
+                audit: () => Promise.resolve(err(new AppError('VALIDATION_FAILED', 'bad event'))),
+              }),
+            ),
+        },
+        identityProvider: {
+          ensureAccount: () => Promise.resolve(ok({ subject: 's', username: 's' })),
+          resetPassword: () => Promise.resolve(ok({ temporaryPassword: 'x' })),
+          deleteAccount: () => Promise.resolve(ok(undefined)),
+        },
+        random: { bytes: (length) => new Uint8Array(length) },
+        ids: new SequentialIdGenerator(),
+        clock: h.clock,
+      });
+      await expect(service.deleteMemberAccount(owner, TENANT, viewerMembership)).rejects.toThrow();
+      expect(h.state.world.users.get(VIEWER)?.status).toBe('active');
+      expect(h.state.world.members.has(viewerMembership)).toBe(true);
+    });
   });
 });
 
@@ -974,6 +1216,8 @@ describe('previewInvitation and acceptInvitation', () => {
       uow: { run: () => Promise.reject(new Error('database down')) },
       identityProvider: {
         ensureAccount: () => Promise.resolve(ok({ subject: 's', username: 's' })),
+        resetPassword: () => Promise.resolve(ok({ temporaryPassword: 'x' })),
+        deleteAccount: () => Promise.resolve(ok(undefined)),
       },
       random: { bytes: (length) => new Uint8Array(length) },
       ids: new SequentialIdGenerator(),

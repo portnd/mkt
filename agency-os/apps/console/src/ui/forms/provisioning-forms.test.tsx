@@ -7,6 +7,7 @@ import type {
   AcceptState,
   InviteState,
   PreviewState,
+  ResetState,
 } from '../../server/actions/provisioning-handlers';
 import { CLIENT_MEMBER_ROLES, MEMBER_ROLES } from '../../server/actions/provisioning-handlers';
 import {
@@ -17,6 +18,7 @@ import {
   InviteLinkNotice,
   InviteMemberForm,
   MemberRoleForm,
+  ResetPasswordButton,
 } from './provisioning-forms';
 
 afterEach(() => {
@@ -296,5 +298,70 @@ describe('AcceptInvitationForm', () => {
     expect(screen.getAllByText('ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น').length).toBeGreaterThan(0);
     expect(screen.getByText(/ใช้ชื่อจริง ชื่อเล่น หรือชื่อร้านก็ได้/)).toBeTruthy();
     expect(screen.getByText(/ครั้งต่อไปพิมพ์ชื่อนี้หรืออีเมลก็เข้าได้/)).toBeTruthy();
+  });
+});
+
+describe('ResetPasswordButton', () => {
+  const confirmSpy = () => vi.spyOn(window, 'confirm');
+
+  it('asks first, then shows the one-time password once and lets it be copied', async () => {
+    const user = userEvent.setup();
+    const ask = confirmSpy().mockReturnValue(true);
+    const { action, seen } = actionReturning<ResetState>({
+      status: 'reset',
+      temporaryPassword: 'Reset-Password-456',
+    });
+    render(<ResetPasswordButton action={action} memberName="สมชาย" />);
+    await user.click(screen.getByRole('button', { name: 'ตั้งรหัสผ่านใหม่' }));
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining('สมชาย') as string);
+    expect(await screen.findByText('Reset-Password-456')).toBeTruthy();
+    expect(screen.getByText(/ส่งให้เขาทางช่องทางส่วนตัว/)).toBeTruthy();
+    expect(screen.getByText(/อย่างน้อย 8 ตัวอักษร/)).toBeTruthy();
+    expect(seen).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'คัดลอกรหัสผ่าน' }).className).toContain('min-h-11');
+  });
+
+  it('does nothing when the person says no', async () => {
+    const user = userEvent.setup();
+    confirmSpy().mockReturnValue(false);
+    const { action, seen } = actionReturning<ResetState>({
+      status: 'reset',
+      temporaryPassword: 'Reset-Password-456',
+    });
+    render(<ResetPasswordButton action={action} memberName="สมชาย" />);
+    await user.click(screen.getByRole('button', { name: 'ตั้งรหัสผ่านใหม่' }));
+    expect(seen).toHaveLength(0);
+    expect(screen.queryByText('Reset-Password-456')).toBeNull();
+  });
+
+  it('shows why it could not', async () => {
+    const user = userEvent.setup();
+    confirmSpy().mockReturnValue(true);
+    const { action } = actionReturning<ResetState>({ status: 'error', message: 'ไม่พบสมาชิกคนนี้' });
+    render(<ResetPasswordButton action={action} memberName="สมชาย" />);
+    await user.click(screen.getByRole('button', { name: 'ตั้งรหัสผ่านใหม่' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('ไม่พบสมาชิกคนนี้');
+  });
+});
+
+describe('ConfirmButton as a danger button', () => {
+  it('is a red pill that spells out what is lost before it acts', async () => {
+    const user = userEvent.setup();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { action, seen } = actionReturning<FormState>({ status: 'success', message: 'ลบแล้ว' });
+    render(
+      <ConfirmButton
+        action={action}
+        label="ลบบัญชี"
+        pendingLabel="กำลังลบ…"
+        variant="danger"
+        confirmation="ลบบัญชีถาวร?"
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'ลบบัญชี' });
+    expect(button.className).toContain('bg-bad');
+    await user.click(button);
+    expect(ask).toHaveBeenCalledWith('ลบบัญชีถาวร?');
+    expect(seen).toHaveLength(0);
   });
 });

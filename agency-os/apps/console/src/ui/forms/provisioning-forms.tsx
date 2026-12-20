@@ -6,6 +6,7 @@ import type {
   AcceptState,
   InviteState,
   PreviewState,
+  ResetState,
 } from '../../server/actions/provisioning-handlers';
 import type { MemberRole } from '../../server/api/provisioning-client';
 import { formatDateTime } from '../format';
@@ -279,6 +280,7 @@ export function ConfirmButton({
   confirmation,
   name,
   value,
+  variant = 'ghost',
 }: {
   readonly action: FormAction<FormState>;
   readonly label: string;
@@ -286,6 +288,8 @@ export function ConfirmButton({
   readonly confirmation: string;
   readonly name?: string;
   readonly value?: string;
+  /** `danger` for what cannot be undone, such as deleting an account. */
+  readonly variant?: 'ghost' | 'danger';
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm(action, IDLE, null);
   return (
@@ -300,10 +304,75 @@ export function ConfirmButton({
       }}
       className="space-y-1"
     >
-      <Button type="submit" variant="ghost" name={name} value={value} disabled={pending}>
+      <Button type="submit" variant={variant} name={name} value={value} disabled={pending}>
         {pending ? pendingLabel : label}
       </Button>
       <FormNotice state={state} />
+    </form>
+  );
+}
+
+/**
+ * Gives a member's sign-in account a new one-time password and shows it once (ADR 0072). The old
+ * password stops working and their devices are signed out at once, so it asks first.
+ */
+export function ResetPasswordButton({
+  action,
+  memberName,
+}: {
+  readonly action: FormAction<ResetState>;
+  readonly memberName: string;
+}): ReactNode {
+  const { state, pending, formRef, onSubmit } = useActionForm<ResetState>(action, IDLE, null);
+  const [copied, setCopied] = useState(false);
+  return (
+    <form
+      ref={formRef}
+      onSubmit={(event) => {
+        if (
+          !window.confirm(
+            `ตั้งรหัสผ่านใหม่ให้ ${memberName}? รหัสเดิมจะใช้ไม่ได้ และทุกเครื่องที่เขาเข้าสู่ระบบอยู่จะถูกออกจากระบบทันที`,
+          )
+        ) {
+          event.preventDefault();
+          return;
+        }
+        setCopied(false);
+        onSubmit(event);
+      }}
+      className="space-y-2"
+    >
+      <Button type="submit" variant="ghost" disabled={pending}>
+        {pending ? 'กำลังตั้งรหัสผ่าน…' : 'ตั้งรหัสผ่านใหม่'}
+      </Button>
+      {state.status === 'reset' ? (
+        <div
+          role="status"
+          className="space-y-2 rounded-md bg-warn-soft px-3 py-3 text-sm text-warn"
+        >
+          <p>
+            รหัสผ่านชั่วคราวของ {memberName} (แสดงครั้งเดียว):{' '}
+            <strong className="font-mono">{state.temporaryPassword}</strong>
+          </p>
+          <p className="text-xs">
+            ส่งให้เขาทางช่องทางส่วนตัว (เช่น LINE) ห้ามโพสต์ในกลุ่ม
+            เขาเข้าสู่ระบบครั้งแรกแล้วระบบจะให้ตั้งรหัสใหม่ของตัวเองทันที (อย่างน้อย 8 ตัวอักษร)
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              void navigator.clipboard.writeText(state.temporaryPassword).then(() => {
+                setCopied(true);
+              });
+            }}
+          >
+            {copied ? 'คัดลอกแล้ว' : 'คัดลอกรหัสผ่าน'}
+          </Button>
+        </div>
+      ) : (
+        <FormNotice state={state} />
+      )}
     </form>
   );
 }

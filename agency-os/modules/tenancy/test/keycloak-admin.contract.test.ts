@@ -221,6 +221,69 @@ describe('Keycloak admin adapter (contract, dev realm)', () => {
     expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
   });
 
+  /** The user as Keycloak holds it, by email; undefined when there is none. */
+  async function userByEmail(email: Email): Promise<Record<string, unknown> | undefined> {
+    const token = await serviceToken();
+    const users = await fetch(
+      new URL(
+        `admin/realms/agency-os/users?email=${encodeURIComponent(email)}&exact=true&briefRepresentation=false`,
+        baseUrl.href,
+      ),
+      { headers: { authorization: `Bearer ${token}` } },
+    );
+    return ((await users.json()) as Record<string, unknown>[])[0];
+  }
+
+  it('resets a password: a new one-time password, a new one required at first sign-in', async () => {
+    const email = freshEmail();
+    const created = await adapter().ensureAccount({
+      email,
+      username: freshUsername(),
+      displayName: 'Somchai Jaidee',
+      unusedSince: new Date(Date.now() - 60_000),
+    });
+    if (!created.ok) throw created.error;
+    const reset = await adapter().resetPassword(created.value.subject);
+    if (!reset.ok) throw reset.error;
+    expect(reset.value.temporaryPassword).toMatch(/^[A-Za-z0-9_-]{20}$/);
+    expect(reset.value.temporaryPassword).not.toBe(created.value.temporaryPassword);
+    expect((await userByEmail(email))?.['requiredActions']).toEqual(['UPDATE_PASSWORD']);
+  });
+
+  it('answers NOT_FOUND when resetting an account that does not exist', async () => {
+    const result = await adapter().resetPassword('00000000-0000-4000-8000-00000000dead');
+    expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+  });
+
+  it('deletes an account, the email and username are free again, and a second delete is fine', async () => {
+    const email = freshEmail();
+    const username = freshUsername();
+    const created = await adapter().ensureAccount({
+      email,
+      username,
+      displayName: 'Somchai',
+      unusedSince: new Date(Date.now() - 60_000),
+    });
+    if (!created.ok) throw created.error;
+    expect(await adapter().deleteAccount(created.value.subject)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(await userByEmail(email)).toBeUndefined();
+    expect(await adapter().deleteAccount(created.value.subject)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    const again = await adapter().ensureAccount({
+      email,
+      username,
+      displayName: 'Somchai Again',
+      unusedSince: new Date(Date.now() - 60_000),
+    });
+    expect(again.ok && again.value.subject).not.toBe(created.value.subject);
+    expect(again.ok && again.value.temporaryPassword).toMatch(/^[A-Za-z0-9_-]{20}$/);
+  });
+
   it('gives the service account user management only, not realm or client administration', async () => {
     const token = await serviceToken();
     const headers = { authorization: `Bearer ${token}` };

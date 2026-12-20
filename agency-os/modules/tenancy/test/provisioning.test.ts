@@ -57,6 +57,16 @@ const idp = {
 
 const suffix = () => randomBytes(4).toString('hex');
 
+/** The columns a tombstone replaces, read as the owner sees them. */
+const rowOf = (id: UserId) =>
+  withClient(adminUrl, async (client) => {
+    const { rows } = await client.query<Record<string, string>>(
+      'SELECT idp_subject, email, display_name, status FROM core.users WHERE id = $1',
+      [id],
+    );
+    return rows[0];
+  });
+
 function expectOk<T>(result: Result<T, AppError>): T {
   if (!result.ok) throw result.error;
   return result.value;
@@ -74,7 +84,11 @@ beforeAll(async () => {
   );
   service = createProvisioningService({
     uow: createKyselyProvisioningUnitOfWork(provisioner, uuidV7Generator),
-    identityProvider: { ensureAccount: () => Promise.resolve(idp.next()) },
+    identityProvider: {
+      ensureAccount: () => Promise.resolve(idp.next()),
+      resetPassword: () => Promise.resolve(ok({ temporaryPassword: 'Reset-Pass-1' })),
+      deleteAccount: () => Promise.resolve(ok(undefined)),
+    },
     random: { bytes: (length) => new Uint8Array(randomBytes(length)) },
     ids: uuidV7Generator,
     clock,
@@ -328,6 +342,123 @@ describe('provisioning on PostgreSQL as agency_provisioner', () => {
     expect(members.members).toEqual([
       expect.objectContaining({ userId: operatorId, role: 'agency_owner' }),
     ]);
+  });
+
+  it('may anonymise only into a tombstone, and only a person of the workspace it acts for (ADR 0072)', async () => {
+    const a = expectOk(
+      await service.createTenant(operatorId, {
+        slug: `tomb-a-${suffix()}`,
+        name: 'Tomb A',
+        budget: { monthlyCapMicros: 1n },
+        joinAsOwner: true,
+      }),
+    );
+    const b = expectOk(
+      await service.createTenant(operatorId, {
+        slug: `tomb-b-${suffix()}`,
+        name: 'Tomb B',
+        budget: { monthlyCapMicros: 1n },
+        joinAsOwner: false,
+      }),
+    );
+    const owner: Manager = { userId: operatorId, as: { kind: 'member', role: 'agency_owner' } };
+    // A person in workspace B only.
+    const inviteB = expectOk(
+      await service.inviteMember(owner, b.tenant.id, {
+        email: `b-${suffix()}@example.test`,
+        role: 'client_viewer',
+      }),
+    );
+    const joined = expectOk(
+      await service.acceptInvitation({ token: inviteB.token, displayName: 'B' }),
+    );
+    expect(joined.tenantId).toBe(b.tenant.id);
+    const { rows } = await withClient(adminUrl, (client) =>
+      client.query<{ id: string }>('SELECT id FROM core.users WHERE email = $1', [
+        inviteB.invitation.email,
+      ]),
+    );
+    const personB = rows[0]?.id as UserId;
+    const unit = createKyselyProvisioningUnitOfWork(provisioner, uuidV7Generator);
+    const tomb = (id: UserId) => ({
+      idp_subject: `deleted:${id}`,
+      email: `deleted-${id}@deleted.invalid`,
+      display_name: 'ผู้ใช้ที่ถูกลบ',
+      status: 'deleted',
+    });
+
+    // Acting for workspace A, someone who is only in B is out of reach: no row is changed.
+    await unit.run({ tenantId: a.tenant.id }, async (tx) => {
+      await tx.users.markDeleted(personB);
+    });
+    expect(await rowOf(personB)).toMatchObject({ status: 'active' });
+
+    // Acting for their own workspace, the same call anonymises them.
+    await unit.run({ tenantId: b.tenant.id }, async (tx) => {
+      await tx.users.markDeleted(personB);
+    });
+    expect(await rowOf(personB)).toEqual(tomb(personB));
+
+    // Even in scope, the role cannot turn a row into anything but a tombstone, nor reactivate one.
+    const owner2 = expectOk(
+      await service.inviteMember(owner, b.tenant.id, {
+        email: `c-${suffix()}@example.test`,
+        role: 'client_viewer',
+      }),
+    );
+    expectOk(await service.acceptInvitation({ token: owner2.token, displayName: 'C' }));
+    const c = (
+      await withClient(adminUrl, (client) =>
+        client.query<{ id: string }>('SELECT id FROM core.users WHERE email = $1', [
+          owner2.invitation.email,
+        ]),
+      )
+    ).rows[0]?.id;
+    await expect(
+      withAccessScope(provisioner, { tenantId: b.tenant.id }, (trx) =>
+        trx
+          .updateTable('core.users')
+          .set({ status: 'disabled' })
+          .where('id', '=', c ?? '')
+          .execute(),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      withAccessScope(provisioner, { tenantId: b.tenant.id }, (trx) =>
+        trx.updateTable('core.users').set({ status: 'active' }).where('id', '=', personB).execute(),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('counts a person’s workspaces across tenants, one person at a time', async () => {
+    const first = expectOk(
+      await service.createTenant(operatorId, {
+        slug: `cnt-a-${suffix()}`,
+        name: 'Cnt A',
+        budget: { monthlyCapMicros: 1n },
+        joinAsOwner: true,
+      }),
+    );
+    const second = expectOk(
+      await service.createTenant(operatorId, {
+        slug: `cnt-b-${suffix()}`,
+        name: 'Cnt B',
+        budget: { monthlyCapMicros: 1n },
+        joinAsOwner: true,
+      }),
+    );
+    const unit = createKyselyProvisioningUnitOfWork(provisioner, uuidV7Generator);
+    const counted = await unit.run({ tenantId: first.tenant.id }, async (tx) => ({
+      operator: await tx.users.membershipCount(operatorId),
+      // Counting does not widen what the unit of work can read afterwards.
+      visible: (await tx.members.list(100)).map((m) => m.tenantId),
+    }));
+    expect(counted.operator).toBeGreaterThanOrEqual(2);
+    expect(new Set(counted.visible)).toEqual(new Set([first.tenant.id]));
+    expect(second.tenant.id).not.toBe(first.tenant.id);
+    expect(await unit.run({}, (tx) => tx.users.membershipCount(operatorId))).toBeGreaterThanOrEqual(
+      2,
+    );
   });
 
   it('pages the tenant list by slug', async () => {

@@ -292,6 +292,129 @@ describe('createKeycloakAdmin', () => {
     expect(result.ok ? undefined : result.error.details).toEqual({ reason: 'username_taken' });
   });
 
+  describe('resetPassword', () => {
+    it('sets a temporary password and ends the sessions, and gives the password back once', async () => {
+      const { adapter, calls } = admin([() => token(), () => empty(204), () => empty(204)]);
+      const result = await adapter.resetPassword('kc-user-1');
+      const password = result.ok ? result.value.temporaryPassword : undefined;
+      expect(password).toMatch(/^[A-Za-z0-9_-]{20}$/);
+      expect(calls[1]?.method).toBe('PUT');
+      expect(calls[1]?.url).toBe(`${BASE}/admin/realms/agency-os/users/kc-user-1/reset-password`);
+      expect(JSON.parse(calls[1]?.body ?? '{}')).toEqual({
+        type: 'password',
+        value: password,
+        temporary: true,
+      });
+      expect(calls[2]?.method).toBe('POST');
+      expect(calls[2]?.url).toBe(`${BASE}/admin/realms/agency-os/users/kc-user-1/logout`);
+    });
+
+    it('encodes the subject so it cannot reach another path', async () => {
+      const { adapter, calls } = admin([() => token(), () => empty(204), () => empty(204)]);
+      await adapter.resetPassword('a/../../x?y');
+      expect(calls[1]?.url).toBe(
+        `${BASE}/admin/realms/agency-os/users/a%2F..%2F..%2Fx%3Fy/reset-password`,
+      );
+    });
+
+    it('answers NOT_FOUND when there is no such account, and ends no sessions', async () => {
+      const { adapter, calls } = admin([() => token(), () => empty(404)]);
+      const result = await adapter.resetPassword('kc-gone');
+      expect(result.ok ? undefined : result.error.code).toBe('NOT_FOUND');
+      expect(calls).toHaveLength(2);
+    });
+
+    it.each([
+      ['the reset fails', [() => token(), () => empty(500)]],
+      ['ending the sessions fails', [() => token(), () => empty(204), () => empty(500)]],
+      [
+        'Keycloak cannot be reached',
+        [() => token(), () => Promise.reject(new TypeError('fetch failed'))],
+      ],
+    ] as [string, Responder[]][])(
+      'reports DEPENDENCY_UNAVAILABLE without secrets when %s',
+      async (_case, responders) => {
+        const { adapter } = admin(responders);
+        const result = await adapter.resetPassword('kc-user-1');
+        expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+        const exposed = JSON.stringify(result.ok ? {} : { message: result.error.message });
+        expect(exposed).not.toContain(SECRET);
+      },
+    );
+  });
+
+  describe('when Keycloak cannot be reached half way', () => {
+    const down = () => Promise.reject(new TypeError('fetch failed'));
+
+    it('says so when the sessions cannot be ended after the reset', async () => {
+      const { adapter } = admin([() => token(), () => empty(204), down]);
+      const result = await adapter.resetPassword('kc-user-1');
+      expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    });
+
+    it('says so when the delete cannot be sent', async () => {
+      const { adapter } = admin([() => token(), down]);
+      const result = await adapter.deleteAccount('kc-user-1');
+      expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    });
+
+    it('says so when the username lookup cannot be sent', async () => {
+      const { adapter } = admin([() => token(), () => json(200, []), down]);
+      const result = await ensure(adapter);
+      expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    });
+
+    it('says so when the create cannot be sent', async () => {
+      const { adapter } = admin([() => token(), () => json(200, []), () => json(200, []), down]);
+      const result = await ensure(adapter);
+      expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    });
+
+    it('says so when the lookup after a 409 for the username cannot be sent', async () => {
+      const { adapter } = admin([
+        () => token(),
+        () => json(200, []),
+        () => json(200, []),
+        () => empty(409),
+        () => json(200, []),
+        down,
+      ]);
+      const result = await ensure(adapter);
+      expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    });
+  });
+
+  it('shows the email as the username of an old account that has no username of its own', async () => {
+    const { adapter } = admin([
+      () => token(),
+      () => json(200, [existing({ username: undefined })]),
+    ]);
+    expect(await ensure(adapter)).toEqual({
+      ok: true,
+      value: { subject: 'kc-user-1', username: EMAIL },
+    });
+  });
+
+  describe('deleteAccount', () => {
+    it('deletes the account by its id', async () => {
+      const { adapter, calls } = admin([() => token(), () => empty(204)]);
+      expect(await adapter.deleteAccount('kc-user-1')).toEqual({ ok: true, value: undefined });
+      expect(calls[1]?.method).toBe('DELETE');
+      expect(calls[1]?.url).toBe(`${BASE}/admin/realms/agency-os/users/kc-user-1`);
+    });
+
+    it('treats an account that is already gone as done', async () => {
+      const { adapter } = admin([() => token(), () => empty(404)]);
+      expect(await adapter.deleteAccount('kc-gone')).toEqual({ ok: true, value: undefined });
+    });
+
+    it('reports DEPENDENCY_UNAVAILABLE when Keycloak refuses', async () => {
+      const { adapter } = admin([() => token(), () => empty(403)]);
+      const result = await adapter.deleteAccount('kc-user-1');
+      expect(result.ok ? undefined : result.error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    });
+  });
+
   it('reuses the service token until shortly before it expires', async () => {
     const { adapter, calls } = admin([
       () => token(300),

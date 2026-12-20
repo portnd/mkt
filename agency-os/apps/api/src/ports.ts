@@ -154,7 +154,7 @@ import type { BudgetStatusDto } from './provisioning-port.js';
 
 export interface UserRecord {
   readonly userId: UserId;
-  readonly status: 'active' | 'disabled';
+  readonly status: 'active' | 'disabled' | 'deleted';
 }
 
 export interface MembershipView {
