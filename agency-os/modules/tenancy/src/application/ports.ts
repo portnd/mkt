@@ -21,7 +21,7 @@ export interface UserRecord {
   readonly idpSubject: string;
   readonly email: string;
   readonly displayName: string;
-  readonly status: 'active' | 'disabled';
+  readonly status: 'active' | 'disabled' | 'deleted';
 }
 
 export interface MemberRecord {
@@ -54,6 +54,15 @@ export interface BudgetStore {
 
 export interface UserStore {
   findByEmail(email: Email): Promise<UserRecord | undefined>;
+  findById(id: UserId): Promise<UserRecord | undefined>;
+  /** In how many workspaces the person is a member, across every tenant. */
+  membershipCount(id: UserId): Promise<number>;
+  /**
+   * Anonymises the person's row (ADR 0072): placeholder email, sign-in link and name, status
+   * `deleted`. Only for someone who is a member of the scoped tenant; call it before removing the
+   * membership. Idempotent.
+   */
+  markDeleted(id: UserId): Promise<void>;
   /** CONFLICT (reason `identity_taken`) when the email or IdP subject is already linked. */
   insert(user: {
     id: UserId;
@@ -136,6 +145,13 @@ export interface IdentityProviderAdmin {
    * sign-in and was created at or after `unusedSince` gets a fresh one-time password, so a failed
    * accept can be retried; any other existing account is only linked.
    */
+  /**
+   * Gives the account a new one-time password the person must change at first sign-in, and ends
+   * its sessions. NOT_FOUND when the identity provider has no such account.
+   */
+  resetPassword(subject: string): Promise<Result<{ readonly temporaryPassword: string }, AppError>>;
+  /** Deletes the account. Idempotent: an account already gone is not an error. */
+  deleteAccount(subject: string): Promise<Result<void, AppError>>;
   ensureAccount(input: {
     readonly email: Email;
     /** Lower-case, checked by `parseUsername`; the email itself for an invitation made before usernames. */

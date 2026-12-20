@@ -553,7 +553,7 @@ describe('structural guarantees (every table)', () => {
             AND NOT (roles @> ARRAY['agency_outbox_relay']::name[])
             AND schemaname || '.' || tablename <> 'analytics.agent_scopes'
             AND policyname NOT IN ('invitations_provisioner_token_lookup', 'tenant_budgets_provisioner_read',
-                                   'production_helpers_token_lookup')`,
+                                   'production_helpers_token_lookup', 'memberships_provisioner_probe')`,
         [tenantTables],
       );
       return result.rows.map((row) => row.table);
@@ -679,6 +679,14 @@ describe('structural guarantees (every table)', () => {
         policy: 'lessons_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
+      // Deleting an account (migration 0077, ADR 0072): whether one named person belongs to other
+      // workspaces. The person's id is set for the one query (app.probe_user_id); unset it sees
+      // nothing, and it never widens a query that names no one.
+      {
+        table: 'core.memberships',
+        policy: 'memberships_provisioner_probe',
+        roles: ['agency_provisioner'],
+      },
       {
         table: 'core.outbox_events',
         policy: 'outbox_events_relay_read',
@@ -725,7 +733,14 @@ describe('structural guarantees (every table)', () => {
         policy: 'trend_signals_scheduler_read',
         roles: ['agency_outbox_relay'],
       },
-      // Users are global identities: an invitee is matched by email, and created once.
+      // Users are global identities: an invitee is matched by email, and created once. A person
+      // is anonymised only into a tombstone and only if they belong to the tenant in scope
+      // (migration 0077, ADR 0072): the policy reaches them through their membership.
+      {
+        table: 'core.users',
+        policy: 'users_provisioner_delete_account',
+        roles: ['agency_provisioner'],
+      },
       {
         table: 'core.users',
         policy: 'users_provisioner_insert',
@@ -831,6 +846,7 @@ describe('structural guarantees (every table)', () => {
     expect(await grantsTo('agency_provisioner')).toEqual([
       'DELETE core.memberships',
       'EXECUTE core.current_invitation_token_sha256()',
+      'EXECUTE core.current_probe_user_id()',
       'EXECUTE core.current_tenant_id()',
       'EXECUTE core.current_user_id()',
       'INSERT core.audit_chain_heads',
@@ -851,6 +867,7 @@ describe('structural guarantees (every table)', () => {
       'UPDATE core.memberships(role)',
       'UPDATE core.tenant_budgets(monthly_cap_micros, warning_ratio)',
       'UPDATE core.tenants(status)',
+      'UPDATE core.users(display_name, email, idp_subject, status)',
       'USAGE SCHEMA core',
     ]);
   });
@@ -1825,6 +1842,109 @@ describe('provisioner role', () => {
     expect(removed.numDeletedRows).toBe(0n);
   });
 
+  // Deleting an account (migration 0077, ADR 0072): a row may become a tombstone and nothing else,
+  // and only for a member of the workspace the unit of work acts for.
+  describe('anonymising a person', () => {
+    const tombstone = (id: string) => ({
+      idp_subject: `deleted:${id}`,
+      email: `deleted-${id}@deleted.invalid`,
+      display_name: 'ผู้ใช้ที่ถูกลบ',
+      status: 'deleted',
+    });
+    const readUser = (id: string) =>
+      asAdmin(async (client) => {
+        const result = await client.query<{ status: string }>(
+          'SELECT status FROM core.users WHERE id = $1',
+          [id],
+        );
+        return result.rows[0]?.status;
+      });
+
+    it.each([
+      ["UPDATE core.users SET email = 'x@example.com'"],
+      ["UPDATE core.users SET idp_subject = 'x'"],
+      ["UPDATE core.users SET status = 'disabled'"],
+      ["UPDATE core.users SET status = 'active'"],
+      ["UPDATE core.users SET display_name = 'x'"],
+    ])(
+      'refuses anything but a tombstone, even for a member of its own tenant: %s',
+      async (sqlText) => {
+        await expect(
+          asProvisioner({ tenantId: a.tenantId }, (trx) => sql.raw(sqlText).execute(trx)),
+        ).rejects.toThrow(/row-level security/);
+      },
+    );
+
+    it('refuses a half tombstone that the table would not accept', async () => {
+      await expect(
+        asProvisioner({ tenantId: a.tenantId }, (trx) =>
+          trx
+            .updateTable('core.users')
+            .set({ status: 'deleted', email: 'x@example.com' })
+            .where('id', '=', a.userId)
+            .execute(),
+        ),
+      ).rejects.toThrow(/users_deleted_tombstone/);
+    });
+
+    it('leaves a person of another tenant alone: no row is reached', async () => {
+      const result = await asProvisioner({ tenantId: a.tenantId }, (trx) =>
+        trx
+          .updateTable('core.users')
+          .set(tombstone(b.userId))
+          .where('id', '=', b.userId)
+          .executeTakeFirst(),
+      );
+      expect(result.numUpdatedRows).toBe(0n);
+      expect(await readUser(b.userId)).toBe('active');
+    });
+
+    it('makes the tombstone of a member of its own tenant', async () => {
+      const person = await seedTenantWithMember();
+      const result = await asProvisioner({ tenantId: person.tenantId }, (trx) =>
+        trx
+          .updateTable('core.users')
+          .set(tombstone(person.userId))
+          .where('id', '=', person.userId)
+          .executeTakeFirst(),
+      );
+      expect(result.numUpdatedRows).toBe(1n);
+      expect(await readUser(person.userId)).toBe('deleted');
+    });
+
+    it('counts a person across tenants only while that person is named, and never widens other reads', async () => {
+      const unnamed = await asProvisioner({ tenantId: a.tenantId }, (trx) =>
+        trx
+          .selectFrom('core.memberships')
+          .select('user_id')
+          .where('user_id', '=', b.userId)
+          .execute(),
+      );
+      expect(unnamed).toEqual([]);
+      const named = await asProvisioner({ tenantId: a.tenantId }, async (trx) => {
+        await sql`SELECT set_config('app.probe_user_id', ${b.userId}, true)`.execute(trx);
+        return trx
+          .selectFrom('core.memberships')
+          .select('tenant_id')
+          .where('user_id', '=', b.userId)
+          .execute();
+      });
+      expect(named).toEqual([{ tenant_id: b.tenantId }]);
+      // Naming one person does not show anyone else's memberships.
+      const others = await asProvisioner({ tenantId: a.tenantId }, async (trx) => {
+        await sql`SELECT set_config('app.probe_user_id', ${b.userId}, true)`.execute(trx);
+        return trx.selectFrom('core.memberships').select('user_id').execute();
+      });
+      expect(new Set(others.map((row) => row.user_id))).toEqual(new Set([a.userId, b.userId]));
+      // A value that is not a user id sees nothing extra.
+      const junk = await asProvisioner({ tenantId: a.tenantId }, async (trx) => {
+        await sql`SELECT set_config('app.probe_user_id', 'not-a-uuid', true)`.execute(trx);
+        return trx.selectFrom('core.memberships').select('tenant_id').execute();
+      });
+      expect(junk).toEqual([{ tenant_id: a.tenantId }]);
+    });
+  });
+
   it('sets a budget only in its tenant scope', async () => {
     const updated = await asProvisioner({ tenantId: a.tenantId }, (trx) =>
       trx
@@ -1906,10 +2026,7 @@ describe('provisioner role', () => {
     ["UPDATE core.tenants SET name = 'x'"],
     ["UPDATE core.tenants SET slug = 'x'"],
     ['DELETE FROM core.tenants'],
-    // Identities are created once and never rewritten or deleted here.
-    ["UPDATE core.users SET email = 'x@example.com'"],
-    ["UPDATE core.users SET idp_subject = 'x'"],
-    ["UPDATE core.users SET status = 'disabled'"],
+    // Identities are created once, and rewritten only into a tombstone (below); never deleted.
     ['DELETE FROM core.users'],
     // A membership's role changes; its tenant and user never do.
     ['UPDATE core.memberships SET tenant_id = gen_random_uuid()'],

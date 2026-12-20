@@ -27572,6 +27572,91 @@ export type paths = {
     };
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/members/{membershipId}/account': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete a member's account, not only their place in the tenant (never yourself)
+     * @description The sign-in account is deleted and the person's row is anonymised: the history keeps its actors and the email is free for a new account. 409 `member_in_other_workspaces` while they belong to another workspace (remove them there first). Audited as `member.account_deleted`. Only the roles you may manage (ADR 0072).
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          membershipId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/members/{membershipId}/password-reset': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Give a member's sign-in account a new one-time password (never yourself)
+     * @description The password is in this answer only and is never stored or logged. The person must change it at their next sign-in, and every session of theirs ends now. Audited as `member.password_reset`. Only the roles you may manage (ADR 0072).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          membershipId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description A one-time password; show it once to whoever sends it to the person. */
+              temporaryPassword: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 };
 export type webhooks = Record<string, never>;
 export type components = {

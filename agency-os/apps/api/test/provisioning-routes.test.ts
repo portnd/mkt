@@ -50,6 +50,20 @@ const TENANT_ROUTES: readonly {
     status: 204,
   },
   {
+    name: 'reset a member password',
+    method: 'POST',
+    url: `/v1/tenants/${TENANT_A}/members/${MEMBERSHIP_1}/password-reset`,
+    permission: 'member.manage',
+    status: 200,
+  },
+  {
+    name: 'delete a member account',
+    method: 'DELETE',
+    url: `/v1/tenants/${TENANT_A}/members/${MEMBERSHIP_1}/account`,
+    permission: 'member.manage',
+    status: 204,
+  },
+  {
     name: 'budget status',
     method: 'GET',
     url: `/v1/tenants/${TENANT_A}/budget`,
@@ -438,6 +452,55 @@ describe('provisioning routes', () => {
       }
       expect(statuses).toEqual([200, 200, 429]);
       await limited.app.close();
+    });
+  });
+
+  describe('a member’s password and account (ADR 0072)', () => {
+    const RESET = `/v1/tenants/${TENANT_A}/members/${MEMBERSHIP_1}/password-reset`;
+    const DELETE = `/v1/tenants/${TENANT_A}/members/${MEMBERSHIP_1}/account`;
+
+    it('gives the one-time password once, never cached and never logged', async () => {
+      const response = await send({ method: 'POST', url: RESET });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ temporaryPassword: 'One-Time-Pass-2' });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(api.provisioningPort.calls.at(-1)?.method).toBe('resetMemberPassword');
+      expect(JSON.stringify(api.logs)).not.toContain('One-Time-Pass-2');
+    });
+
+    it('passes on who manages, in which workspace and whose membership', async () => {
+      await send({ method: 'DELETE', url: DELETE });
+      const call = api.provisioningPort.calls.at(-1);
+      expect(call?.method).toBe('deleteMemberAccount');
+      expect(call?.args.slice(1)).toEqual([TENANT_A, MEMBERSHIP_1]);
+    });
+
+    it.each([
+      ['member_in_other_workspaces', 409],
+      ['own_membership', 409],
+    ])('explains the refusal %s', async (reason, status) => {
+      api.provisioningPort.failWith = new AppError('CONFLICT', 'no', { details: { reason } });
+      const response = await send({ method: 'DELETE', url: DELETE });
+      expect(response.statusCode).toBe(status);
+      expect(response.json()).toMatchObject({ details: { reason } });
+    });
+
+    it('answers 404 for a member the workspace does not have', async () => {
+      api.provisioningPort.failWith = new AppError('NOT_FOUND', 'Member not found');
+      expect((await send({ method: 'POST', url: RESET })).statusCode).toBe(404);
+    });
+
+    it('refuses a bad membership id before the service hears of it', async () => {
+      const before = api.provisioningPort.calls.length;
+      const bad = `/v1/tenants/${TENANT_A}/members/not-an-id/password-reset`;
+      expect((await send({ method: 'POST', url: bad })).statusCode).toBe(400);
+      expect(api.provisioningPort.calls.length).toBe(before);
+    });
+
+    it('refuses someone without member.manage, even a client viewer', async () => {
+      api.world.roles.set(`${ALICE}:${TENANT_A}`, 'client_viewer');
+      expect((await send({ method: 'POST', url: RESET })).statusCode).toBe(403);
+      expect((await send({ method: 'DELETE', url: DELETE })).statusCode).toBe(403);
     });
   });
 

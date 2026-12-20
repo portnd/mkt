@@ -15,6 +15,8 @@ import {
   microsToUsd,
   previewInvitation,
   removeMember,
+  resetMemberPassword,
+  deleteMemberAccount,
   revokeInvitation,
   setBudget,
   setTenantStatus,
@@ -56,6 +58,8 @@ function fakeApi() {
     revokeInvitation: vi.fn(() => Promise.resolve({})),
     changeRole: vi.fn(() => Promise.resolve({})),
     remove: vi.fn(() => Promise.resolve()),
+    resetPassword: vi.fn(() => Promise.resolve({ temporaryPassword: 'Reset-Password-456' })),
+    deleteAccount: vi.fn(() => Promise.resolve()),
     budget: vi.fn(),
   };
   return { api: { platform, members } as unknown as ApiClient, platform, members };
@@ -475,6 +479,60 @@ describe('invite page: preview and accept', () => {
       status: 'error',
       message: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น',
       fieldErrors: { username: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น' },
+    });
+  });
+});
+
+describe('resetting a password and deleting an account (ADR 0072)', () => {
+  it('hands the one-time password to the page once, and asks nothing to be refreshed', async () => {
+    const { api, members } = fakeApi();
+    expect(await resetMemberPassword(api, TENANT, MEMBER)).toEqual({
+      state: { status: 'reset', temporaryPassword: 'Reset-Password-456' },
+    });
+    expect(members.resetPassword).toHaveBeenCalledWith(TENANT, MEMBER);
+  });
+
+  it('deletes the account and asks for the member list to be read again', async () => {
+    const { api, members } = fakeApi();
+    expect(await deleteMemberAccount(api, TENANT, MEMBER, '/m')).toEqual({
+      state: { status: 'success', message: 'ลบบัญชีแล้ว' },
+      revalidate: '/m',
+    });
+    expect(members.deleteAccount).toHaveBeenCalledWith(TENANT, MEMBER);
+  });
+
+  it('rejects bad references before calling the API', async () => {
+    const { api, members } = fakeApi();
+    expect((await resetMemberPassword(api, 'x', MEMBER)).state.status).toBe('error');
+    expect((await resetMemberPassword(api, TENANT, 'x')).state.status).toBe('error');
+    expect((await deleteMemberAccount(api, TENANT, 'x', '/m')).state.status).toBe('error');
+    expect(members.resetPassword).not.toHaveBeenCalled();
+    expect(members.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('says in Thai why an account cannot be deleted while the person is elsewhere', async () => {
+    const { api, members } = fakeApi();
+    members.deleteAccount.mockRejectedValueOnce(problem('member_in_other_workspaces'));
+    const outcome = await deleteMemberAccount(api, TENANT, MEMBER, '/m');
+    expect(outcome.state).toMatchObject({ status: 'error' });
+    expect(outcome.state).toHaveProperty(
+      'message',
+      expect.stringContaining('workspace อื่น') as string,
+    );
+  });
+
+  it('explains your own account, and keeps the password out of any refusal', async () => {
+    const { api, members } = fakeApi();
+    members.resetPassword.mockRejectedValueOnce(problem('own_membership'));
+    const outcome = await resetMemberPassword(api, TENANT, MEMBER);
+    expect(outcome.state).toEqual({
+      status: 'error',
+      message: 'เปลี่ยนหรือลบสิทธิ์ของตัวเองไม่ได้ ให้ผู้ดูแลคนอื่นทำแทน',
+    });
+    members.resetPassword.mockRejectedValueOnce(new Error('boom'));
+    expect((await resetMemberPassword(api, TENANT, MEMBER)).state).toEqual({
+      status: 'error',
+      message: 'ไม่สามารถติดต่อระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
     });
   });
 });

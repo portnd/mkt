@@ -244,7 +244,40 @@ export function createKeycloakAdmin(
     return ok({ subject: user.id, username, temporaryPassword: password });
   }
 
+  const accountUrl = (subject: string, tail = ''): URL =>
+    new URL(`${usersUrl.pathname}/${encodeURIComponent(subject)}${tail}`, usersUrl);
+
   return {
+    async resetPassword(subject) {
+      const password = temporaryPassword();
+      const reset = await admin('reset password', accountUrl(subject, '/reset-password'), {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        // temporary: true also makes Keycloak ask for a new password at the next sign-in.
+        body: JSON.stringify({ type: 'password', value: password, temporary: true }),
+      });
+      if (!reset.ok) return reset;
+      if (reset.value.status === 404) return err(new AppError('NOT_FOUND', 'Account not found'));
+      if (!reset.value.ok) {
+        return err(unavailable('reset password', `HTTP ${String(reset.value.status)}`));
+      }
+      // Whoever held the old password, or a session made with it, is signed out at once.
+      const ended = await admin('end sessions', accountUrl(subject, '/logout'), { method: 'POST' });
+      if (!ended.ok) return ended;
+      if (!ended.value.ok) {
+        return err(unavailable('end sessions', `HTTP ${String(ended.value.status)}`));
+      }
+      return ok({ temporaryPassword: password });
+    },
+
+    async deleteAccount(subject) {
+      const deleted = await admin('delete user', accountUrl(subject), { method: 'DELETE' });
+      if (!deleted.ok) return deleted;
+      // Already gone is what was asked for.
+      if (deleted.value.status === 404 || deleted.value.ok) return ok(undefined);
+      return err(unavailable('delete user', `HTTP ${String(deleted.value.status)}`));
+    },
+
     async ensureAccount({ email, username, displayName, unusedSince }) {
       const existing = await findByEmail(email);
       if (!existing.ok) return existing;

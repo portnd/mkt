@@ -137,3 +137,8 @@ export function parseBudget(input: BudgetInput): Result<Budget, AppError> {
     warningRatio: warningRatio.padEnd(4, '0'),
   });
 }
+
+/** What a deleted account's row is left with (ADR 0072; mirrors users_deleted_tombstone). */
+export const TOMBSTONE_NAME = 'ผู้ใช้ที่ถูกลบ';
+export const tombstoneEmail = (userId: string): string => `deleted-${userId}@deleted.invalid`;
+export const tombstoneSubject = (userId: string): string => `deleted:${userId}`;

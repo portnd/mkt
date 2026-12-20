@@ -121,6 +121,35 @@ export async function removeMemberAction(
   );
 }
 
+export async function resetMemberPasswordAction(
+  tenantId: string,
+  membershipId: string,
+  membersPath: string,
+  _previous: provisioning.ResetState,
+  _form: FormData,
+): Promise<provisioning.ResetState> {
+  return (
+    await provisioning.resetMemberPassword(await requireApi(membersPath), tenantId, membershipId)
+  ).state;
+}
+
+export async function deleteMemberAccountAction(
+  tenantId: string,
+  membershipId: string,
+  membersPath: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await provisioning.deleteMemberAccount(
+      await requireApi(membersPath),
+      tenantId,
+      membershipId,
+      membersPath,
+    ),
+  );
+}
+
 const invitations = () => createInvitationClient({ baseUrl: runtime().config.API_URL });
 
 export async function previewInvitationAction(token: string): Promise<provisioning.PreviewState> {

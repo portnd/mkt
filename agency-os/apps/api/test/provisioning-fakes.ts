@@ -103,6 +103,9 @@ export function fakeProvisioning(): ProvisioningPort & {
     changeMemberRole: (...args: unknown[]) =>
       answer('changeMemberRole', args, { ...memberDto(), role: 'client_approver' as const }),
     removeMember: (...args: unknown[]) => answer('removeMember', args, undefined),
+    resetMemberPassword: (...args: unknown[]) =>
+      answer('resetMemberPassword', args, { temporaryPassword: 'One-Time-Pass-2' }),
+    deleteMemberAccount: (...args: unknown[]) => answer('deleteMemberAccount', args, undefined),
     revokeInvitation: (...args: unknown[]) =>
       answer('revokeInvitation', args, { ...invitationDto(), status: 'revoked' as const }),
     previewInvitation: (...args: unknown[]) =>

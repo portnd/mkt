@@ -33,6 +33,8 @@ const app = await buildApp({
     listMembers: unused,
     changeMemberRole: unused,
     removeMember: unused,
+    resetMemberPassword: unused,
+    deleteMemberAccount: unused,
     revokeInvitation: unused,
     previewInvitation: unused,
     acceptInvitation: unused,

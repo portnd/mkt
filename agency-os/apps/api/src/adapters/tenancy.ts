@@ -135,6 +135,20 @@ export function createProvisioningAdapter(service: ProvisioningService): Provisi
     removeMember(manager, tenantId, membershipId) {
       return service.removeMember(toManager(manager), tenantId, membershipId as MembershipId);
     },
+    resetMemberPassword(manager, tenantId, membershipId) {
+      return service.resetMemberPassword(
+        toManager(manager),
+        tenantId,
+        membershipId as MembershipId,
+      );
+    },
+    deleteMemberAccount(manager, tenantId, membershipId) {
+      return service.deleteMemberAccount(
+        toManager(manager),
+        tenantId,
+        membershipId as MembershipId,
+      );
+    },
     async revokeInvitation(manager, tenantId, invitationId) {
       return map(
         await service.revokeInvitation(toManager(manager), tenantId, invitationId as InvitationId),
@@ -176,6 +190,8 @@ export function createUnconfiguredProvisioning(): ProvisioningPort {
     listMembers: refuse,
     changeMemberRole: refuse,
     removeMember: refuse,
+    resetMemberPassword: refuse,
+    deleteMemberAccount: refuse,
     revokeInvitation: refuse,
     previewInvitation: refuse,
     acceptInvitation: refuse,

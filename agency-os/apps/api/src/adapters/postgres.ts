@@ -12,7 +12,7 @@ import type {
   UserRecord,
 } from '../ports.js';
 
-const USER_STATUSES = ['active', 'disabled'] as const;
+const USER_STATUSES = ['active', 'disabled', 'deleted'] as const;
 const TENANT_STATUSES = ['active', 'suspended', 'offboarded'] as const;
 
 export interface PostgresAdapters {

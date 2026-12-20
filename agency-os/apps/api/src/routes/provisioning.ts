@@ -263,6 +263,57 @@ export const provisioningRoutes: FastifyPluginCallbackZod<{
     return { scope, manager: { userId: scope.userId, role } };
   };
 
+  app.post(
+    '/v1/tenants/:tenantId/members/:membershipId/password-reset',
+    {
+      config: { access: access.tenant('member.manage') },
+      schema: {
+        summary: "Give a member's sign-in account a new one-time password (never yourself)",
+        description:
+          'The password is in this answer only and is never stored or logged. The person must change it at their next sign-in, and every session of theirs ends now. Audited as `member.password_reset`. Only the roles you may manage (ADR 0072).',
+        tags: ['tenancy'],
+        params: memberParams,
+        response: {
+          200: z.object({
+            temporaryPassword: z
+              .string()
+              .describe('A one-time password; show it once to whoever sends it to the person.'),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { scope, manager: by } = manager(request.principal);
+      const reset = unwrap(
+        await provisioning.resetMemberPassword(by, scope.tenantId, request.params.membershipId),
+      );
+      void reply.header('cache-control', 'no-store');
+      return reset;
+    },
+  );
+
+  app.delete(
+    '/v1/tenants/:tenantId/members/:membershipId/account',
+    {
+      config: { access: access.tenant('member.manage') },
+      schema: {
+        summary: "Delete a member's account, not only their place in the tenant (never yourself)",
+        description:
+          "The sign-in account is deleted and the person's row is anonymised: the history keeps its actors and the email is free for a new account. 409 `member_in_other_workspaces` while they belong to another workspace (remove them there first). Audited as `member.account_deleted`. Only the roles you may manage (ADR 0072).",
+        tags: ['tenancy'],
+        params: memberParams,
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      const { scope, manager: by } = manager(request.principal);
+      unwrap(
+        await provisioning.deleteMemberAccount(by, scope.tenantId, request.params.membershipId),
+      );
+      return reply.code(204).send(null);
+    },
+  );
+
   app.get(
     '/v1/tenants/:tenantId/members',
     {

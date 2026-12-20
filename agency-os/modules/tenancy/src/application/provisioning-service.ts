@@ -145,6 +145,25 @@ export interface ProvisioningService {
     tenantId: TenantId,
     membershipId: MembershipId,
   ): Promise<Result<void, AppError>>;
+  /**
+   * A new one-time password for a member's sign-in account, shown once to the manager (ADR 0072).
+   * The same limits as changing or removing the member: not yourself, only roles you manage.
+   */
+  resetMemberPassword(
+    manager: Manager,
+    tenantId: TenantId,
+    membershipId: MembershipId,
+  ): Promise<Result<{ readonly temporaryPassword: string }, AppError>>;
+  /**
+   * Deletes the member's account, not only their place in this workspace (ADR 0072): the sign-in
+   * account is deleted and the person's row is anonymised. Refused (`member_in_other_workspaces`)
+   * while they belong to another workspace: remove them there first.
+   */
+  deleteMemberAccount(
+    manager: Manager,
+    tenantId: TenantId,
+    membershipId: MembershipId,
+  ): Promise<Result<void, AppError>>;
   revokeInvitation(
     manager: Manager,
     tenantId: TenantId,
@@ -474,6 +493,80 @@ export function createProvisioningService(
           action: 'member.removed',
           target: { type: 'membership', id: membershipId },
           metadata: { role: member.value.role, userId: member.value.userId },
+        });
+        return ok(undefined);
+      });
+    },
+
+    async resetMemberPassword(manager, tenantId, membershipId) {
+      const target = await uow.run({ tenantId }, async (tx) => {
+        const member = await manageableMember(tx, manager, membershipId);
+        if (!member.ok) return member;
+        const user = await tx.users.findById(member.value.userId);
+        // A deleted or disabled account has no password to reset.
+        if (user?.status !== 'active') return err(memberNotFound());
+        return ok({ member: member.value, subject: user.idpSubject });
+      });
+      if (!target.ok) return target;
+
+      // The identity provider is called outside any database transaction (ENGINEERING_STANDARDS §4.4).
+      const reset = await deps.identityProvider.resetPassword(target.value.subject);
+      if (!reset.ok) {
+        return reset.error.code === 'NOT_FOUND' ? err(memberNotFound()) : reset;
+      }
+
+      const now = clock.now();
+      await uow.run({ tenantId }, (tx) =>
+        record(tx, {
+          occurredAt: now,
+          actor: actor(manager.userId),
+          action: 'member.password_reset',
+          target: { type: 'membership', id: membershipId },
+          // Never the password itself, or anything that could stand in for it.
+          metadata: { role: target.value.member.role, userId: target.value.member.userId },
+        }),
+      );
+      return ok({ temporaryPassword: reset.value.temporaryPassword });
+    },
+
+    async deleteMemberAccount(manager, tenantId, membershipId) {
+      const target = await uow.run({ tenantId }, async (tx) => {
+        const member = await manageableMember(tx, manager, membershipId);
+        if (!member.ok) return member;
+        const user = await tx.users.findById(member.value.userId);
+        if (!user || user.status === 'deleted') return err(memberNotFound());
+        const workspaces = await tx.users.membershipCount(user.id);
+        if (workspaces > 1) {
+          return err(
+            new AppError('CONFLICT', 'The person belongs to other workspaces', {
+              // No count and no names: a client admin must not learn where else someone works.
+              details: { reason: 'member_in_other_workspaces' },
+            }),
+          );
+        }
+        return ok({ member: member.value, subject: user.idpSubject });
+      });
+      if (!target.ok) return target;
+
+      // First the account, so nobody can sign in with it while the rows still read as active. Both
+      // steps can be repeated: an account already gone is not an error, and so is a person who has
+      // been anonymised by an earlier try that failed half way.
+      const deleted = await deps.identityProvider.deleteAccount(target.value.subject);
+      if (!deleted.ok) return deleted;
+
+      const now = clock.now();
+      return transact({ tenantId }, async (tx) => {
+        const member = await tx.members.findForUpdate(membershipId);
+        if (!member) return ok(undefined);
+        // Anonymise while the membership still ties the row to this workspace, then remove it.
+        await tx.users.markDeleted(member.userId);
+        await tx.members.remove(membershipId);
+        await record(tx, {
+          occurredAt: now,
+          actor: actor(manager.userId),
+          action: 'member.account_deleted',
+          target: { type: 'membership', id: membershipId },
+          metadata: { role: member.role, userId: member.userId },
         });
         return ok(undefined);
       });

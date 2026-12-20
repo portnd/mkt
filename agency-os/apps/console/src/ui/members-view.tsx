@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react';
 import type { FormState } from '../server/actions/form-state';
-import type { InviteState } from '../server/actions/provisioning-handlers';
+import type { InviteState, ResetState } from '../server/actions/provisioning-handlers';
 import type { MemberRole, Members } from '../server/api/provisioning-client';
 import { Badge, Card, EmptyState } from './components';
 import { formatDateTime } from './format';
 import { roleLabel } from './labels';
-import { ConfirmButton, InviteMemberForm, MemberRoleForm } from './forms/provisioning-forms';
+import {
+  ConfirmButton,
+  InviteMemberForm,
+  MemberRoleForm,
+  ResetPasswordButton,
+} from './forms/provisioning-forms';
 import type { FormAction } from './forms/use-action-form';
 
 /** The actions a members page binds per row (ADR 0048); the API checks each call again. */
@@ -13,6 +18,10 @@ export interface MembersActions {
   readonly invite: FormAction<InviteState>;
   readonly changeRole: (membershipId: string) => FormAction<FormState>;
   readonly remove: (membershipId: string) => FormAction<FormState>;
+  /** A new one-time password for the member's account, shown once (ADR 0072). */
+  readonly resetPassword: (membershipId: string) => FormAction<ResetState>;
+  /** Deletes the member's account, not only their place here (ADR 0072). */
+  readonly deleteAccount: (membershipId: string) => FormAction<FormState>;
   readonly revoke: (invitationId: string) => FormAction<FormState>;
 }
 
@@ -52,6 +61,13 @@ export function MembersPanel({
       ) : null}
 
       <Card title={`สมาชิก (${String(members.members.length)})`}>
+        {actions !== undefined && assignable.length > 0 ? (
+          <p className="mb-3 text-sm text-muted">
+            <strong>นำออก</strong> เอาเขาออกจาก workspace นี้เท่านั้น บัญชีของเขายังอยู่ ·{' '}
+            <strong>ลบบัญชี</strong> ลบบัญชีเข้าสู่ระบบของเขาทิ้ง (ทำได้เมื่อเขาอยู่ workspace นี้ที่เดียว) ·{' '}
+            <strong>ตั้งรหัสผ่านใหม่</strong> ให้รหัสชั่วคราว เมื่อเขาลืมรหัสผ่าน
+          </p>
+        ) : null}
         {members.members.length === 0 ? (
           <EmptyState>ยังไม่มีสมาชิก</EmptyState>
         ) : (
@@ -94,12 +110,25 @@ export function MembersPanel({
                     <td className="py-2 pr-3 text-muted">{formatDateTime(member.joinedAt)}</td>
                     <td className="py-2">
                       {editable && actions ? (
-                        <ConfirmButton
-                          action={actions.remove(member.id)}
-                          label="นำออก"
-                          pendingLabel="กำลังนำออก…"
-                          confirmation={`นำ ${member.displayName} ออกจาก workspace นี้?`}
-                        />
+                        <div className="flex flex-wrap items-start gap-2">
+                          <ResetPasswordButton
+                            action={actions.resetPassword(member.id)}
+                            memberName={member.displayName}
+                          />
+                          <ConfirmButton
+                            action={actions.remove(member.id)}
+                            label="นำออก"
+                            pendingLabel="กำลังนำออก…"
+                            confirmation={`นำ ${member.displayName} ออกจาก workspace นี้? (บัญชีของเขายังอยู่ เชิญกลับมาได้)`}
+                          />
+                          <ConfirmButton
+                            action={actions.deleteAccount(member.id)}
+                            label="ลบบัญชี"
+                            pendingLabel="กำลังลบบัญชี…"
+                            variant="danger"
+                            confirmation={`ลบบัญชีของ ${member.displayName} ถาวร? เขาจะเข้าสู่ระบบไม่ได้อีก และเอากลับคืนไม่ได้ ประวัติงานของเขายังอยู่แต่ไม่มีชื่อ ถ้าจะให้กลับมาต้องเชิญใหม่เป็นบัญชีใหม่`}
+                          />
+                        </div>
                       ) : null}
                     </td>
                   </tr>

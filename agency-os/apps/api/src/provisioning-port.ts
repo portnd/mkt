@@ -129,6 +129,18 @@ export interface ProvisioningPort {
     tenantId: TenantId,
     membershipId: string,
   ): Promise<Result<void, AppError>>;
+  /** A new one-time password for the member's sign-in account (ADR 0072). Shown once. */
+  resetMemberPassword(
+    manager: MemberManagerDto,
+    tenantId: TenantId,
+    membershipId: string,
+  ): Promise<Result<{ readonly temporaryPassword: string }, AppError>>;
+  /** Deletes the member's account and anonymises their row, not only their membership (ADR 0072). */
+  deleteMemberAccount(
+    manager: MemberManagerDto,
+    tenantId: TenantId,
+    membershipId: string,
+  ): Promise<Result<void, AppError>>;
   revokeInvitation(
     manager: MemberManagerDto,
     tenantId: TenantId,

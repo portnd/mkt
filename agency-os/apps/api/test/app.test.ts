@@ -330,6 +330,8 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/invitations/{invitationId}',
       '/v1/tenants/{tenantId}/members',
       '/v1/tenants/{tenantId}/members/{membershipId}',
+      '/v1/tenants/{tenantId}/members/{membershipId}/account',
+      '/v1/tenants/{tenantId}/members/{membershipId}/password-reset',
     ]);
   });
 });

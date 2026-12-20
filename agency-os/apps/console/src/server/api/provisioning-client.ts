@@ -71,6 +71,13 @@ export interface MembersClient {
     role: MemberRole,
   ) => Promise<Member>;
   readonly remove: (tenantId: string, membershipId: string) => Promise<void>;
+  /** A new one-time password for the member's sign-in account; shown once (ADR 0072). */
+  readonly resetPassword: (
+    tenantId: string,
+    membershipId: string,
+  ) => Promise<{ readonly temporaryPassword: string }>;
+  /** Deletes the member's account, not only their place in this workspace (ADR 0072). */
+  readonly deleteAccount: (tenantId: string, membershipId: string) => Promise<void>;
   readonly budget: (tenantId: string) => Promise<BudgetStatus>;
 }
 
@@ -146,6 +153,20 @@ export function createMembersClient(client: Client<paths>): MembersClient {
     async remove(tenantId, membershipId) {
       expectEmpty(
         await client.DELETE('/v1/tenants/{tenantId}/members/{membershipId}', {
+          params: { path: { tenantId, membershipId } },
+        }),
+      );
+    },
+    async resetPassword(tenantId, membershipId) {
+      return unwrap(
+        await client.POST('/v1/tenants/{tenantId}/members/{membershipId}/password-reset', {
+          params: { path: { tenantId, membershipId } },
+        }),
+      );
+    },
+    async deleteAccount(tenantId, membershipId) {
+      expectEmpty(
+        await client.DELETE('/v1/tenants/{tenantId}/members/{membershipId}/account', {
           params: { path: { tenantId, membershipId } },
         }),
       );

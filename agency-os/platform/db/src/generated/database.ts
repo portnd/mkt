@@ -887,6 +887,9 @@ export interface CoreUsers {
   email: string;
   id: string;
   idp_subject: string;
+  /**
+   * active, disabled (cannot sign in, kept as is) or deleted (anonymised tombstone: placeholder email, IdP link and name; the account no longer exists at the identity provider).
+   */
   status: Generated<string>;
   updated_at: Generated<Timestamp>;
 }
