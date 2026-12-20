@@ -288,3 +288,15 @@ POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule a
 POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `media_set` enum value to the `format` response property for the response status `200`
 POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `multi` enum value to the `channel` response property for the response status `200`
 POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/unschedule added the new `pass_to_client` enum value to the `allowedActions/items` response property for the response status `200`
+POST /v1/public/production-helper/wait added the new `template` enum value to the `jobs/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/ideas added the new `template` enum value to the `research/anyOf[subschema #1]/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/ideas/order added the new `template` enum value to the `jobs/items/kind` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research added the new `template` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research/cancel added the new `template` enum value to the `kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production added the new `template` enum value to the `job/anyOf[subschema #1]/kind` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production added the new `template` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production/cancel added the new `template` enum value to the `kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/production added the new `template` enum value to the `jobs/items/kind` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan added the new `template` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report added the new `template` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/content/production/take added the new `template` enum value to the `job/anyOf[subschema #1]/kind` response property for the response status `200`
