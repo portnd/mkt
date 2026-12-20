@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requestExtractionAction } from '../../../../../../app/actions';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import {
   Badge,
@@ -13,7 +12,6 @@ import {
   ICON,
 } from '../../../../../../ui/components';
 import { formatDateTime } from '../../../../../../ui/format';
-import { ActionButton } from '../../../../../../ui/forms/action-button';
 import { actorLabel, profileStatusLabel } from '../../../../../../ui/labels';
 import { profileGate, ProfileWaiting } from '../../../../../../ui/profile-gate';
 
@@ -81,19 +79,6 @@ export default async function ProfilesPage({
             Claude จะอ่านเอกสารทั้งหมดแล้วบันทึกเป็นฉบับร่างเวอร์ชันใหม่ในหน้านี้ ร่างต้องมีคนอนุมัติก่อนเอเจนต์จะนำไปใช้
           </p>
         </div>
-        <details className="mt-4 text-sm">
-          <summary className={`${CHIP_CLASS} cursor-pointer text-muted`}>
-            ให้ระบบร่างเอง (ต้องตั้งค่า API key ของ Anthropic บนเซิร์ฟเวอร์)
-          </summary>
-          <div className="mt-3">
-            <ActionButton
-              action={requestExtractionAction.bind(null, tenantId, brandId)}
-              label="เริ่มร่างจากเอกสาร"
-              pendingLabel="กำลังเริ่ม…"
-              explanation="ระบบจะอ่านเอกสารทั้งหมดของแบรนด์แล้วร่างโปรไฟล์เป็นเวอร์ชันใหม่ ใช้เวลาประมาณ 1–2 นาที ถ้าเซิร์ฟเวอร์ไม่มี API key งานจะล้มเหลวโดยไม่สร้างร่าง"
-            />
-          </div>
-        </details>
       </Card>
     </div>
   );

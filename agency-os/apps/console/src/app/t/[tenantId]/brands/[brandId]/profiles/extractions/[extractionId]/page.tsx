@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { extractionFailureText } from '../../../../../../../../ui/extraction-text';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load, requireApi } from '../../../../../../../../server/request';
@@ -44,11 +45,7 @@ export default async function ExtractionPage({
           </p>
         ) : null}
         {extraction.status === 'failed' ? (
-          <p className="text-sm text-bad">
-            ร่างไม่สำเร็จ
-            {extraction.failureReason === undefined ? '' : ` (${extraction.failureReason})`}{' '}
-            ลองเพิ่มเอกสารที่มีรายละเอียดของแบรนด์มากขึ้น แล้วเริ่มใหม่
-          </p>
+          <p className="text-sm text-bad">{extractionFailureText(extraction.failureReason)}</p>
         ) : null}
         {extraction.completedAt === undefined ? null : (
           <p className="text-sm text-muted">เสร็จเมื่อ {formatDateTime(extraction.completedAt)}</p>
