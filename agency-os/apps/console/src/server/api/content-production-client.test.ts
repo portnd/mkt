@@ -53,6 +53,18 @@ describe('content production client', () => {
     ]);
   });
 
+  it('sends what the team told Claude with the order, and nothing when they said nothing (ADR 0073)', async () => {
+    const { api, calls } = fakeApi({});
+    await api.order(TENANT, BRAND, ITEM, undefined, 'ลองหาจาก Pixabay ด้วย');
+    await api.order(TENANT, BRAND, ITEM, { style: 'film-strip', basis: 'new' }, 'ใช้มือผิวอื่นได้');
+    await api.order(TENANT, BRAND, ITEM, undefined, undefined);
+    expect(calls).toEqual([
+      `PUT ${C}/items/${ITEM}/production {"instruction":"ลองหาจาก Pixabay ด้วย"}`,
+      `PUT ${C}/items/${ITEM}/production {"style":"film-strip","basis":"new","instruction":"ใช้มือผิวอื่นได้"}`,
+      `PUT ${C}/items/${ITEM}/production {}`,
+    ]);
+  });
+
   it('orders a piece in a style, and keeps an approved one as a template (ADR 0068)', async () => {
     const { api, calls } = fakeApi({ id: 'job' });
     await api.order(TENANT, BRAND, ITEM, { style: 'film-strip', basis: 'new' });

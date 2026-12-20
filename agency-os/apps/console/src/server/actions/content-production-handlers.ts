@@ -80,15 +80,53 @@ export async function orderIdeas(
     : { state };
 }
 
-export async function orderPiece(api: ApiClient, ...raw: readonly unknown[]): Promise<Outcome> {
-  const input = itemInput.safeParse(raw);
+/** Characters as people count them (a Thai or emoji character is one), as the API does. */
+function charCount(text: string): number {
+  let count = 0;
+  for (const _char of text) count += 1;
+  return count;
+}
+
+/** What the team may tell Claude with an order (ADR 0073; the API checks the same limit). */
+export const MAX_INSTRUCTION_CHARS = 600;
+const instructionField = z
+  .string()
+  .trim()
+  .refine((text) => charCount(text) <= MAX_INSTRUCTION_CHARS, {
+    error: `ยาวเกินไป ไม่เกิน ${String(MAX_INSTRUCTION_CHARS)} ตัวอักษร`,
+  });
+
+/**
+ * Orders a piece (again). `form` may carry `instruction`: the team's words to Claude, which Claude
+ * reads first. Left empty, nothing is sent and the order is as it was.
+ */
+export async function orderPiece(
+  api: ApiClient,
+  tenantId: unknown,
+  brandId: unknown,
+  itemId: unknown,
+  form?: FormData,
+): Promise<Outcome> {
+  const input = itemInput.safeParse([tenantId, brandId, itemId]);
   if (!input.success) return STALE;
-  const [tenantId, brandId, itemId] = input.data;
+  const [tenant, brand, item] = input.data;
+  const said = instructionField.safeParse(form === undefined ? '' : field(form, 'instruction'));
+  if (!said.success) {
+    const message = said.error.issues[0]?.message ?? 'ข้อความยาวเกินไป';
+    return {
+      state: {
+        status: 'error',
+        message: 'กรุณาตรวจสอบข้อความ',
+        fieldErrors: { instruction: message },
+      },
+    };
+  }
+  const instruction = said.data === '' ? undefined : said.data;
   const state = await attempt(
-    () => api.contentProduction.order(tenantId, brandId, itemId),
+    () => api.contentProduction.order(tenant, brand, item, undefined, instruction),
     'ส่งให้ Claude แล้ว',
   );
-  return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
+  return { state, revalidate: `${contentPath(tenant, brand)}/${item}` };
 }
 
 const formOf = (form: FormData, names: readonly string[]) =>

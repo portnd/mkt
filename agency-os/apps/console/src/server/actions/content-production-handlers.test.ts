@@ -135,10 +135,47 @@ describe('one piece', () => {
       state: { status: 'success' },
       revalidate: `${CONTENT}/${I}`,
     });
-    expect(calls.order).toHaveBeenCalledWith(T, B, I);
+    expect(calls.order).toHaveBeenCalledWith(T, B, I, undefined, undefined);
     expect((await cancelPiece(api, T, B, I)).state.status).toBe('success');
     expect(calls.cancel).toHaveBeenCalledWith(T, B, I);
     expect((await orderPiece(stub(refuse).api, T, B, I)).state.status).toBe('error');
+  });
+});
+
+describe('ordering a piece with words for Claude (ADR 0073)', () => {
+  const said = (instruction: string) => {
+    const form = new FormData();
+    form.set('instruction', instruction);
+    return form;
+  };
+
+  it('sends the words trimmed, and nothing when the box was left empty or blank', async () => {
+    const { api, ...calls } = stub();
+    await orderPiece(api, T, B, I, said('  ลองหาจาก Pixabay ด้วย  '));
+    expect(calls.order).toHaveBeenLastCalledWith(T, B, I, undefined, 'ลองหาจาก Pixabay ด้วย');
+    await orderPiece(api, T, B, I, said(''));
+    expect(calls.order).toHaveBeenLastCalledWith(T, B, I, undefined, undefined);
+    await orderPiece(api, T, B, I, said('   '));
+    expect(calls.order).toHaveBeenLastCalledWith(T, B, I, undefined, undefined);
+  });
+
+  it('keeps the limit of the API: 600 characters, Thai counted by character', async () => {
+    const { api, ...calls } = stub();
+    expect((await orderPiece(api, T, B, I, said('ก'.repeat(600)))).state.status).toBe('success');
+    calls.order.mockClear();
+    const refused = await orderPiece(api, T, B, I, said('ก'.repeat(601)));
+    expect(refused.state).toMatchObject({
+      status: 'error',
+      fieldErrors: { instruction: expect.stringContaining('600') as string },
+    });
+    expect(refused.revalidate).toBeUndefined();
+    expect(calls.order).not.toHaveBeenCalled();
+  });
+
+  it('still refuses a bad reference before looking at the words', async () => {
+    const { api, ...calls } = stub();
+    expect((await orderPiece(api, T, B, 'x', said('ลอง'))).state.status).toBe('error');
+    expect(calls.order).not.toHaveBeenCalled();
   });
 });
 

@@ -145,9 +145,9 @@ describe('content production routes', () => {
     await send({ method: 'PUT', url: ITEM, payload: {} });
     await send({ method: 'PUT', url: ITEM });
     expect(calls().map(({ args }) => args.slice(1))).toEqual([
-      [BRAND_ID, ITEM_1, 'cutout-poster', undefined],
-      [BRAND_ID, ITEM_1, undefined, undefined],
-      [BRAND_ID, ITEM_1, undefined, undefined],
+      [BRAND_ID, ITEM_1, 'cutout-poster', undefined, undefined],
+      [BRAND_ID, ITEM_1, undefined, undefined, undefined],
+      [BRAND_ID, ITEM_1, undefined, undefined, undefined],
     ]);
     calls().length = 0;
     for (const payload of [
@@ -157,6 +157,27 @@ describe('content production routes', () => {
       { style: 'Doodle-Room' },
       { style: null },
       { style: 'cutout-poster', extra: 1 },
+    ]) {
+      expect((await send({ method: 'PUT', url: ITEM, payload })).statusCode).toBe(400);
+    }
+    expect(calls()).toHaveLength(0);
+  });
+
+  it('passes on what the team tells Claude with the order, and refuses a wall of text (ADR 0073)', async () => {
+    calls().length = 0;
+    const said = 'ลองหาจาก Pixabay ด้วย';
+    expect(
+      (await send({ method: 'PUT', url: ITEM, payload: { instruction: said } })).statusCode,
+    ).toBe(200);
+    expect(calls().map(({ args }) => args.slice(1))).toEqual([
+      [BRAND_ID, ITEM_1, undefined, undefined, said],
+    ]);
+    calls().length = 0;
+    // The service holds the real limit (600 characters); the route only stops absurd bodies.
+    for (const payload of [
+      { instruction: 'ก'.repeat(2401) },
+      { instruction: 7 },
+      { instruction: null },
     ]) {
       expect((await send({ method: 'PUT', url: ITEM, payload })).statusCode).toBe(400);
     }
@@ -180,8 +201,8 @@ describe('content production routes', () => {
       payload: { style: 'cutout-poster', basis: 'template' },
     });
     expect(calls().map(({ args }) => args.slice(1))).toEqual([
-      [BRAND_ID, ITEM_1, undefined, 'new'],
-      [BRAND_ID, ITEM_1, 'cutout-poster', 'template'],
+      [BRAND_ID, ITEM_1, undefined, 'new', undefined],
+      [BRAND_ID, ITEM_1, 'cutout-poster', 'template', undefined],
     ]);
     calls().length = 0;
     for (const payload of [{ basis: 'scratch' }, { basis: '' }, { basis: null }]) {
@@ -303,6 +324,7 @@ describe('createContentProductionAdapter', () => {
     claimedAt: null,
     plan: null,
     template: null,
+    instruction: null,
     leaseExpiresAt: null,
     finishedAt: null,
   } as unknown as ProductionJob;
@@ -380,6 +402,17 @@ describe('createContentProductionAdapter', () => {
     expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor, basis: 'new' });
     await port.order(scope, BRAND_ID, ITEM_1);
     expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor });
+  });
+
+  it('passes the team’s words to the service, and shows them on the order only when there are some', async () => {
+    await port.order(scope, BRAND_ID, ITEM_1, undefined, undefined, 'ใช้มือผิวอื่นได้');
+    expect(service.order).toHaveBeenLastCalledWith({ ...ref, actor, instruction: 'ใช้มือผิวอื่นได้' });
+    service.take.mockResolvedValueOnce(ok({ ...job, instruction: 'ลองหาจาก Pixabay' }));
+    const withWords = await port.take(scope);
+    expect(withWords).toMatchObject({ ok: true, value: { instruction: 'ลองหาจาก Pixabay' } });
+    service.take.mockResolvedValueOnce(ok(job));
+    const without = await port.take(scope);
+    expect(without.ok && without.value).not.toHaveProperty('instruction');
   });
 
   it('acts as the signed-in person and leaves out what is not there', async () => {

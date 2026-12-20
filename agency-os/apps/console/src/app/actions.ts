@@ -438,9 +438,11 @@ export async function orderPieceAction(
   brandId: string,
   itemId: string,
   _previous: FormState,
-  _form: FormData,
+  form: FormData,
 ): Promise<FormState> {
-  return finish(await production.orderPiece(await requireApi('/'), tenantId, brandId, itemId));
+  return finish(
+    await production.orderPiece(await requireApi('/'), tenantId, brandId, itemId, form),
+  );
 }
 
 /** Keeps an approved piece as a template (ADR 0068). */

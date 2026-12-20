@@ -14,6 +14,7 @@ import {
   finishTemplate,
   orderProduction,
   orderTemplate,
+  checkInstruction,
   planJob,
   reportJob,
   settleJob,
@@ -51,7 +52,12 @@ export interface ProductionService {
    * made keeps its job, its style and its basis.
    */
   order(
-    command: Acting & { readonly style?: string; readonly basis?: string },
+    command: Acting & {
+      readonly style?: string;
+      readonly basis?: string;
+      /** What the team tells Claude with this order (ADR 0073); up to MAX_INSTRUCTION_CHARS. */
+      readonly instruction?: string;
+    },
   ): Promise<Result<ProductionJob, AppError>>;
   /**
    * Queues an order to keep the approved item as a template (ADR 0068), in the style it was made
@@ -114,6 +120,8 @@ export function createProductionService(deps: {
       if (!asked.ok) return asked;
       const askedBasis = command.basis === undefined ? ok(undefined) : checkBasis(command.basis);
       if (!askedBasis.ok) return askedBasis;
+      const said = checkInstruction(command.instruction);
+      if (!said.ok) return said;
       return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
         // The item's lock also keeps two orders for it from racing each other.
         const item = await tx.items.findForUpdate(command.brandId, command.itemId);
@@ -127,6 +135,7 @@ export function createProductionService(deps: {
         const making = {
           style: asked.value ?? styleAgain(last?.style),
           basis: askedBasis.value ?? basisAgain(last?.basis),
+          instruction: said.value,
         };
         const now = deps.clock.now();
         const id = deps.ids.next<'ProductionJobId'>();

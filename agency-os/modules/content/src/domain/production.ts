@@ -32,6 +32,8 @@ export const PRODUCTION_LEASE_MS = 2 * 60 * 60 * 1000;
 /** A job that three workers dropped needs a person, not a fourth try. */
 export const MAX_PRODUCTION_ATTEMPTS = 3;
 export const MAX_PRODUCTION_NOTE_CHARS = 500;
+/** The most the team may tell Claude when they order a piece (ADR 0073). */
+export const MAX_INSTRUCTION_CHARS = 600;
 /** The console shows the newest steps; older ones are dropped. */
 export const MAX_PRODUCTION_STEPS = 40;
 /** In Thai, like every note on a job: the console shows it as it is. */
@@ -56,6 +58,11 @@ export interface ProductionJob {
   readonly basis: ProductionBasis | null;
   /** What the team asked the template to be, and the name it was saved under; null otherwise. */
   readonly template: TemplateOrder | null;
+  /**
+   * What the team told Claude when they ordered, in their words (ADR 0073); null when they said
+   * nothing, and on orders for ideas and templates.
+   */
+  readonly instruction: string | null;
   readonly status: ProductionStatus;
   readonly attempts: number;
   readonly note: string | null;
@@ -80,7 +87,7 @@ const waiting = (
   order: Order,
   what: Pick<
     ProductionJob,
-    'tenantId' | 'brandId' | 'itemId' | 'kind' | 'style' | 'basis' | 'template'
+    'tenantId' | 'brandId' | 'itemId' | 'kind' | 'style' | 'basis' | 'template' | 'instruction'
   >,
 ): ProductionJob => ({
   ...what,
@@ -111,12 +118,39 @@ export const orderIdeas = (
     style: null,
     basis: null,
     template: null,
+    instruction: null,
   });
+
+/**
+ * What the team said to Claude, trimmed: one to MAX_INSTRUCTION_CHARS characters, newlines allowed,
+ * no other control character. Empty after trimming means nothing was said (undefined).
+ */
+export function checkInstruction(raw: string | undefined): Result<string | undefined, AppError> {
+  const text = raw?.trim() ?? '';
+  if (text === '') return ok(undefined);
+  let hasControl = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if ((code < 32 && code !== 10) || code === 127) hasControl = true;
+  }
+  if (charLength(text) > MAX_INSTRUCTION_CHARS || hasControl) {
+    return err(
+      new AppError(
+        'VALIDATION_FAILED',
+        `Say it in 1–${String(MAX_INSTRUCTION_CHARS)} characters of plain text`,
+        { details: { field: 'instruction' } },
+      ),
+    );
+  }
+  return ok(text);
+}
 
 /** How a piece is to be made: its style, and whether it starts from a template. */
 export interface ProductionMaking {
   readonly style: ProductionStyle;
   readonly basis: ProductionBasis;
+  /** The team's words to the worker, already checked by {@link checkInstruction}. */
+  readonly instruction?: string | undefined;
 }
 
 /**
@@ -139,6 +173,7 @@ export function orderProduction(
       style: making.style,
       basis: making.basis,
       template: null,
+      instruction: making.instruction ?? null,
     }),
   );
 }
@@ -170,6 +205,7 @@ export function orderTemplate(
       style,
       basis: null,
       template: { title: keep.title, use: keep.use, group: keep.group },
+      instruction: null,
     }),
   );
 }

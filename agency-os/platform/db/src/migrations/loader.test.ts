@@ -122,6 +122,8 @@ describe('loadMigrations', () => {
       'content_production_templates_validate',
       'core_users_deleted',
       'core_users_deleted_validate',
+      'content_production_instruction',
+      'content_production_instruction_validate',
     ]);
   });
 });

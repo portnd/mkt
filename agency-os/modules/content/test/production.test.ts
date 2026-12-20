@@ -406,6 +406,75 @@ describe('production queue (PostgreSQL)', () => {
     expect(await audited(item.itemId)).toEqual(['requested', 'taken', 'blocked', 'requested']);
   });
 
+  it('keeps what the team told Claude with an order, for that order only (ADR 0073)', async () => {
+    const item = await piece();
+    const said = 'ลองหาจาก Pixabay ด้วย\nหรือใช้มือผิวอื่นได้เลย';
+    const first = value(
+      await production.order({ ...item, actor: TEAM, instruction: `  ${said}  ` }),
+    );
+    expect(first.instruction).toBe(said);
+    expect(value(await production.state(item))).toMatchObject({ instruction: said });
+    // The piece already waits: it keeps its order and the words it was ordered with.
+    expect(
+      value(await production.order({ ...item, actor: TEAM, instruction: 'อย่างอื่น' })).instruction,
+    ).toBe(said);
+    const { id: jobId, attempts: attempt } = await held();
+    value(
+      await production.report({
+        ...ref,
+        actor: WORKER,
+        jobId,
+        attempt,
+        report: { outcome: 'blocked', note: 'หารูปไม่เจอ' },
+      }),
+    );
+    // Ordered again with new words, the new order carries them; with none, it carries none.
+    const again = value(await production.order({ ...item, actor: TEAM, instruction: 'ใช้มือผิวอื่น' }));
+    expect(again.instruction).toBe('ใช้มือผิวอื่น');
+    value(await production.cancel({ ...item, actor: TEAM }));
+    expect(value(await production.order({ ...item, actor: TEAM })).instruction).toBeNull();
+    // The record says words were given, never what they were.
+    const { rows } = await withClient(adminUrl, (client) =>
+      client.query<{ with: unknown; text: boolean }>(
+        `SELECT metadata -> 'withInstruction' AS with, metadata::text LIKE '%Pixabay%' AS text
+           FROM core.audit_events
+          WHERE target_id = $1 AND action = 'content.production_requested' ORDER BY occurred_at, id`,
+        [item.itemId],
+      ),
+    );
+    expect(rows.map((row) => row.with)).toEqual([true, true, null]);
+    expect(rows.some((row) => row.text)).toBe(false);
+  });
+
+  it('refuses words that are too long or hold a control character, and takes blank as nothing', async () => {
+    const item = await piece();
+    for (const instruction of ['ก'.repeat(601), 'a\u0000b']) {
+      expect(problem(await production.order({ ...item, actor: TEAM, instruction }))).toEqual([
+        'VALIDATION_FAILED',
+        undefined,
+      ]);
+    }
+    expect(
+      value(await production.order({ ...item, actor: TEAM, instruction: '  ' })).instruction,
+    ).toBeNull();
+  });
+
+  it('lets the database refuse words that are blank, padded or too long', async () => {
+    const item = await piece();
+    const job = await order(item);
+    const set = (to: string | null) =>
+      withClient(adminUrl, (client) =>
+        client.query('UPDATE content.production_jobs SET instruction = $2 WHERE id = $1', [
+          job.id,
+          to,
+        ]),
+      );
+    await expect(set('')).rejects.toThrow(/production_jobs_instruction_valid/);
+    await expect(set(' x ')).rejects.toThrow(/production_jobs_instruction_valid/);
+    await expect(set('ก'.repeat(601))).rejects.toThrow(/production_jobs_instruction_valid/);
+    await expect(set('ก'.repeat(600))).resolves.toBeDefined();
+  });
+
   it('takes an order back, also from the one working on it', async () => {
     const item = await piece();
     expect(problem(await production.cancel({ ...item, actor: TEAM }))).toEqual([

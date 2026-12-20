@@ -701,6 +701,10 @@ export interface ContentProductionJobs {
   claimed_by_type: string | null;
   finished_at: Timestamp | null;
   id: string;
+  /**
+   * The team's words to the worker when they ordered the piece (modules/content MAX_INSTRUCTION_CHARS). Null when they said nothing, and on orders for ideas or templates.
+   */
+  instruction: string | null;
   item_id: string | null;
   kind: string;
   lease_expires_at: Timestamp | null;

@@ -74,6 +74,8 @@ export interface ContentProductionClient {
     brandId: string,
     itemId: string,
     making?: { readonly style: OrderStyle; readonly basis: OrderBasis },
+    /** What the team tells Claude with this order, in their words (ADR 0073). */
+    instruction?: string,
   ) => Promise<void>;
   /** Orders the approved piece kept as a template (ADR 0068). */
   readonly keepAsTemplate: (
@@ -133,10 +135,15 @@ export function createContentProductionClient(client: Client<paths>): ContentPro
       const path = item(tenantId, brandId, itemId);
       return unwrap(await client.GET(`${C}/items/{itemId}/production`, path)).job;
     },
-    async order(tenantId, brandId, itemId, making) {
+    async order(tenantId, brandId, itemId, making, instruction) {
       // No style or basis: the piece is made again as its last order was.
       const path = item(tenantId, brandId, itemId);
-      unwrap(await client.PUT(`${C}/items/{itemId}/production`, { ...path, body: making ?? {} }));
+      unwrap(
+        await client.PUT(`${C}/items/{itemId}/production`, {
+          ...path,
+          body: { ...making, ...(instruction !== undefined && { instruction }) },
+        }),
+      );
     },
     async keepAsTemplate(tenantId, brandId, itemId, keep) {
       const path = item(tenantId, brandId, itemId);

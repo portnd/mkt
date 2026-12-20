@@ -112,3 +112,34 @@ describe('the room without work', () => {
     expect(css).toContain('background: var(--room-default);');
   });
 });
+
+describe('a box to tick', () => {
+  const rule = (selector: string) =>
+    css.slice(css.indexOf(selector), css.indexOf('}', css.indexOf(selector)));
+
+  it('is drawn by the theme, never the system’s dark grey one', () => {
+    const base = rule("input[type='checkbox'],\n  input[type='radio'] {\n    appearance");
+    expect(base).toContain('appearance: none');
+    // Big enough to see and hit: 28 px, with an edge made of the page's own ink.
+    expect(base).toContain('inline-size: 1.75rem');
+    expect(base).toContain('block-size: 1.75rem');
+    expect(base).toContain('border: 2px solid color-mix(in srgb, var(--color-ink)');
+  });
+
+  it('turns the accent when on, with a tick in the colour its words use on the accent', () => {
+    expect(rule("input[type='checkbox']:checked,\n  input[type='radio']:checked")).toContain(
+      'background: var(--color-accent)',
+    );
+    expect(rule("input[type='checkbox']:checked::after")).toContain('var(--color-on-accent)');
+    // That pair is held to 4.5:1 in every room by the contrast test above.
+    expect(PAIRS).toContainEqual(['on-accent', 'accent']);
+  });
+
+  it('puts its label in a row at least 44 px tall, and has no old class that shrinks it', () => {
+    expect(rule("label:has(> input[type='checkbox'])")).toContain('min-block-size: 2.75rem');
+    const forms = globSync('src/ui/forms/*.tsx').filter((file) => !file.endsWith('.test.tsx'));
+    for (const file of forms) {
+      expect(readFileSync(file, 'utf8')).not.toMatch(/type="checkbox"[^>]*className="size-5/);
+    }
+  });
+});
