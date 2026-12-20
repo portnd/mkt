@@ -243,21 +243,34 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
     transform: jsonSchemaTransform,
   });
 
-  async function authenticate(request: FastifyRequest): Promise<Result<Principal, AppError>> {
-    const helperKey = HELPER_KEY.exec(request.headers.authorization ?? '')?.[1];
-    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- checks the regex group is absent, compares no secret; the key is looked up by its hash
-    if (helperKey !== undefined) {
-      // Claude on a connected computer: the key's own workspace, on behalf of whoever connected
-      // it, and never more than that person's role allows (ADR 0069). Revoking the key in the
-      // console stops it at the next call; nothing here expires on its own.
-      const helper = await deps.contentProductionHelpers.authenticate(helperKey);
-      if (!helper.ok) return helper;
+  /**
+   * Claude on a connected computer: the key's own workspace, on behalf of whoever connected it, and
+   * never more than that person's role allows (ADR 0069). Revoking the key in the console stops it
+   * at the next call; nothing here expires on its own. Undefined when the header holds no known
+   * key, so the caller goes on to a person's token; a failed lookup is an error.
+   */
+  async function helperPrincipal(
+    authorization: string,
+  ): Promise<Result<Principal | undefined, AppError>> {
+    // A header that holds no key is checked like an unknown key: the answer, not the header,
+    // decides whether this is a computer.
+    const helper = await deps.contentProductionHelpers.authenticate(
+      HELPER_KEY.exec(authorization)?.[1] ?? '',
+    );
+    if (helper.ok) {
       return ok({
         userId: helper.value.connectedBy,
         subject: `production-helper:${helper.value.helperId}`,
         helper: { helperId: helper.value.helperId, tenantId: helper.value.tenantId },
       });
     }
+    return helper.error.code === 'UNAUTHENTICATED' ? ok(undefined) : helper;
+  }
+
+  async function authenticate(request: FastifyRequest): Promise<Result<Principal, AppError>> {
+    const helper = await helperPrincipal(request.headers.authorization ?? '');
+    if (!helper.ok) return helper;
+    if (helper.value) return ok(helper.value);
     const bearerToken = BEARER.exec(request.headers.authorization ?? '')?.[1];
     if (bearerToken === undefined) {
       return err(new AppError('UNAUTHENTICATED', 'Missing or malformed bearer token'));
