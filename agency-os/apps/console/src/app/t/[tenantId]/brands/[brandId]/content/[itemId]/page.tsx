@@ -37,6 +37,7 @@ import {
 } from '../../../../../../../ui/content-view';
 import { formatDateTime } from '../../../../../../../ui/format';
 import { ActionButton } from '../../../../../../../ui/forms/action-button';
+import { OrderPieceForm } from '../../../../../../../ui/forms/order-piece-form';
 import {
   ContentEditorForm,
   ContentMetricsForm,
@@ -204,10 +205,15 @@ export default async function ContentItemPage({
                     variant="secondary"
                   />
                 ) : (
-                  <ActionButton
+                  <OrderPieceForm
                     action={orderPieceAction.bind(null, tenantId, brandId, itemId)}
                     label={stuck ? 'สั่งอีกครั้ง' : stage === 'fix' ? 'ให้ Claude แก้' : 'ให้ Claude ทำ'}
                     pendingLabel="กำลังส่ง…"
+                    hint={
+                      stuck
+                        ? 'เช่น "ลองหารูปจาก Pixabay ด้วย" หรือ "ใช้มือผิวอื่นได้เลย" Claude จะอ่านข้อความนี้ก่อนเริ่มทำใหม่'
+                        : 'เช่น "เน้นราคาโปรโมชัน" หรือ "ใช้รูปจากร้านเป็นหลัก" Claude จะอ่านข้อความนี้ก่อนเริ่มทำ'
+                    }
                   />
                 )}
               </div>

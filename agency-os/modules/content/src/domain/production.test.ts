@@ -1,15 +1,22 @@
 import type { TenantId } from '@agency-os/kernel';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { CONTENT_STATUSES, createContentItem, type ContentItem } from './content-item.js';
+import {
+  charLength,
+  CONTENT_STATUSES,
+  createContentItem,
+  type ContentItem,
+} from './content-item.js';
 import type { ProductionPlan } from './production-plan.js';
 import {
+  checkInstruction,
   checkPlanned,
   GAVE_UP_NOTE,
   HELPER_QUIET_MS,
   helperNote,
   helperProgress,
   isHelperNote,
+  MAX_INSTRUCTION_CHARS,
   MAX_PRODUCTION_ATTEMPTS,
   MAX_PRODUCTION_NOTE_CHARS,
   MAX_PRODUCTION_STEPS,
@@ -75,6 +82,7 @@ describe('orderProduction', () => {
       style: 'cutout-poster',
       basis: 'template',
       template: null,
+      instruction: null,
       status: 'queued',
       attempts: 0,
       note: null,
@@ -97,6 +105,16 @@ describe('orderProduction', () => {
     expect(order(status)).toMatchObject({ ok: true, value: { kind } });
   });
 
+  it('carries what the team told Claude into the order, and nothing when they said nothing', () => {
+    const asked = orderProduction(
+      item('changes_requested'),
+      { id: 'job' as ProductionJobId, by: PERSON, now: NOW },
+      { style: 'cutout-poster', basis: 'new', instruction: 'ลองหาจาก Pixabay ด้วย' },
+    );
+    expect(asked).toMatchObject({ ok: true, value: { instruction: 'ลองหาจาก Pixabay ด้วย' } });
+    expect(queued().instruction).toBeNull();
+  });
+
   it('keeps what the piece starts from, a template or nothing', () => {
     expect(order('idea', 'new')).toMatchObject({ ok: true, value: { basis: 'new' } });
     expect(order('changes_requested', 'new')).toMatchObject({
@@ -109,6 +127,48 @@ describe('orderProduction', () => {
     CONTENT_STATUSES.filter((status) => !['idea', 'draft', 'changes_requested'].includes(status)),
   )('refuses an item in %s', (status) => {
     expect(order(status)).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+  });
+});
+
+describe('checkInstruction', () => {
+  it('keeps what the team said, trimmed, with its line breaks', () => {
+    expect(checkInstruction('  ลองหาจาก Pixabay ด้วย\nใช้มือผิวอื่นได้  ')).toEqual({
+      ok: true,
+      value: 'ลองหาจาก Pixabay ด้วย\nใช้มือผิวอื่นได้',
+    });
+  });
+
+  it.each([undefined, '', '   ', '\n\n'])('reads %j as nothing said', (raw) => {
+    expect(checkInstruction(raw)).toEqual({ ok: true, value: undefined });
+  });
+
+  it('counts characters, not bytes: Thai fills the limit like any text', () => {
+    expect(checkInstruction('ก'.repeat(MAX_INSTRUCTION_CHARS)).ok).toBe(true);
+    expect(checkInstruction('ก'.repeat(MAX_INSTRUCTION_CHARS + 1))).toMatchObject({
+      ok: false,
+      error: { code: 'VALIDATION_FAILED', details: { field: 'instruction' } },
+    });
+  });
+
+  it.each(['a\u0000b', 'a\u0007b', 'a\u001bb', 'a\u007fb', 'a\tb', 'a\rb'])(
+    'refuses a control character: %j',
+    (raw) => {
+      expect(checkInstruction(raw)).toMatchObject({ ok: false });
+    },
+  );
+
+  it('only returns what it would accept again, never longer than the limit', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 700 }), (raw) => {
+        const checked = checkInstruction(raw);
+        expect(
+          checked.ok && checked.value !== undefined ? checkInstruction(checked.value) : checked,
+        ).toEqual(checked);
+        expect(checked.ok && charLength(checked.value ?? '') <= MAX_INSTRUCTION_CHARS).toBe(
+          checked.ok,
+        );
+      }),
+    );
   });
 });
 

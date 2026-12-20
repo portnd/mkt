@@ -234,6 +234,27 @@ describe('production queue over MCP', () => {
     await client.close();
   });
 
+  it('hands the worker what the team said with the order, and its place in the steps', async () => {
+    const api = fakeApi();
+    const said = 'ลองหาจาก Pixabay ด้วย หรือใช้มือผิวอื่นได้เลย';
+    api.takeProductionJob = () => Promise.resolve({ ...PRODUCTION_JOB, instruction: said });
+    const client = await connect(api);
+    const taken = (await take(client)).structuredContent as { job: object; steps: string };
+    expect(taken.job).toMatchObject({ instruction: said });
+    // The brief says to read it first, inside every rule, and what to do when a rule is in the way.
+    expect(taken.steps).toContain('job.instruction');
+    expect(taken.steps).toContain('inside every rule of this brief');
+    expect(taken.steps).toContain('say in your report which rule stopped you');
+    await client.close();
+  });
+
+  it('leaves the instruction out when the team said nothing', async () => {
+    const client = await connect(fakeApi());
+    const taken = (await take(client)).structuredContent as { job: object };
+    expect(taken.job).not.toHaveProperty('instruction');
+    await client.close();
+  });
+
   it('takes only the kinds a shift asks for', async () => {
     const api = fakeApi();
     const client = await connect(api);

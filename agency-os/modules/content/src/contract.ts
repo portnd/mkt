@@ -128,6 +128,7 @@ export {
   type TemplateOrder,
 } from './domain/production-template.js';
 export {
+  MAX_INSTRUCTION_CHARS,
   MAX_PRODUCTION_NOTE_CHARS,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,

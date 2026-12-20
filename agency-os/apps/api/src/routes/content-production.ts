@@ -1,4 +1,5 @@
 import {
+  MAX_INSTRUCTION_CHARS,
   MAX_PLAN_FORMAT_CHARS,
   MAX_PLAN_IDEA_CHARS,
   MAX_PLAN_LINE_CHARS,
@@ -75,6 +76,10 @@ export const jobView = z.object({
   basis: basis
     .optional()
     .describe('template or new: what the piece starts from; missing on an order for ideas'),
+  instruction: z
+    .string()
+    .optional()
+    .describe('What the team told the worker when they ordered, in their words (ADR 0073)'),
   status: z.enum(PRODUCTION_STATUSES),
   attempt: z.number().int().describe('Which try this is; 0 before anyone took it'),
   note: z.string().optional(),
@@ -171,7 +176,17 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
         tags: ['content'],
         params: itemParams,
         body: z
-          .strictObject({ style: orderStyle.optional(), basis: orderBasis.optional() })
+          .strictObject({
+            style: orderStyle.optional(),
+            basis: orderBasis.optional(),
+            instruction: z
+              .string()
+              .max(2400)
+              .optional()
+              .describe(
+                `What the team tells the worker with this order, in their words: up to ${String(MAX_INSTRUCTION_CHARS)} characters, or nothing. The worker reads it first; it changes none of the workshop's rules. Ignored when the item already has an open order.`,
+              ),
+          })
           .nullish(),
         response: { 200: jobView },
       },
@@ -184,6 +199,7 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
           request.params.itemId,
           request.body?.style,
           request.body?.basis,
+          request.body?.instruction,
         ),
       ),
   );

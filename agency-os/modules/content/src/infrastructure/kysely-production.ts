@@ -67,6 +67,7 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
           : DEFAULT_BASIS,
     // Written only from a checked order, like the plan; the database checks its shape.
     template: row.template === null ? null : (row.template as unknown as TemplateOrder),
+    instruction: row.instruction,
     status: narrow(PRODUCTION_STATUSES, row.status, 'production status'),
     attempts: Number(row.attempts),
     note: row.note,
@@ -118,6 +119,7 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
           kind: job.kind,
           style: job.style,
           basis: job.basis,
+          instruction: job.instruction,
           requested_by_type: job.requestedBy.type,
           requested_by_id: job.requestedBy.id,
           requested_at: job.requestedAt,

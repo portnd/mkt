@@ -77,6 +77,19 @@ describe('WorkStatus', () => {
     expect(screen.getByText('· 6 นาทีที่แล้ว', { exact: false }).className).toContain('text-muted');
   });
 
+  it('shows what the team told Claude, only when they said something', () => {
+    const { rerender } = render(
+      <WorkStatus
+        job={job({ status: 'blocked', note: 'x', instruction: 'ลองหาจาก Pixabay ด้วย' })}
+        presence={ON}
+      />,
+    );
+    expect(screen.getByText('ทีมบอก Claude:')).toBeTruthy();
+    expect(screen.getByText(/ลองหาจาก Pixabay ด้วย/)).toBeTruthy();
+    rerender(<WorkStatus job={job({ status: 'blocked', note: 'x' })} presence={ON} />);
+    expect(screen.queryByText('ทีมบอก Claude:')).toBeNull();
+  });
+
   it('says nothing of time once the order stopped', () => {
     const now = new Date('2026-12-18T05:00:00.000Z');
     render(
