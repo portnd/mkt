@@ -5,7 +5,7 @@
  * (founder, 20 Dec 2026: "CONFIG_INVALID" and a wrong hint).
  */
 export function extractionFailureText(reason: string | undefined): string {
-  if (reason !== undefined && reason.includes('CONFIG_INVALID')) {
+  if (reason?.includes('CONFIG_INVALID') === true) {
     return (
       'ร่างไม่สำเร็จ เพราะเซิร์ฟเวอร์ไม่ได้เชื่อมต่อ AI ของตัวเอง (ไม่มี API key ตามที่เราตกลงกันไว้) ' +
       'ให้ใช้ Claude ร่างแทน ตามกล่อง “ร่างโปรไฟล์ด้วย Claude” ในหน้าโปรไฟล์แบรนด์'
