@@ -16,7 +16,8 @@ import {
   updateContentAction,
 } from '../../../../../../actions';
 import { MAX_MEDIA_FILES } from '../../../../../../../server/actions/content-media-handlers';
-import { neighboursOf, stageOf } from '../../../../../../../server/content/stages';
+import { inStage, neighboursOf, stageOf } from '../../../../../../../server/content/stages';
+import { isTeamDecision, nextAfter, TEAM_DECIDED } from '../../../../../../../ui/queue';
 import { portalBrandPath } from '../../../../../../../server/portal/access';
 import { load, membershipOf, requireApi } from '../../../../../../../server/request';
 import { buttonClass, CHIP_CLASS, GO_CLASS, Icon, ICON } from '../../../../../../../ui/components';
@@ -106,14 +107,17 @@ function Block({
  */
 export default async function ContentItemPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{
     readonly tenantId: string;
     readonly brandId: string;
     readonly itemId: string;
   }>;
+  readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
 }): Promise<ReactNode> {
   const { tenantId, brandId, itemId } = await params;
+  const { decided } = await searchParams;
   const content = `/t/${tenantId}/brands/${brandId}/content`;
   const here = `${content}/${itemId}`;
   const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
@@ -157,6 +161,7 @@ export default async function ContentItemPage({
       canSendBack={mayApprove && can('request_changes')}
       needsListening={needsListening({ stage, hasSound: mediaReview.hasSound, review })}
       sendBackLabel={stage === 'client' ? 'ดึงกลับมาแก้' : 'ขอให้แก้'}
+      next={stage === undefined ? undefined : nextAfter(inStage(all, stage), itemId)}
     />
   );
 
@@ -182,6 +187,11 @@ export default async function ContentItemPage({
         ].join(' · ')}
       >
         <div>
+          {isTeamDecision(decided) ? (
+            <p role="status" className="mb-5 rounded-xl bg-ok-soft px-4 py-3 text-ok">
+              {TEAM_DECIDED[decided]}
+            </p>
+          ) : null}
           {item.decision?.outcome === 'changes_requested' && stage !== 'ready' ? (
             <p role="alert" className="mb-5 rounded-xl bg-bad-soft px-4 py-3 text-bad">
               <b>{item.decision.side === 'client' ? 'ลูกค้าขอให้แก้' : 'ทีมเราขอให้แก้'}</b>

@@ -46,6 +46,8 @@ describe('reviewItem', () => {
     expect(outcome).toEqual({
       state: { status: 'success', message: 'อนุมัติแล้ว ไฟล์อยู่ในหน้าอนุมัติแล้ว ทีมงานหยิบไปใช้ต่อได้เลย' },
       revalidate: `${PORTAL}/approvals/content/${I}`,
+      // Nothing else waits: the list, saying so, not the page of a piece that is done.
+      redirectTo: `${PORTAL}/approvals?approved=1`,
     });
   });
 
@@ -87,7 +89,33 @@ describe('reviewItem', () => {
       I,
       form({ decision: 'approve', next }),
     );
-    expect(approved.redirectTo).toBeUndefined();
+    // An approval goes on to the next waiting piece too, never to a made-up address.
+    expect(approved.redirectTo).toBe(`${PORTAL}/approvals/content/${next}?approved=1`);
+    const odd = await reviewItem(
+      client,
+      'content',
+      T,
+      B,
+      I,
+      form({ decision: 'approve', next: 'https://evil.example' }),
+    );
+    expect(odd.redirectTo).toBe(`${PORTAL}/approvals?approved=1`);
+  });
+
+  it('stays where it is when the decision did not go through', async () => {
+    const { client } = stubApi({
+      reviewContent: vi.fn(() => Promise.reject(new Error('down'))),
+    });
+    const outcome = await reviewItem(
+      client,
+      'content',
+      T,
+      B,
+      I,
+      form({ decision: 'approve', next: '01a28cd1-0000-7000-8000-000000000009' }),
+    );
+    expect(outcome.state.status).toBe('error');
+    expect(outcome.redirectTo).toBeUndefined();
   });
 
   it.each([

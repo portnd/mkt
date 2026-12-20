@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { nextAfter, queueOf } from './queue';
+import {
+  APPROVED,
+  APPROVED_LAST,
+  isTeamDecision,
+  nextAfter,
+  queueOf,
+  TEAM_DECIDED,
+  TEAM_DECIDED_LAST,
+} from './queue';
 
 const waiting = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 const href = (id: string) => `/p/${id}`;
@@ -33,5 +41,25 @@ describe('nextAfter', () => {
     expect(nextAfter(waiting, 'c')).toBe('a');
     expect(nextAfter(waiting, 'gone')).toBe('a');
     expect(nextAfter([{ id: 'a' }], 'a')).toBeUndefined();
+  });
+});
+
+describe('what the team and the client are told after deciding', () => {
+  it('knows the three team decisions and nothing else, even words that sit on Object', () => {
+    for (const decision of ['pass_to_client', 'approve', 'request_changes']) {
+      expect(isTeamDecision(decision)).toBe(true);
+    }
+    for (const other of ['', 'reject', 'toString', 'constructor', '__proto__', undefined, 7]) {
+      expect(isTeamDecision(other)).toBe(false);
+    }
+  });
+
+  it('has words for each decision, with the next piece and with none left', () => {
+    for (const decision of Object.keys(TEAM_DECIDED) as (keyof typeof TEAM_DECIDED)[]) {
+      expect(TEAM_DECIDED[decision]).toContain('ชิ้นถัดไป');
+      expect(TEAM_DECIDED_LAST[decision]).toContain('ไม่มีชิ้นอื่น');
+    }
+    expect(APPROVED).toContain('ชิ้นถัดไป');
+    expect(APPROVED_LAST).toContain('ไม่มีชิ้นอื่น');
   });
 });

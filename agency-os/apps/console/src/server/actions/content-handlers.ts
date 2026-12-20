@@ -191,7 +191,18 @@ export async function reviewContentItem(
       await api.reviewContent(tenantId, brandId, itemId, decision, comment, soundHeard);
     }
   }, REVIEWED[decision]);
-  return { state, revalidate: `${contentPath(tenantId, brandId)}/${itemId}` };
+  const here = `${contentPath(tenantId, brandId)}/${itemId}`;
+  if (state.status !== 'success') return { state, revalidate: here };
+  // The person is going down a line of pieces: on to the next one at the step they were reviewing,
+  // or the list when none is left, saying what was done (founder, 20 Dec 2026).
+  const next = id.safeParse(form.get('next'));
+  return {
+    state,
+    revalidate: here,
+    redirectTo: next.success
+      ? `${contentPath(tenantId, brandId)}/${next.data}?decided=${decision}`
+      : `${contentPath(tenantId, brandId)}?decided=${decision}&last=1`,
+  };
 }
 
 export async function scheduleContentItem(

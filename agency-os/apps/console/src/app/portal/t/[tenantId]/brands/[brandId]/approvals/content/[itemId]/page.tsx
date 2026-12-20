@@ -18,7 +18,7 @@ import { PortalReviewForm } from '../../../../../../../../../ui/forms/portal-rev
 import { TakeAway } from '../../../../../../../../../ui/ready-files';
 import { PiecePage } from '../../../../../../../../../ui/piece-page';
 import { posted, postShape } from '../../../../../../../../../ui/post-look';
-import { nextAfter, queueOf, SENT_BACK } from '../../../../../../../../../ui/queue';
+import { APPROVED, nextAfter, queueOf, SENT_BACK } from '../../../../../../../../../ui/queue';
 import { WhatChanged } from '../../../../../../../../../ui/what-changed';
 
 export const metadata: Metadata = { title: 'ตรวจคอนเทนต์' };
@@ -38,10 +38,13 @@ export default async function PortalContentReviewPage({
     readonly brandId: string;
     readonly itemId: string;
   }>;
-  readonly searchParams: Promise<{ readonly sent?: string | string[] }>;
+  readonly searchParams: Promise<{
+    readonly sent?: string | string[];
+    readonly approved?: string | string[];
+  }>;
 }): Promise<ReactNode> {
   const { tenantId, brandId, itemId } = await params;
-  const { sent } = await searchParams;
+  const { sent, approved } = await searchParams;
   const list = portalBrandPath(tenantId, brandId, '/approvals');
   const here = `${list}/content/${itemId}`;
   const access = portalAccess(await membershipOf(tenantId));
@@ -99,6 +102,11 @@ export default async function PortalContentReviewPage({
         {sent === '1' ? (
           <p role="status" className="text-ok">
             {SENT_BACK}
+          </p>
+        ) : null}
+        {approved === '1' ? (
+          <p role="status" className="text-ok">
+            {APPROVED}
           </p>
         ) : null}
         {asked === undefined ? null : (

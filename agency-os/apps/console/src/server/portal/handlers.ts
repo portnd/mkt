@@ -117,15 +117,18 @@ export async function reviewItem(
   const state = await run(call[rawKind], DONE[rawKind][decision]);
   const revalidate = approvalPath(tenantId, brandId, rawKind, itemId);
   // A piece sent back leaves the client's sight with the team (ADR 0055): staying would show
-  // "not found". Go on to the next waiting piece, or back to the list, saying it was sent.
-  if (rawKind === 'content' && decision === 'request_changes' && state.status === 'success') {
+  // "not found". An approved one is done. Either way the person is reviewing a line of pieces, so
+  // go on to the next waiting one, or back to the list when none is left, saying what happened
+  // (founder, 20 Dec 2026: after approving the page left for the list with no way to the next).
+  if (rawKind === 'content' && state.status === 'success') {
     const next = id.safeParse(form.get('next'));
+    const said = decision === 'approve' ? 'approved=1' : 'sent=1';
     return {
       state,
       revalidate,
       redirectTo: next.success
-        ? `${approvalPath(tenantId, brandId, 'content', next.data)}?sent=1`
-        : portalBrandPath(tenantId, brandId, '/approvals?sent=1'),
+        ? `${approvalPath(tenantId, brandId, 'content', next.data)}?${said}`
+        : portalBrandPath(tenantId, brandId, `/approvals?${said}`),
     };
   }
   return { state, revalidate };

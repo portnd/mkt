@@ -9,7 +9,7 @@ import { EmptyState } from '../../../../../../../ui/components';
 import { mediaFolder } from '../../../../../../../ui/content-media';
 import { reelPiece } from '../../../../../../../ui/piece-page';
 import { PendingList } from '../../../../../../../ui/portal-view';
-import { SENT_BACK } from '../../../../../../../ui/queue';
+import { APPROVED_LAST, SENT_BACK } from '../../../../../../../ui/queue';
 import { Reel } from '../../../../../../../ui/reel';
 
 export const metadata: Metadata = { title: 'รออนุมัติ' };
@@ -20,10 +20,13 @@ export default async function PortalApprovalsPage({
   searchParams,
 }: {
   readonly params: Promise<{ readonly tenantId: string; readonly brandId: string }>;
-  readonly searchParams: Promise<{ readonly sent?: string | string[] }>;
+  readonly searchParams: Promise<{
+    readonly sent?: string | string[];
+    readonly approved?: string | string[];
+  }>;
 }): Promise<ReactNode> {
   const { tenantId, brandId } = await params;
-  const { sent } = await searchParams;
+  const { sent, approved } = await searchParams;
   const here = portalBrandPath(tenantId, brandId, '/approvals');
   const access = portalAccess(await membershipOf(tenantId));
   if (!access.seeApprovals) notFound();
@@ -36,6 +39,11 @@ export default async function PortalApprovalsPage({
       {sent === '1' ? (
         <p role="status" className="text-center text-ok">
           {SENT_BACK}
+        </p>
+      ) : null}
+      {approved === '1' ? (
+        <p role="status" className="text-center text-ok">
+          {APPROVED_LAST}
         </p>
       ) : null}
       {pendingCount(pending) === 0 ? <EmptyState>ไม่มีงานรออนุมัติ</EmptyState> : null}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { isTeamDecision, TEAM_DECIDED_LAST } from '../../../../../../ui/queue';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -72,8 +73,14 @@ export default async function ContentPage({
   const shown = stage === undefined ? byUrgency(items) : inStage(items, stage);
   const folder = mediaFolder(tenantId, brandId);
 
+  const decided = query['decided'];
   return (
     <div className="space-y-4">
+      {isTeamDecision(decided) && query['last'] === '1' ? (
+        <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 text-ok">
+          {TEAM_DECIDED_LAST[decided]}
+        </p>
+      ) : null}
       <div className="flex items-center justify-between gap-x-6 gap-y-1 max-sm:flex-col-reverse max-sm:items-stretch">
         <h2 className="sr-only">คอนเทนต์</h2>
         <div className="min-w-0">
