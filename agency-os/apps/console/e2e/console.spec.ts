@@ -605,7 +605,8 @@ test('a post goes from files to the team, the client and the ready files', async
   await approvedProfile(brandId);
   await page.getByRole('button', { name: 'ส่งตรวจ', exact: true }).click();
   await page.getByRole('button', { name: 'ผ่าน ส่งให้ลูกค้า' }).click();
-  await expect(page.getByRole('heading', { name: 'รอลูกค้าอนุมัติ' })).toBeVisible();
+  // Deciding goes on: with no other piece waiting for the team, the list, saying so.
+  await expect(page.getByText('ส่งให้ลูกค้าแล้ว ไม่มีชิ้นอื่นรอตรวจแล้ว')).toBeVisible();
   await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
 
   // The client finds it waiting, looks at each file and approves; nothing can be changed there.
@@ -621,7 +622,8 @@ test('a post goes from files to the team, the client and the ready files', async
   await expect(page.getByLabel('เพิ่มรูปหรือวิดีโอ')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'ดาวน์โหลดทั้งชุด' })).toHaveCount(0);
   await page.getByRole('button', { name: 'อนุมัติทั้งชุด' }).click();
-  await expect(page.getByRole('link', { name: 'ดาวน์โหลดทั้งชุด' })).toBeVisible();
+  // Approving goes on too: nothing else waits, so the list says so (the files are in "อนุมัติแล้ว").
+  await expect(page.getByText('อนุมัติแล้ว ไม่มีชิ้นอื่นรออนุมัติแล้ว')).toBeVisible();
   await page.getByRole('link', { name: 'อนุมัติแล้ว', exact: true }).first().click();
   await expect(page.getByRole('list', { name: 'ไฟล์พร้อมใช้' })).toContainText('หลังคาใหม่ก่อนหน้าฝน');
   await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
