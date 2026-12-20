@@ -36,7 +36,7 @@ import {
 } from '@agency-os/growth/contract';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { access, requireTenantScope } from '../http/access.js';
+import { access, HELPER, requireTenantScope } from '../http/access.js';
 import type { GrowthPort } from '../ports.js';
 
 /** Trend signals and lessons per page at most (the module's own limits). */
@@ -495,7 +495,8 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
   app.post(
     `${base}/examples`,
     {
-      config: { access: access.tenant('growth.read') },
+      // A read sent as POST (the brief is the body); orders for ideas use it (ADR 0069).
+      config: { access: access.tenant('growth.read', HELPER) },
       schema: {
         summary: "The brand's winning examples for a brief (read only)",
         description:

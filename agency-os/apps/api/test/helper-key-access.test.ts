@@ -33,10 +33,12 @@ describe('helperMayCall', () => {
     }
   });
 
-  it('opens no route outside a tenant', () => {
+  it('opens a route outside a tenant only when marked for helpers', () => {
     for (const route of [access.public(), access.authenticated(), access.platform()]) {
       expect(helperMayCall(route, 'GET')).toBe(false);
     }
+    expect(helperMayCall(access.authenticated(HELPER), 'GET')).toBe(true);
+    expect(access.authenticated()).toEqual({ kind: 'authenticated' });
   });
 
   it('marks a route for helpers only when asked', () => {
@@ -114,8 +116,32 @@ describe('a helper key on the API', () => {
     expect(api.bookingPort.calls.length).toBe(before);
   });
 
-  it('opens nothing outside a tenant', async () => {
-    expect((await send('GET', '/v1/me')).statusCode).toBe(403);
+  it('finds only its own workspace, and never operates the platform', async () => {
+    const memberships = api.world.memberships;
+    api.world.memberships = [
+      { tenantId: TENANT_A, tenantName: 'A', role: 'agency_owner' },
+      { tenantId: TENANT_B, tenantName: 'B', role: 'agency_owner' },
+    ];
+    try {
+      const me = await send('GET', '/v1/me');
+      expect(me.statusCode).toBe(200);
+      const body = me.json<{ userId: string; platformOperator: boolean; memberships: unknown[] }>();
+      expect(body.userId).toBe(ALICE);
+      expect(body.platformOperator).toBe(false);
+      expect(body.memberships).toEqual([expect.objectContaining({ tenantId: TENANT_A })]);
+    } finally {
+      api.world.memberships = memberships;
+    }
+  });
+
+  it('opens no other route outside a workspace', async () => {
+    // Even when the person who connected it operates the platform.
+    api.world.operators.add(ALICE);
+    try {
+      expect((await send('GET', '/v1/platform/tenants')).statusCode).toBe(403);
+    } finally {
+      api.world.operators.delete(ALICE);
+    }
   });
 
   it('stays in its own workspace, even where the person is a member', async () => {
@@ -145,5 +171,87 @@ describe('a helper key on the API', () => {
       expect((await send('POST', TAKE, authorization, { kinds: ['make'] })).statusCode).toBe(401);
     }
     expect(api.contentProductionPort.calls).toHaveLength(0);
+  });
+});
+
+/**
+ * What the agency-os MCP tools call for an order (take_production_job and the brief, workshop,
+ * media, item and ideas tools). Closing one of these stops every order on a connected computer:
+ * on 20 Dec 2026 `/v1/me`, which take_production_job asks first, was shut and every order ended.
+ */
+const T = '/v1/tenants/:tenantId';
+const B = `${T}/brands/:brandId`;
+const WORKER_ROUTES = [
+  'GET /v1/me',
+  `POST ${T}/content/production/take`,
+  `GET ${B}`,
+  `GET ${B}/profiles`,
+  `GET ${B}/profiles/approved`,
+  `GET ${B}/documents`,
+  `POST ${B}/content/workshop/downloads`,
+  `POST ${B}/content/workshop/uploads`,
+  `GET ${B}/content/workshop/file`,
+  `PUT ${B}/content/production/:jobId/plan`,
+  `POST ${B}/content/production/:jobId/report`,
+  `POST ${B}/content/production/:jobId/template`,
+  `GET ${B}/content/items`,
+  `GET ${B}/content/items/:itemId`,
+  `PATCH ${B}/content/items/:itemId`,
+  `POST ${B}/content/items/:itemId/guardrail-check`,
+  `POST ${B}/content/items/:itemId/submit`,
+  `GET ${B}/content/media`,
+  `POST ${B}/content/media/uploads`,
+  `GET ${B}/content/items/:itemId/media`,
+  `PUT ${B}/content/items/:itemId/media`,
+  `POST ${B}/content/ideas`,
+  `GET ${B}/growth/trends`,
+  `GET ${B}/growth/scorecard`,
+  `POST ${B}/growth/examples`,
+  `GET ${B}/insight/personas`,
+  `GET ${B}/insight/findings`,
+  `GET ${B}/insight/evidence`,
+  `GET ${B}/connections`,
+  `GET ${B}/reports/marketing-daily`,
+] as const;
+
+describe('routes a helper key opens', () => {
+  let api: TestApi;
+  beforeAll(async () => {
+    api = await createTestApi();
+  });
+  afterAll(async () => {
+    await api.app.close();
+  });
+  const opens = (route: string): boolean => {
+    const policy = api.app.routeAccess.get(route);
+    if (policy === undefined) throw new Error(`no route ${route}`);
+    return helperMayCall(policy, route.split(' ')[0] ?? '');
+  };
+
+  it.each(WORKER_ROUTES)('opens %s, which a worker calls', (route) => {
+    expect(opens(route)).toBe(true);
+  });
+
+  it('opens exactly these writes, so a new one is a decision with a test', () => {
+    const writes = [...api.app.routeAccess.keys()]
+      .filter((route) => !/^(GET|HEAD) /.test(route) && opens(route))
+      .sort();
+    expect(writes).toEqual(
+      [
+        `POST ${T}/content/production/take`,
+        `POST ${B}/content/workshop/downloads`,
+        `POST ${B}/content/workshop/uploads`,
+        `PUT ${B}/content/production/:jobId/plan`,
+        `POST ${B}/content/production/:jobId/report`,
+        `POST ${B}/content/production/:jobId/template`,
+        `PATCH ${B}/content/items/:itemId`,
+        `POST ${B}/content/items/:itemId/guardrail-check`,
+        `POST ${B}/content/items/:itemId/submit`,
+        `POST ${B}/content/media/uploads`,
+        `PUT ${B}/content/items/:itemId/media`,
+        `POST ${B}/content/ideas`,
+        `POST ${B}/growth/examples`,
+      ].sort(),
+    );
   });
 });

@@ -1,7 +1,7 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { grantedPermissions, isRole, PERMISSIONS, ROLES } from '../auth/permissions.js';
-import { access, requirePrincipal } from '../http/access.js';
+import { access, HELPER, requirePrincipal } from '../http/access.js';
 import type { IdentityDirectory } from '../ports.js';
 
 const meResponse = z.object({
@@ -35,7 +35,8 @@ export const meRoutes: FastifyPluginCallbackZod<{ identity: IdentityDirectory }>
   app.get(
     '/v1/me',
     {
-      config: { access: access.authenticated() },
+      // Claude on a connected computer finds its workspace here (ADR 0069): only that one.
+      config: { access: access.authenticated(HELPER) },
       schema: {
         summary: 'The signed-in user and the tenants they can access',
         tags: ['identity'],
@@ -48,10 +49,15 @@ export const meRoutes: FastifyPluginCallbackZod<{ identity: IdentityDirectory }>
         options.identity.listMemberships(principal.userId),
         options.identity.isPlatformOperator(principal.userId),
       ]);
+      const helper = principal.helper;
+      // A computer sees the one workspace it was connected to, and never operates the platform.
+      const visible = helper
+        ? memberships.filter((membership) => membership.tenantId === helper.tenantId)
+        : memberships;
       return {
         userId: principal.userId,
-        platformOperator,
-        memberships: memberships.map((membership) => ({
+        platformOperator: helper ? false : platformOperator,
+        memberships: visible.map((membership) => ({
           ...membership,
           // An unknown role fails the response schema below, so it never reaches a client.
           permissions: isRole(membership.role) ? grantedPermissions(membership.role) : [],
