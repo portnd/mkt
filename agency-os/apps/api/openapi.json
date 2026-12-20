@@ -21349,6 +21349,10 @@
                             "type": "string",
                             "enum": ["template", "new"]
                           },
+                          "instruction": {
+                            "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                            "type": "string"
+                          },
                           "status": {
                             "type": "string",
                             "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21594,6 +21598,10 @@
                               "type": "string",
                               "enum": ["template", "new"]
                             },
+                            "instruction": {
+                              "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                              "type": "string"
+                            },
                             "status": {
                               "type": "string",
                               "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -21790,6 +21798,11 @@
                         "type": "string",
                         "enum": ["template", "new"],
                         "description": "template: start from one of the brand's approved templates, made new when none fits the message; new: made new without a template"
+                      },
+                      "instruction": {
+                        "description": "What the team tells the worker with this order, in their words: up to 600 characters, or nothing. The worker reads it first; it changes none of the workshop's rules. Ignored when the item already has an open order.",
+                        "type": "string",
+                        "maxLength": 2400
                       }
                     },
                     "additionalProperties": false
@@ -21876,6 +21889,10 @@
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
                       "type": "string",
                       "enum": ["template", "new"]
+                    },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -22108,6 +22125,10 @@
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
                       "type": "string",
                       "enum": ["template", "new"]
+                    },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -22368,6 +22389,10 @@
                       "type": "string",
                       "enum": ["template", "new"]
                     },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -22615,6 +22640,10 @@
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
                       "type": "string",
                       "enum": ["template", "new"]
+                    },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -22941,6 +22970,10 @@
                       "type": "string",
                       "enum": ["template", "new"]
                     },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -23190,6 +23223,10 @@
                       "type": "string",
                       "enum": ["template", "new"]
                     },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -23434,6 +23471,10 @@
                               "description": "template or new: what the piece starts from; missing on an order for ideas",
                               "type": "string",
                               "enum": ["template", "new"]
+                            },
+                            "instruction": {
+                              "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                              "type": "string"
                             },
                             "status": {
                               "type": "string",
@@ -24136,6 +24177,10 @@
                               "type": "string",
                               "enum": ["template", "new"]
                             },
+                            "instruction": {
+                              "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                              "type": "string"
+                            },
                             "status": {
                               "type": "string",
                               "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -24530,6 +24575,10 @@
                       "type": "string",
                       "enum": ["template", "new"]
                     },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": ["queued", "working", "blocked", "done", "cancelled"]
@@ -24751,6 +24800,10 @@
                       "description": "template or new: what the piece starts from; missing on an order for ideas",
                       "type": "string",
                       "enum": ["template", "new"]
+                    },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -25025,6 +25078,10 @@
                             "description": "template or new: what the piece starts from; missing on an order for ideas",
                             "type": "string",
                             "enum": ["template", "new"]
+                          },
+                          "instruction": {
+                            "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                            "type": "string"
                           },
                           "status": {
                             "type": "string",

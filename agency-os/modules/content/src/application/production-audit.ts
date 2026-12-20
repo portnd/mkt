@@ -27,6 +27,8 @@ export function auditJob(
       kind: job.kind,
       ...(job.style !== null && { style: job.style }),
       ...(job.basis !== null && { basis: job.basis }),
+      // That words were given, never what they were: they are the team's, and may name people.
+      ...(job.instruction !== null && { withInstruction: true }),
       ...(job.template?.name !== undefined && { template: job.template.name }),
       attempts: job.attempts,
     },

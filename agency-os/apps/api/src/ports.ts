@@ -1587,6 +1587,8 @@ export interface ProductionJobDto {
   readonly style?: ProductionStyleId;
   /** Whether the piece starts from a template or is made new; missing on an order for ideas. */
   readonly basis?: ProductionBasis;
+  /** What the team told the worker when they ordered, in their words (ADR 0073). */
+  readonly instruction?: string;
   readonly status: ProductionStatus;
   /** Which try this is; a worker sends it back with every report. */
   readonly attempt: number;
@@ -1676,7 +1678,7 @@ export interface ContentProductionPort {
   ): Promise<Result<ProductionJobDto | null, AppError>>;
   /**
    * Without `style` or `basis`, the item is made in the style and from the basis of its last
-   * order, else the default.
+   * order, else the default. `instruction` is the team's words to the worker, for this order only.
    */
   order(
     scope: TenantAccessScope,
@@ -1684,6 +1686,7 @@ export interface ContentProductionPort {
     itemId: string,
     style?: ProductionStyle,
     basis?: ProductionBasis,
+    instruction?: string,
   ): Promise<Result<ProductionJobDto, AppError>>;
   cancel(
     scope: TenantAccessScope,

@@ -39,7 +39,7 @@ export function TeamDecisionForm({
       >
         {needsListening ? (
           <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input type="checkbox" name="soundHeard" value="yes" className="size-5 accent-accent" />
+            <input type="checkbox" name="soundHeard" value="yes" />
             เปิดคลิปฟังเสียงจนจบแล้ว เสียงดี
           </label>
         ) : null}

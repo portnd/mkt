@@ -121,6 +121,12 @@ export function WorkStatus({
           {job.note}
         </p>
       ) : null}
+      {job.instruction === undefined ? null : (
+        <p className="break-words whitespace-pre-line">
+          <span className="font-semibold">ทีมบอก Claude: </span>
+          {job.instruction}
+        </p>
+      )}
       {/* A template keeps the piece's own look: its order's style says nothing. */}
       {job.style === undefined || job.kind === 'template' ? null : (
         <p>

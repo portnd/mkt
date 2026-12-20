@@ -3659,6 +3659,8 @@ export type paths = {
                 finishedAt?: string;
                 /** Format: uuid */
                 id: string;
+                /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+                instruction?: string;
                 /**
                  * Format: uuid
                  * @description Missing on an order for ideas
@@ -3885,6 +3887,8 @@ export type paths = {
                 finishedAt?: string;
                 /** Format: uuid */
                 id: string;
+                /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+                instruction?: string;
                 /**
                  * Format: uuid
                  * @description Missing on an order for ideas
@@ -4006,6 +4010,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -4128,6 +4134,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -6404,6 +6412,8 @@ export type paths = {
                 finishedAt?: string;
                 /** Format: uuid */
                 id: string;
+                /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+                instruction?: string;
                 /**
                  * Format: uuid
                  * @description Missing on an order for ideas
@@ -6498,6 +6508,8 @@ export type paths = {
              * @enum {string}
              */
             basis?: 'template' | 'new';
+            /** @description What the team tells the worker with this order, in their words: up to 600 characters, or nothing. The worker reads it first; it changes none of the workshop's rules. Ignored when the item already has an open order. */
+            instruction?: string;
             /**
              * @description How the piece is arranged and paced, such as cutout-poster
              * @enum {string}
@@ -6536,6 +6548,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -6659,6 +6673,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -6791,6 +6807,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -8881,6 +8899,8 @@ export type paths = {
                 finishedAt?: string;
                 /** Format: uuid */
                 id: string;
+                /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+                instruction?: string;
                 /**
                  * Format: uuid
                  * @description Missing on an order for ideas
@@ -9033,6 +9053,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -9165,6 +9187,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -9294,6 +9318,8 @@ export type paths = {
               finishedAt?: string;
               /** Format: uuid */
               id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
               /**
                * Format: uuid
                * @description Missing on an order for ideas
@@ -27183,6 +27209,8 @@ export type paths = {
                 finishedAt?: string;
                 /** Format: uuid */
                 id: string;
+                /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+                instruction?: string;
                 /**
                  * Format: uuid
                  * @description Missing on an order for ideas

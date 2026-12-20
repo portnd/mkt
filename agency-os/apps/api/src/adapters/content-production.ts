@@ -16,6 +16,7 @@ export function toProductionJobDto(job: ProductionJob): ProductionJobDto {
     kind: job.kind,
     ...(job.style !== null && { style: job.style }),
     ...(job.basis !== null && { basis: job.basis }),
+    ...(job.instruction !== null && { instruction: job.instruction }),
     status: job.status,
     attempt: job.attempts,
     ...(job.note !== null && { note: job.note }),
@@ -53,13 +54,14 @@ export function createContentProductionAdapter(service: ProductionService): Cont
       map(await service.queue(brand(scope, brandId)), ({ jobs }) => jobs.map(toProductionJobDto)),
     state: async (scope, brandId, itemId) =>
       map(await service.state(item(scope, brandId, itemId)), orNull),
-    order: async (scope, brandId, itemId, style, basis) =>
+    order: async (scope, brandId, itemId, style, basis, instruction) =>
       map(
         await service.order({
           ...item(scope, brandId, itemId),
           actor: actor(scope),
           ...(style !== undefined && { style }),
           ...(basis !== undefined && { basis }),
+          ...(instruction !== undefined && { instruction }),
         }),
         toProductionJobDto,
       ),
