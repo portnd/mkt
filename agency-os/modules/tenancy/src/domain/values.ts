@@ -50,7 +50,8 @@ export function parseUsername(raw: string): Result<string, AppError> {
       `username must be ${String(MIN_USERNAME_LENGTH)}–${String(MAX_USERNAME_LENGTH)} characters`,
     );
   }
-  for (const [index, char] of [...username].entries()) {
+  for (let index = 0; index < username.length; index += 1) {
+    const char = username.charAt(index);
     const inner = index > 0 && index < username.length - 1;
     const allowed =
       LOWER_LETTERS_AND_DIGITS.includes(char) || (inner && NAME_SEPARATORS.includes(char));

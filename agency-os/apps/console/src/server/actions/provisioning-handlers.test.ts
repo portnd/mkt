@@ -447,7 +447,7 @@ describe('invite page: preview and accept', () => {
       );
       expect(state).toMatchObject({
         status: 'error',
-        fieldErrors: { username: expect.any(String) },
+        fieldErrors: { username: expect.any(String) as string },
       });
       expect(client.accept).not.toHaveBeenCalled();
     },
@@ -460,7 +460,10 @@ describe('invite page: preview and accept', () => {
     );
     expect(state).toMatchObject({
       status: 'error',
-      fieldErrors: { displayName: expect.any(String), username: expect.any(String) },
+      fieldErrors: {
+        displayName: expect.any(String) as string,
+        username: expect.any(String) as string,
+      },
     });
   });
 

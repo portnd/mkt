@@ -12,7 +12,8 @@ const SEPARATORS = '._-';
 
 export function isUsername(value: string): boolean {
   if (value.length < MIN_USERNAME_LENGTH || value.length > MAX_USERNAME_LENGTH) return false;
-  for (const [index, char] of [...value].entries()) {
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value.charAt(index);
     const inner = index > 0 && index < value.length - 1;
     if (!LETTERS_AND_DIGITS.includes(char) && !(inner && SEPARATORS.includes(char))) return false;
   }

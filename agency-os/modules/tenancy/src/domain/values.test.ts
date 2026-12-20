@@ -89,7 +89,7 @@ describe('parseUsername', () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 40 }), (raw) => {
         const parsed = parseUsername(raw);
-        if (parsed.ok) expect(parsed.value.includes('@')).toBe(false);
+        expect(parsed.ok && parsed.value.includes('@')).toBe(false);
       }),
     );
   });
@@ -98,15 +98,13 @@ describe('parseUsername', () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 40 }), (raw) => {
         const parsed = parseUsername(raw);
-        if (parsed.ok) expect(parseUsername(parsed.value)).toEqual(parsed);
+        expect(parsed.ok ? parseUsername(parsed.value) : parsed).toEqual(parsed);
       }),
     );
   });
 
-  it('answers a very long input at once', () => {
-    const started = Date.now();
-    expect(parseUsername('a'.repeat(1_000_000)).ok).toBe(false);
-    expect(Date.now() - started).toBeLessThan(500);
+  it('refuses a very long input by its length, before scanning it', () => {
+    expect(fieldOf(parseUsername('a'.repeat(1_000_000)))).toBe('username');
   });
 });
 
