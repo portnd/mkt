@@ -436,6 +436,89 @@ describe('production queue (PostgreSQL)', () => {
     expect(await take()).toBeNull();
   });
 
+  async function approved(): Promise<ItemRef> {
+    const item = await piece();
+    const userId = ids.next<'UserId'>();
+    await withClient(adminUrl, (client) =>
+      client.query(
+        'INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1,$2,$3,$2)',
+        [userId, `sub-${userId}`, `${userId}@example.com`],
+      ),
+    );
+    value(await content.submit({ ...item, actor: TEAM }));
+    value(await content.approve({ ...item, userId, side: 'team' }));
+    return item;
+  }
+  const keep = { title: 'ถาม-ตอบราคา', use: 'ลูกค้ากังวลเรื่องราคา', group: 'hook' };
+
+  it('keeps an approved piece as a template: ordered, taken, saved, and recorded', async () => {
+    const item = await approved();
+    const ordered = value(await production.keepAsTemplate({ ...item, actor: TEAM, ...keep }));
+    expect(ordered).toMatchObject({
+      kind: 'template',
+      style: 'cutout-poster',
+      basis: null,
+      plan: null,
+      status: 'queued',
+      template: keep,
+    });
+    // Pressing again keeps the one order.
+    clock.advance(1_000);
+    expect(value(await production.keepAsTemplate({ ...item, actor: TEAM, ...keep })).id).toBe(
+      ordered.id,
+    );
+    expect(
+      value(await production.take({ ...ref, actor: WORKER, kinds: ['make', 'fix'] })),
+    ).toBeNull();
+    const job = value(await production.take({ ...ref, actor: WORKER, kinds: ['template'] }));
+    if (job === null) throw new Error('nothing to take');
+    expect(problem(await write(job))).toEqual(['CONFLICT', 'not_a_piece']);
+    const finish = { ...ref, actor: WORKER, jobId: job.id, attempt: job.attempts };
+    expect(problem(await production.finishTemplate({ ...finish, name: 'New' }))).toEqual([
+      'VALIDATION_FAILED',
+      undefined,
+    ]);
+    const done = value(await production.finishTemplate({ ...finish, name: 'worry-answer-2' }));
+    expect(done).toMatchObject({
+      status: 'done',
+      note: 'เก็บเป็นแม่แบบ worry-answer-2 แล้ว',
+      template: { ...keep, name: 'worry-answer-2' },
+    });
+    expect(value(await production.state(item))).toEqual(done);
+    expect(problem(await production.keepAsTemplate({ ...item, actor: TEAM, ...keep }))).toEqual([
+      'CONFLICT',
+      'already_kept',
+    ]);
+    expect(await audited(item.itemId)).toEqual(['requested', 'taken', 'done']);
+  });
+
+  it('keeps only an approved piece, with a name and a known group, and finishes only templates', async () => {
+    const draft = await piece();
+    expect(problem(await production.keepAsTemplate({ ...draft, actor: TEAM, ...keep }))).toEqual([
+      'CONFLICT',
+      'not_approved',
+    ]);
+    const item = await approved();
+    for (const wrong of [{ title: ' ' }, { use: '' }, { group: 'sales' }]) {
+      expect(
+        problem(await production.keepAsTemplate({ ...item, actor: TEAM, ...keep, ...wrong })),
+      ).toEqual(['VALIDATION_FAILED', undefined]);
+    }
+    await order(draft);
+    const job = await held();
+    expect(
+      problem(
+        await production.finishTemplate({
+          ...ref,
+          actor: WORKER,
+          jobId: job.id,
+          attempt: job.attempts,
+          name: 'make-one',
+        }),
+      ),
+    ).toEqual(['CONFLICT', 'not_a_template']);
+  });
+
   it('refuses a piece in review, an unknown piece, job or brand', async () => {
     const item = await piece();
     value(await content.submit({ ...item, actor: TEAM }));

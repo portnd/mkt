@@ -7,8 +7,11 @@ import {
   cancelPiece,
   connectHelper,
   disconnectHelper,
+  keepTemplate,
   orderIdeas,
   orderPiece,
+  orderTemplateTrial,
+  trialTitle,
 } from './content-production-handlers';
 import { DEFAULT_HELPER_NAME } from './content-inputs';
 import { UNREACHABLE } from './form-state';
@@ -26,8 +29,14 @@ function stub(answer: () => Promise<void> = () => Promise.resolve()) {
     orderIdeas: vi.fn(answer),
     order: vi.fn(answer),
     cancel: vi.fn(answer),
+    keepAsTemplate: vi.fn(answer),
   };
-  return { api: { contentProduction } as unknown as ApiClient, ...contentProduction };
+  const createContent = vi.fn(() => Promise.resolve({ id: I }));
+  return {
+    api: { contentProduction, createContent } as unknown as ApiClient,
+    ...contentProduction,
+    createContent,
+  };
 }
 const refuse = () => Promise.reject(new ApiProblem(409, 'CONFLICT', 'req-9'));
 const picks = (...ids: string[]) => {
@@ -133,6 +142,103 @@ describe('one piece', () => {
   });
 });
 
+const formOf = (fields: Readonly<Record<string, string>>) => {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  return form;
+};
+
+describe('a new template (ADR 0068)', () => {
+  const keep = { itemId: I, title: '  ถาม-ตอบราคา ', use: 'ลูกค้าถามราคา', group: 'care' };
+
+  it('keeps an approved piece, trimmed, and goes back to the templates', async () => {
+    const { api, ...calls } = stub();
+    expect(await keepTemplate(api, T, B, formOf(keep))).toEqual({
+      state: { status: 'success', message: 'ส่งให้ Claude เตรียมแม่แบบแล้ว' },
+      redirectTo: `${CONTENT}/templates`,
+    });
+    expect(calls.keepAsTemplate).toHaveBeenCalledWith(T, B, I, {
+      title: 'ถาม-ตอบราคา',
+      use: 'ลูกค้าถามราคา',
+      group: 'care',
+    });
+  });
+
+  it('says what is missing, on its field, before calling the API', async () => {
+    const { api, ...calls } = stub();
+    const { state } = await keepTemplate(
+      api,
+      T,
+      B,
+      formOf({ itemId: 'x', title: ' ', use: 'u'.repeat(301), group: 'other' }),
+    );
+    expect(state).toMatchObject({
+      status: 'error',
+      fieldErrors: {
+        itemId: 'เลือกชิ้นต้นแบบหนึ่งชิ้น',
+        title: 'ตั้งชื่อแม่แบบ',
+        use: 'ยาวเกิน 300 ตัวอักษร',
+        group: 'เลือกกลุ่ม',
+      },
+    });
+    expect(calls.keepAsTemplate).not.toHaveBeenCalled();
+  });
+
+  it('stays on the page with the API refusal', async () => {
+    const outcome = await keepTemplate(stub(refuse).api, T, B, formOf(keep));
+    expect(outcome.state.status).toBe('error');
+    expect(outcome.redirectTo).toBeUndefined();
+  });
+
+  it('orders a trial piece made new in the style, then opens it', async () => {
+    const { api, ...calls } = stub();
+    const trial = { style: 'film-strip', title: 'ก่อน-หลัง', story: ' หน้าแรกเล็บเก่า ' };
+    expect(await orderTemplateTrial(api, T, B, formOf(trial))).toEqual({
+      state: { status: 'success', message: 'ส่งให้ Claude ทำชิ้นทดลองแล้ว' },
+      redirectTo: `${CONTENT}/${I}`,
+    });
+    expect(calls.createContent).toHaveBeenCalledWith(
+      T,
+      B,
+      expect.objectContaining({
+        status: 'idea',
+        format: 'media_set',
+        channel: 'multi',
+        title: trialTitle('ก่อน-หลัง'),
+        mediaNotes: 'หน้าแรกเล็บเก่า',
+      }),
+    );
+    expect(calls.order).toHaveBeenCalledWith(T, B, I, { style: 'film-strip', basis: 'new' });
+  });
+
+  it('refuses a trial without a story or in an unknown style', async () => {
+    const { api, ...calls } = stub();
+    const { state } = await orderTemplateTrial(
+      api,
+      T,
+      B,
+      formOf({ style: 'neon', title: 't', story: '' }),
+    );
+    expect(state).toMatchObject({
+      fieldErrors: { style: 'เลือกสไตล์จากรายการ', story: 'เล่าว่าเรื่องเดินยังไง' },
+    });
+    expect(calls.createContent).not.toHaveBeenCalled();
+  });
+
+  it('opens the piece when only the order was refused, so it is never made twice', async () => {
+    const trial = formOf({ style: 'film-strip', title: 't', story: 's' });
+    const refused = await orderTemplateTrial(stub(refuse).api, T, B, trial);
+    // The piece exists; its own page offers to order it again.
+    expect(refused).toMatchObject({ state: { status: 'error' }, redirectTo: `${CONTENT}/${I}` });
+    const { api, ...calls } = stub();
+    calls.createContent.mockRejectedValueOnce(new ApiProblem(403, 'FORBIDDEN', 'req-1'));
+    const unmade = await orderTemplateTrial(api, T, B, trial);
+    expect(unmade.state.status).toBe('error');
+    expect(unmade.redirectTo).toBeUndefined();
+    expect(calls.order).not.toHaveBeenCalled();
+  });
+});
+
 it('refuses forged ids before calling the API', async () => {
   const { api, ...calls } = stub();
   const outcomes = await Promise.all([
@@ -141,6 +247,8 @@ it('refuses forged ids before calling the API', async () => {
     orderIdeas(api, 'x', B, picks(I)),
     orderPiece(api, T, B, 'x'),
     cancelPiece(api, T, B, undefined),
+    keepTemplate(api, 'x', B, formOf({})),
+    orderTemplateTrial(api, T, 'x', formOf({})),
   ]);
   for (const { state } of outcomes) expect(state.status).toBe('error');
   for (const call of Object.values(calls)) expect(call).not.toHaveBeenCalled();

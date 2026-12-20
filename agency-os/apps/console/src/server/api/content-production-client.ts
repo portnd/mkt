@@ -55,6 +55,11 @@ function unwrap<T>(outcome: Outcome<T>): T {
   throw ApiProblem.from(outcome.response, outcome.error);
 }
 
+/** What the team says when it keeps a piece as a template. */
+export type TemplateKeep =
+  paths[`${typeof C}/items/{itemId}/production/template`]['put']['requestBody']['content']['application/json'];
+export type TemplateGroup = TemplateKeep['group'];
+
 export interface ContentProductionClient {
   /** Orders that still matter: waiting, being worked on, or stuck. */
   readonly queue: (tenantId: string, brandId: string) => Promise<readonly ProductionJob[]>;
@@ -63,7 +68,20 @@ export interface ContentProductionClient {
     brandId: string,
     itemId: string,
   ) => Promise<ProductionJob | null>;
-  readonly order: (tenantId: string, brandId: string, itemId: string) => Promise<void>;
+  /** Without `making`, the piece is made again as its last order was. */
+  readonly order: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    making?: { readonly style: OrderStyle; readonly basis: OrderBasis },
+  ) => Promise<void>;
+  /** Orders the approved piece kept as a template (ADR 0068). */
+  readonly keepAsTemplate: (
+    tenantId: string,
+    brandId: string,
+    itemId: string,
+    keep: TemplateKeep,
+  ) => Promise<ProductionJob>;
   readonly cancel: (tenantId: string, brandId: string, itemId: string) => Promise<void>;
   readonly ideas: (tenantId: string, brandId: string) => Promise<IdeaBoard>;
   readonly askForIdeas: (tenantId: string, brandId: string) => Promise<void>;
@@ -115,10 +133,16 @@ export function createContentProductionClient(client: Client<paths>): ContentPro
       const path = item(tenantId, brandId, itemId);
       return unwrap(await client.GET(`${C}/items/{itemId}/production`, path)).job;
     },
-    async order(tenantId, brandId, itemId) {
+    async order(tenantId, brandId, itemId, making) {
       // No style or basis: the piece is made again as its last order was.
       const path = item(tenantId, brandId, itemId);
-      unwrap(await client.PUT(`${C}/items/{itemId}/production`, { ...path, body: {} }));
+      unwrap(await client.PUT(`${C}/items/{itemId}/production`, { ...path, body: making ?? {} }));
+    },
+    async keepAsTemplate(tenantId, brandId, itemId, keep) {
+      const path = item(tenantId, brandId, itemId);
+      return unwrap(
+        await client.PUT(`${C}/items/{itemId}/production/template`, { ...path, body: keep }),
+      );
     },
     async cancel(tenantId, brandId, itemId) {
       const path = item(tenantId, brandId, itemId);

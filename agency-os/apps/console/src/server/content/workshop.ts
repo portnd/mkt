@@ -329,8 +329,18 @@ export const addSource = z.discriminatedUnion('from', [
 export type AddSource = z.infer<typeof addSource>;
 // Templates.
 
+/** One place of a template's story: a page, a cut closer, the closing sign, or a world's own scene. */
+export interface TemplatePage {
+  readonly scene: string;
+  /** The picture's id in `pictures/`, when the place shows one. */
+  readonly pic?: string | undefined;
+  readonly head?: string | undefined;
+  readonly line?: string | undefined;
+}
+
 export interface TemplateCard {
   readonly name: string;
+  /** Its Thai name when the file gives one, else its file name in words. */
   readonly title: string;
   readonly file: WorkshopEntry;
   /** Whether workers use it (in `templates/`), or the team switched it off. */
@@ -339,6 +349,14 @@ export interface TemplateCard {
   readonly group?: string | undefined;
   readonly format?: string | undefined;
   readonly approved?: string | undefined;
+  /** The approved piece it was kept from: its full id, when the file gives one. */
+  readonly piece?: string | undefined;
+  /** Older files name the piece in `approved` by the start of its id, e.g. `01a28d93-7465`. */
+  readonly pieceHint?: string | undefined;
+  /** The house world that draws it (`cut` unless it says). */
+  readonly world: string;
+  readonly music?: string | undefined;
+  readonly pages: readonly TemplatePage[];
 }
 
 /** `every-nail` reads as `Every nail`. */
@@ -351,20 +369,155 @@ export function humanise(name: string): string {
 export const templateFiles = (files: readonly WorkshopEntry[]): WorkshopEntry[] =>
   files.filter((file) => TEMPLATE.test(file.path));
 
+const MAX_NAME = 80;
+/** Whether a name could be a template's, in the workshop's path rules. */
+export const isTemplateName = (name: string): boolean =>
+  name.length <= MAX_NAME && new RegExp(`^${STEM}$`).test(name);
+
+const pictureId = z
+  .string()
+  .regex(new RegExp(`^${STEM}$`))
+  .max(MAX_NAME)
+  .optional()
+  .catch(undefined);
+
 const templateFields = z.object({
+  title: text,
   use: text,
   group: text,
   format: text,
   approved: text,
+  piece: z.uuid().optional().catch(undefined),
+  world: z
+    .string()
+    .regex(/^[a-z]{1,20}$/)
+    .catch('cut'),
+  music: text,
 });
+
+const pageFields = z.object({
+  scene: z
+    .string()
+    .regex(/^[a-z]{1,20}$/)
+    .catch('page'),
+  pic: pictureId,
+  head: text,
+  line: text,
+});
+
+const MAX_PAGES = 40;
+const PIECE_HINT = /\bpiece ([0-9a-f]{8}-[0-9a-f]{4})\b/i;
 
 /** What a template's card says, from its file; a file that is not JSON shows its name alone. */
 export function templateCard(file: WorkshopEntry, json: string | undefined): TemplateCard {
   const [, folder = '', stem = ''] = TEMPLATE.exec(file.path) ?? [];
-  const fields = templateFields.parse(parse(json));
-  return { name: stem, title: humanise(stem), file, on: folder === TEMPLATES_ON, ...fields };
+  const raw = parse(json);
+  const { title, ...fields } = templateFields.parse(raw);
+  const cut = Array.isArray(raw['cut']) ? (raw['cut'] as unknown[]) : [];
+  const pages = cut.slice(0, MAX_PAGES).map((one) => pageFields.parse(object(one)));
+  const pieceHint =
+    fields.piece === undefined
+      ? PIECE_HINT.exec(fields.approved ?? '')?.[1]?.toLowerCase()
+      : undefined;
+  return {
+    name: stem,
+    title: title ?? humanise(stem),
+    file,
+    on: folder === TEMPLATES_ON,
+    ...fields,
+    pieceHint,
+    pages,
+  };
 }
 
 /** Where a template goes when it is switched on or off. */
 export const templatePath = (name: string, on: boolean): string =>
   `${on ? TEMPLATES_ON : TEMPLATES_OFF}/${name}.json`;
+
+const GROUP: Readonly<Record<string, string>> = {
+  hook: 'ดึงความสนใจ',
+  work: 'โชว์งาน',
+  care: 'ดูแลลูกค้า',
+};
+/** A template's group in Thai; one the house has not named shows as written. */
+export const groupLabel = (group: string): string => GROUP[group] ?? group;
+
+const SCENE: Readonly<Record<string, string>> = {
+  page: 'หน้า',
+  close: 'ภาพใกล้',
+  sign: 'ป้ายปิดท้าย',
+};
+/** What a place of the story is, in Thai. */
+export const sceneLabel = (scene: string): string => SCENE[scene] ?? 'ฉาก';
+
+/** The style a house world draws (modules/content PRODUCTION_STYLES), or undefined for one unknown. */
+const WORLD_STYLE: Readonly<Record<string, string>> = {
+  cut: 'cutout-poster',
+  doodle: 'doodle-room',
+  cover: 'cover-story',
+  swatch: 'swatch-deck',
+  pinboard: 'photo-pinboard',
+  grid: 'grid-reveal',
+  type: 'type-beat',
+  chat: 'chat-bubble',
+  filmstrip: 'film-strip',
+};
+export const worldStyle = (world: string): string | undefined => WORLD_STYLE[world];
+
+/** The photograph of a picture id, else its cut-out; undefined when the workshop has neither. */
+export function pictureFile(
+  files: readonly WorkshopEntry[],
+  id: string,
+): WorkshopEntry | undefined {
+  const at = (path: string) => files.find((file) => file.path === path);
+  return (
+    at(`pictures/${id}.jpg`) ??
+    at(`pictures/${id}.jpeg`) ??
+    at(`pictures/${id}.png`) ??
+    at(`pictures/${id}-cut.png`)
+  );
+}
+
+/** The picture a template opens with: its first place that shows one. */
+export function templateCover(
+  files: readonly WorkshopEntry[],
+  card: Pick<TemplateCard, 'pages'>,
+): WorkshopEntry | undefined {
+  const first = card.pages.find((page) => page.pic !== undefined)?.pic;
+  return first === undefined ? undefined : pictureFile(files, first);
+}
+
+/** The piece a template was kept from, among the brand's: by its id, else by the start of it. */
+export function sourcePiece<T extends { readonly id: string }>(
+  card: Pick<TemplateCard, 'piece' | 'pieceHint'>,
+  items: readonly T[],
+): T | undefined {
+  if (card.piece !== undefined) return items.find((item) => item.id === card.piece);
+  const hint = card.pieceHint;
+  return hint === undefined ? undefined : items.find((item) => item.id.startsWith(hint));
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** The day a template's `approved` line names (`founder, 19 Dec 2026 …`), as YYYY-MM-DD. */
+export function approvedOn(approved: string | undefined): string | undefined {
+  const match = /\b(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})\b/.exec(approved ?? '');
+  if (match === null) return undefined;
+  const [, day = '', month = '', year = ''] = match;
+  const index = MONTHS.indexOf(month.toLowerCase());
+  if (index < 0 || Number(day) < 1 || Number(day) > 31) return undefined;
+  return `${year}-${String(index + 1).padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
+/** The made pieces (`posts/<item id>.json`) a worker filled from each template, by template name. */
+export function piecesByTemplate(
+  documents: readonly { readonly path: string; readonly text: string }[],
+): ReadonlyMap<string, readonly string[]> {
+  const made = new Map<string, string[]>();
+  for (const { path, text: json } of documents) {
+    const id = /^posts\/([^/]+)\.json$/.exec(path)?.[1];
+    const name = parse(json)['template'];
+    if (id === undefined || typeof name !== 'string') continue;
+    made.set(name, [...(made.get(name) ?? []), id]);
+  }
+  return made;
+}

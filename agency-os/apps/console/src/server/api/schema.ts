@@ -610,7 +610,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix';
+                kind: 'ideas' | 'make' | 'fix' | 'template';
               }[];
             };
           };
@@ -3663,7 +3663,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix';
+                kind: 'ideas' | 'make' | 'fix' | 'template';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -3713,6 +3713,15 @@ export type paths = {
                   | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
+                /** @description On an order to keep a piece as a template: what the team asked for */
+                template?: {
+                  /** @enum {string} */
+                  group: 'hook' | 'work' | 'care';
+                  /** @description The file it was saved as, templates/<name>.json */
+                  name?: string;
+                  title: string;
+                  use: string;
+                };
               } | null;
             };
           };
@@ -3880,7 +3889,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix';
+                kind: 'ideas' | 'make' | 'fix' | 'template';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -3930,6 +3939,15 @@ export type paths = {
                   | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
+                /** @description On an order to keep a piece as a template: what the team asked for */
+                template?: {
+                  /** @enum {string} */
+                  group: 'hook' | 'work' | 'care';
+                  /** @description The file it was saved as, templates/<name>.json */
+                  name?: string;
+                  title: string;
+                  use: string;
+                };
               }[];
             };
           };
@@ -3992,7 +4010,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix';
+              kind: 'ideas' | 'make' | 'fix' | 'template';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -4042,6 +4060,15 @@ export type paths = {
                 | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
             };
           };
         };
@@ -4105,7 +4132,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix';
+              kind: 'ideas' | 'make' | 'fix' | 'template';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -4155,6 +4182,15 @@ export type paths = {
                 | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
             };
           };
         };
@@ -6372,7 +6408,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix';
+                kind: 'ideas' | 'make' | 'fix' | 'template';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -6422,6 +6458,15 @@ export type paths = {
                   | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
+                /** @description On an order to keep a piece as a template: what the team asked for */
+                template?: {
+                  /** @enum {string} */
+                  group: 'hook' | 'work' | 'care';
+                  /** @description The file it was saved as, templates/<name>.json */
+                  name?: string;
+                  title: string;
+                  use: string;
+                };
               } | null;
             };
           };
@@ -6495,7 +6540,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix';
+              kind: 'ideas' | 'make' | 'fix' | 'template';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -6545,6 +6590,15 @@ export type paths = {
                 | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
             };
           };
         };
@@ -6609,7 +6663,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix';
+              kind: 'ideas' | 'make' | 'fix' | 'template';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -6659,11 +6713,153 @@ export type paths = {
                 | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
             };
           };
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production/template': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Keep an approved piece as a template
+     * @description Queues an order for a worker to turn the piece into a template of the brand, in the style it was made in (ADR 0068). A piece that already waits keeps its order, so sending this twice is safe. 409 `not_approved` unless the piece is approved, scheduled or published; 409 `already_kept` once it is a template.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          itemId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            group: 'hook' | 'work' | 'care';
+            /** @description The name, in Thai */
+            title: string;
+            /** @description When to start from it: the message it fits */
+            use: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix' | 'template';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -8689,7 +8885,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix';
+                kind: 'ideas' | 'make' | 'fix' | 'template';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -8739,6 +8935,15 @@ export type paths = {
                   | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
+                /** @description On an order to keep a piece as a template: what the team asked for */
+                template?: {
+                  /** @enum {string} */
+                  group: 'hook' | 'work' | 'care';
+                  /** @description The file it was saved as, templates/<name>.json */
+                  name?: string;
+                  title: string;
+                  use: string;
+                };
               }[];
             };
           };
@@ -8832,7 +9037,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix';
+              kind: 'ideas' | 'make' | 'fix' | 'template';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -8882,6 +9087,15 @@ export type paths = {
                 | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
             };
           };
         };
@@ -8955,7 +9169,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix';
+              kind: 'ideas' | 'make' | 'fix' | 'template';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -9005,6 +9219,144 @@ export type paths = {
                 | 'film-strip';
               /** Format: date-time */
               takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/template': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say a template order is saved
+     * @description For the worker of an order of kind template, once templates/<name>.json is in the workshop: closes the order. 400 for a name that is not lower-case words joined by dashes; 409 `not_a_template` for another order, `not_yours` when it was cancelled or given to a later try.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          jobId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+            name: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix' | 'template';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
             };
           };
         };
@@ -26803,7 +27155,7 @@ export type paths = {
       requestBody: {
         content: {
           'application/json': {
-            kinds: ('ideas' | 'make' | 'fix')[];
+            kinds: ('ideas' | 'make' | 'fix' | 'template')[];
           } | null;
         };
       };
@@ -26835,7 +27187,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix';
+                kind: 'ideas' | 'make' | 'fix' | 'template';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -26885,6 +27237,15 @@ export type paths = {
                   | 'film-strip';
                 /** Format: date-time */
                 takenAt?: string;
+                /** @description On an order to keep a piece as a template: what the team asked for */
+                template?: {
+                  /** @enum {string} */
+                  group: 'hook' | 'work' | 'care';
+                  /** @description The file it was saved as, templates/<name>.json */
+                  name?: string;
+                  title: string;
+                  use: string;
+                };
               } | null;
             };
           };

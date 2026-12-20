@@ -172,6 +172,8 @@ const app = await buildApp({
     take: unused,
     report: unused,
     plan: unused,
+    keepAsTemplate: unused,
+    finishTemplate: unused,
   },
   contentProductionHelpers: {
     connect: unused,

@@ -19,6 +19,7 @@ const ITEM = `${BRAND}/items/${ITEM_1}/production`;
 const TAKE = `/v1/tenants/${TENANT_A}/content/production/take`;
 const SCOPE = { tenantId: TENANT_A, userId: ALICE };
 const REPORT = { attempt: 1, outcome: 'blocked', note: 'ไม่มีรูปจริง' };
+const KEEP = { title: 'ถาม-ตอบราคา', use: 'ลูกค้ากังวลเรื่องราคา', group: 'hook' };
 const NINE_STYLES = [
   'cutout-poster',
   'doodle-room',
@@ -51,6 +52,20 @@ const ROUTES: readonly RouteCase[] = [
     payload: REPORT,
   },
   { name: 'take', method: 'POST', url: TAKE, permission: 'content.write' },
+  {
+    name: 'keep as template',
+    method: 'PUT',
+    url: `${ITEM}/template`,
+    permission: 'content.write',
+    payload: KEEP,
+  },
+  {
+    name: 'finish template',
+    method: 'POST',
+    url: `${BRAND}/production/${JOB_1}/template`,
+    permission: 'content.write',
+    payload: { attempt: 1, name: 'price-worry' },
+  },
   {
     name: 'plan',
     method: 'PUT',
@@ -184,6 +199,40 @@ describe('content production routes', () => {
     }
   });
 
+  it('orders a piece kept as a template, and refuses words out of bounds', async () => {
+    const answer = await send({ method: 'PUT', url: `${ITEM}/template`, payload: KEEP });
+    expect(answer.json()).toMatchObject({ kind: 'template', template: { group: 'hook' } });
+    expect(calls().at(-1)).toEqual({
+      method: 'keepAsTemplate',
+      args: [SCOPE, BRAND_ID, ITEM_1, KEEP],
+    });
+    for (const payload of [
+      { ...KEEP, title: '' },
+      { ...KEEP, title: 'ก'.repeat(61) },
+      { ...KEEP, use: 'ข'.repeat(301) },
+      { ...KEEP, group: 'sales' },
+      { ...KEEP, extra: 1 },
+      { title: 'ก', use: 'ข' },
+    ]) {
+      expect((await send({ method: 'PUT', url: `${ITEM}/template`, payload })).statusCode).toBe(
+        400,
+      );
+    }
+  });
+
+  it('says a template is saved for the try it belongs to', async () => {
+    const url = `${BRAND}/production/${JOB_1}/template`;
+    const answer = await send({ method: 'POST', url, payload: { attempt: 2, name: 'price' } });
+    expect(answer.json()).toMatchObject({ status: 'done', template: { name: 'price' } });
+    expect(calls().at(-1)).toEqual({
+      method: 'finishTemplate',
+      args: [SCOPE, BRAND_ID, JOB_1, { attempt: 2, name: 'price' }],
+    });
+    for (const payload of [{ attempt: 0, name: 'x' }, { attempt: 1, name: '' }, { attempt: 1 }]) {
+      expect((await send({ method: 'POST', url, payload })).statusCode).toBe(400);
+    }
+  });
+
   it('passes a report on and refuses a malformed one', async () => {
     const url = `${BRAND}/production/${JOB_1}/report`;
     await send({ method: 'POST', url, payload: REPORT });
@@ -253,6 +302,7 @@ describe('createContentProductionAdapter', () => {
     claimedBy: null,
     claimedAt: null,
     plan: null,
+    template: null,
     leaseExpiresAt: null,
     finishedAt: null,
   } as unknown as ProductionJob;
@@ -263,6 +313,28 @@ describe('createContentProductionAdapter', () => {
     queue: vi.fn(() => Promise.resolve(ok({ jobs: [job] }))),
     take: vi.fn(() => Promise.resolve(ok<ProductionJob | null>(job))),
     plan: vi.fn(() => Promise.resolve(ok({ ...job, plan: planDto() }))),
+    keepAsTemplate: vi.fn(() =>
+      Promise.resolve(
+        ok({
+          ...job,
+          kind: 'template',
+          basis: null,
+          template: { title: 'ก', use: 'ข', group: 'hook' },
+        }),
+      ),
+    ),
+    finishTemplate: vi.fn(() =>
+      Promise.resolve(
+        ok({
+          ...job,
+          kind: 'template',
+          basis: null,
+          status: 'done',
+          finishedAt: AT,
+          template: { title: 'ก', use: 'ข', group: 'hook', name: 'price' },
+        }),
+      ),
+    ),
     report: vi.fn(() =>
       Promise.resolve(
         ok({
@@ -341,6 +413,39 @@ describe('createContentProductionAdapter', () => {
       jobId: JOB_1,
       attempt: 2,
       plan: planDto(),
+    });
+  });
+
+  it('keeps a piece as a template and finishes it, as the signed-in person', async () => {
+    const keep = { title: 'ก', use: 'ข', group: 'hook' };
+    expect(await port.keepAsTemplate(scope, BRAND_ID, ITEM_1, keep)).toEqual({
+      ok: true,
+      value: {
+        id: JOB_1,
+        brandId: BRAND_ID,
+        itemId: ITEM_1,
+        kind: 'template',
+        style: 'cutout-poster',
+        status: 'queued',
+        attempt: 0,
+        steps: [],
+        template: keep,
+        requestedAt,
+      },
+    });
+    expect(service.keepAsTemplate).toHaveBeenCalledWith({ ...ref, actor, ...keep });
+    const done = await port.finishTemplate(scope, BRAND_ID, JOB_1, { attempt: 1, name: 'price' });
+    expect(done).toMatchObject({
+      ok: true,
+      value: { template: { name: 'price' }, status: 'done' },
+    });
+    expect(service.finishTemplate).toHaveBeenCalledWith({
+      tenantId: TENANT_A,
+      brandId: BRAND_ID,
+      actor,
+      jobId: JOB_1,
+      attempt: 1,
+      name: 'price',
     });
   });
 

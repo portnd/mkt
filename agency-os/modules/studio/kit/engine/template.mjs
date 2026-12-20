@@ -2,6 +2,8 @@
 // node engine/template.mjs fill <fill.json>   Writes posts/<id>.json from a template and your words, then run film.mjs.
 // node engine/template.mjs lock <name>        The house only: keeps in the template where each cut-out stands in the
 //                                             approved piece, so new words never move a picture.
+// node engine/template.mjs keep <keep.json>   An order of kind template only: makes templates/<name>.json from the
+//                                             approved piece posts/<piece>.json, then locks it (ADR 0068).
 // A locked look is not drawn anew for every order. Pieces made from scratch failed review most of the day on
 // 19 Dec 2026 (fix one fault, the next piece found another); the four the founder approved kept passing. So a
 // piece starts from an approved one: its order of pages, beats, song and proven pictures stay, and only the
@@ -136,6 +138,57 @@ export const ownWords = (t) => ({
     return holes(w);
   }),
 });
+
+/** The groups a template is for, as the console names them (modules/content TEMPLATE_GROUPS). */
+export const TEMPLATE_GROUPS = ['hook', 'work', 'care'];
+const TEMPLATE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** Why a keep.json cannot be kept; an empty list when it can. `taken` are the names templates use already. */
+export function keepFaults(keep, taken = []) {
+  const faults = [];
+  const text = (k, max) =>
+    typeof keep?.[k] === 'string' && keep[k].trim() !== '' && chars(keep[k]) <= max;
+  const piece = String(keep?.piece ?? '');
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- linear-time pattern, length checked first
+  if (piece.length !== 36 || !/^[0-9a-f-]{36}$/.test(piece))
+    faults.push("piece must be the order's itemId");
+  const name = String(keep?.name ?? '');
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- linear-time pattern (dashes split the words), length capped first
+  if (name.length > 40 || !TEMPLATE_NAME.test(name) || name === 'new')
+    faults.push(
+      'name: two or three lower-case English words joined by dashes, at most 40 letters, not "new"',
+    );
+  else if (taken.includes(keep.name))
+    faults.push(
+      `name "${keep.name}" is a template already (templates/ or templates-off/): choose another`,
+    );
+  if (!text('title', 60)) faults.push('title: as job.template.title gives it');
+  if (!text('use', 300)) faults.push('use: as job.template.use gives it');
+  if (!TEMPLATE_GROUPS.includes(keep?.group))
+    faults.push(`group: one of ${TEMPLATE_GROUPS.join(', ')}`);
+  return faults;
+}
+
+/**
+ * The template an approved piece becomes: its pages, pictures, beats, song and look as they were approved,
+ * with the team's name for it and when to use it. Nothing of the order (its id, job, facts, caption) stays:
+ * those are what every new piece gives anew.
+ */
+export function keepTemplate(post, keep, today) {
+  return {
+    name: keep.name,
+    title: keep.title.trim(),
+    piece: keep.piece,
+    approved: `founder, ${today} (piece ${keep.piece}), kept by order`,
+    use: keep.use.trim(),
+    group: keep.group,
+    ...(post.music !== undefined && { music: post.music }),
+    ...(post.format !== undefined && { format: post.format }),
+    ...(post.world !== undefined && post.world !== 'cut' && { world: post.world }),
+    ...(post.look !== undefined && { look: post.look }),
+    cut: post.cut.map(({ place: _place, ...c }) => c),
+  };
+}
 
 /** A template with the places film.mjs --places found for its own words: { feed: [...], story: [...] }. */
 export function lockPlaces(t, found) {
@@ -305,12 +358,51 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
       JSON.stringify(r.post, null, 2) + '\n',
     );
     console.log(`WROTE posts/${f.id}.json from ${t.name}: now node engine/film.mjs ${f.id}`);
+  } else if (cmd === 'keep' && file) {
+    const keep = JSON.parse(fs.readFileSync(file, 'utf8')),
+      off = path.join(root, 'templates-off'),
+      taken = [dir, off].flatMap((d) =>
+        fs.existsSync(d)
+          ? fs
+              .readdirSync(d)
+              .filter((f) => f.endsWith('.json'))
+              .map((f) => f.slice(0, -5))
+          : [],
+      ),
+      faults = keepFaults(keep, taken),
+      source = path.join(root, 'posts', `${keep.piece}.json`);
+    if (!faults.length && !fs.existsSync(source))
+      faults.push(`posts/${keep.piece}.json is not in the workshop: report the order blocked`);
+    if (faults.length) {
+      console.error(`REFUSED\n${faults.map((x) => `   - ${x}`).join('\n')}`);
+      process.exit(1);
+    }
+    const t = keepTemplate(
+      JSON.parse(fs.readFileSync(source, 'utf8')),
+      keep,
+      // as every approved line says it, e.g. 19 Dec 2026, so the console reads the day
+      new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+    );
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${t.name}.json`), JSON.stringify(t, null, 2) + '\n');
+    console.log(`WROTE templates/${t.name}.json from posts/${keep.piece}.json`);
+    lock(t);
   } else if (cmd === 'lock' && file) {
     const t = all.find((x) => x.name === file);
     if (!t) {
       console.error(`no template "${file}"`);
       process.exit(1);
     }
+    lock(t);
+  } else {
+    console.error(
+      'node engine/template.mjs list | fill <fill.json> | lock <name> | keep <keep.json>',
+    );
+    process.exit(1);
+  }
+
+  // Finds the places anew for the approved words, as the engine did for the approved piece, and keeps them.
+  function lock(t) {
     // the engine finds the places anew for the approved words, as it did for the approved piece
     const bare = { ...t, cut: t.cut.map(({ place, ...c }) => c) },
       { post } = fill(bare, ownWords(bare)),
@@ -333,8 +425,5 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     } finally {
       fs.rmSync(at, { force: true });
     }
-  } else {
-    console.error('node engine/template.mjs list | fill <fill.json> | lock <name>');
-    process.exit(1);
   }
 }

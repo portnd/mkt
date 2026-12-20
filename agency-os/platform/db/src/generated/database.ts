@@ -715,6 +715,10 @@ export interface ContentProductionJobs {
    * How the piece is arranged and paced (modules/content PRODUCTION_STYLES). Null on an order for ideas.
    */
   style: string | null;
+  /**
+   * On an order of kind template: {"title", "use", "group"} the team gave, and "name", the file the worker saved (templates/<name>.json), once done. Null on every other order.
+   */
+  template: Json | null;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
 }

@@ -3,6 +3,7 @@ import {
   formatAmount,
   formatChange,
   formatDate,
+  formatOnDay,
   formatDateTime,
   formatDay,
   formatMoney,
@@ -104,5 +105,12 @@ describe('formatting', () => {
   it('shows a calendar date in Thai without shifting the day', () => {
     expect(formatDate('2026-11-23')).toBe('23 พ.ย. 2569');
     expect(formatDate('not a date')).toBe('not a date');
+  });
+
+  it('shows the Bangkok day of an instant', () => {
+    // 19 Dec 20:00 UTC is already the 20th in Bangkok.
+    expect(formatOnDay('2026-12-19T20:00:00.000Z')).toBe('20 ธ.ค. 2569');
+    expect(formatOnDay('2026-12-19T05:40:59.051Z')).toBe('19 ธ.ค. 2569');
+    expect(formatOnDay('not a date')).toBe('-');
   });
 });

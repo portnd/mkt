@@ -53,6 +53,19 @@ describe('content production client', () => {
     ]);
   });
 
+  it('orders a piece in a style, and keeps an approved one as a template (ADR 0068)', async () => {
+    const { api, calls } = fakeApi({ id: 'job' });
+    await api.order(TENANT, BRAND, ITEM, { style: 'film-strip', basis: 'new' });
+    const keep = { title: 'ถาม-ตอบราคา', use: 'ลูกค้าถามราคา', group: 'care' } as const;
+    expect(await api.keepAsTemplate(TENANT, BRAND, ITEM, keep)).toEqual({ id: 'job' });
+    expect(calls).toEqual([
+      `PUT ${C}/items/${ITEM}/production {"style":"film-strip","basis":"new"}`,
+      `PUT ${C}/items/${ITEM}/production/template ${JSON.stringify(keep)}`,
+    ]);
+    const refused = fakeApi({ title: 'not approved', code: 'CONFLICT' }, 409);
+    await expect(refused.api.keepAsTemplate(TENANT, BRAND, ITEM, keep)).rejects.toThrow();
+  });
+
   it('reads, connects and disconnects the computers that start Claude', async () => {
     const P = `/v1/tenants/${TENANT}/content/production`;
     const presence = { online: false, waitingJobIds: [] };

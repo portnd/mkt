@@ -23,7 +23,8 @@ export const RETRY_MS = 10 * 60 * 1000;
 /** The Keychain item that holds each workspace's helper token, one account per tenant id. */
 export const KEYCHAIN_SERVICE = 'agency-os-production-helper';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const KINDS = new Set(['ideas', 'make', 'fix']);
+/** Every kind of order Claude works on; `template` keeps an approved piece as a template (ADR 0068). */
+const KINDS = new Set(['ideas', 'make', 'fix', 'template']);
 
 export const home = (env = process.env) => env.HOME ?? os.homedir();
 export const supportDir = (env = process.env) =>

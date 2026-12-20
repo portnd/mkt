@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fill, limits, choicesAt, lockPlaces, ownWords, setPath, slots } from '../template.mjs';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  fill,
+  keepFaults,
+  keepTemplate,
+  limits,
+  choicesAt,
+  lockPlaces,
+  ownWords,
+  setPath,
+  slots,
+} from '../template.mjs';
 
 const t = {
   name: 'worry-answer',
@@ -515,4 +530,102 @@ test('a place is set along its path, making the lists and groups on the way, nev
   for (const path of [['__proto__', 'polluted'], ['constructor', 'prototype', 'polluted'], []])
     assert.throws(() => setPath({}, path, 1), /no place to set/);
   assert.equal({}.polluted, undefined);
+});
+
+const PIECE = '01a28d93-7465-7166-a770-8222500d81a4';
+const keep = {
+  piece: PIECE,
+  name: 'price-worry',
+  title: 'ถาม-ตอบราคา',
+  use: 'ลูกค้ากังวลเรื่องราคา',
+  group: 'hook',
+};
+
+test('a piece kept as a template keeps its pages, pictures, beats, song and look, and drops the order', () => {
+  const post = {
+    id: PIECE,
+    job: 'ทัก LINE',
+    group: 'hook',
+    facts: ['gel-750'],
+    caption: 'x',
+    music: '983',
+    format: 'A2 cut',
+    world: 'cut',
+    allow: ['a'],
+    end: ['x'],
+    look: { ground: '#89ddfa' },
+    cut: [
+      {
+        scene: 'page',
+        beats: 9,
+        pic: 'arms',
+        head: 'Extras?',
+        line: 'ล้างสีเก่า',
+        place: { feed: { x: 1 } },
+      },
+      { scene: 'sign', beats: 11 },
+    ],
+    refused: [],
+  };
+  const t = keepTemplate(post, { ...keep, title: ' ถาม-ตอบราคา ' }, '20 Dec 2026');
+  assert.deepEqual(t, {
+    name: 'price-worry',
+    title: 'ถาม-ตอบราคา',
+    piece: PIECE,
+    approved: `founder, 20 Dec 2026 (piece ${PIECE}), kept by order`,
+    use: 'ลูกค้ากังวลเรื่องราคา',
+    group: 'hook',
+    music: '983',
+    format: 'A2 cut',
+    look: { ground: '#89ddfa' },
+    cut: [
+      { scene: 'page', beats: 9, pic: 'arms', head: 'Extras?', line: 'ล้างสีเก่า' },
+      { scene: 'sign', beats: 11 },
+    ],
+  });
+  assert.equal(keepTemplate({ ...post, world: 'chat' }, keep, '20 Dec 2026').world, 'chat');
+  // the kept template gives its own words back, as every approved one does
+  const { faults } = fill(t, { ...ownWords(t), id: 'p2' });
+  assert.equal(faults, undefined);
+});
+
+test('a keep is refused for a bad piece, name, title, use or group, and for a name taken on or off', () => {
+  assert.deepEqual(keepFaults(keep), []);
+  const fault = (k, taken) => keepFaults(k, taken).join(' | ');
+  assert.match(fault({ ...keep, piece: 'x' }), /itemId/);
+  for (const name of ['new', 'Price', 'ราคา', 'a--b', '-a', 'x'.repeat(41), undefined])
+    assert.match(fault({ ...keep, name }), /lower-case/);
+  assert.match(fault(keep, ['price-worry']), /template already/);
+  assert.match(fault({ ...keep, title: ' ' }), /title/);
+  assert.match(fault({ ...keep, use: 'x'.repeat(301) }), /use/);
+  assert.match(fault({ ...keep, group: 'sales' }), /group/);
+  assert.match(fault(null), /piece/);
+});
+
+test('keep refuses on the command line before anything is written', () => {
+  const engine = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-'));
+  fs.cpSync(engine, path.join(root, 'engine'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'templates-off'));
+  fs.writeFileSync(path.join(root, 'templates-off', 'price-worry.json'), '{}');
+  const run = (k) => {
+    const file = path.join(root, 'keep.json');
+    fs.writeFileSync(file, JSON.stringify(k));
+    try {
+      execFileSync(process.execPath, [path.join(root, 'engine', 'template.mjs'), 'keep', file], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+      return 'ok';
+    } catch (e) {
+      return e.stderr;
+    }
+  };
+  try {
+    assert.match(run(keep), /template already/);
+    assert.match(run({ ...keep, name: 'price-new' }), /posts\/.*is not in the workshop/);
+    assert.equal(fs.existsSync(path.join(root, 'templates')), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -14,7 +14,9 @@ import {
   MAX_PRODUCTION_NOTE_CHARS,
   MAX_PRODUCTION_STEPS,
   orderIdeas,
+  finishTemplate,
   orderProduction,
+  orderTemplate,
   planJob,
   PRODUCTION_LEASE_MS,
   reportJob,
@@ -72,6 +74,7 @@ describe('orderProduction', () => {
       kind: 'make',
       style: 'cutout-poster',
       basis: 'template',
+      template: null,
       status: 'queued',
       attempts: 0,
       note: null,
@@ -392,5 +395,67 @@ describe('isHelperNote', () => {
     expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว 5x นาที')).toBe(false);
     expect(isHelperNote('Claude กำลังทำงาน ผ่านไปแล้ว 5 นาที แล้ว')).toBe(false);
     expect(isHelperNote('กำลังทำภาพนิ่ง')).toBe(false);
+  });
+});
+
+describe('orderTemplate and finishTemplate', () => {
+  const keep = { title: 'ถาม-ตอบราคา', use: 'ลูกค้ากังวลเรื่องราคา', group: 'hook' } as const;
+  const kept = (status: ContentItem['status']) =>
+    orderTemplate(
+      item(status),
+      { id: 'job' as ProductionJobId, by: PERSON, now: NOW },
+      keep,
+      'doodle-room',
+    );
+
+  it('orders an approved, scheduled or published piece as a template, in its style', () => {
+    for (const status of ['approved', 'scheduled', 'published'] as const) {
+      expect(kept(status)).toMatchObject({
+        ok: true,
+        value: { kind: 'template', style: 'doodle-room', basis: null, template: keep },
+      });
+    }
+  });
+
+  it('refuses every piece the founder has not approved', () => {
+    for (const status of CONTENT_STATUSES.filter(
+      (s) => !['approved', 'scheduled', 'published'].includes(s),
+    )) {
+      const result = kept(status);
+      expect(result.ok ? 'ok' : result.error.details?.['reason']).toBe('not_approved');
+    }
+  });
+
+  it('closes the order with the saved name, only for its holder and only for a template', () => {
+    const ordered = kept('approved');
+    if (!ordered.ok) throw ordered.error;
+    const job = takeJob(ordered.value, WORKER, NOW);
+    const done = finishTemplate(job, 1, 'price-worry', LATER);
+    expect(done).toMatchObject({
+      ok: true,
+      value: {
+        status: 'done',
+        finishedAt: LATER,
+        leaseExpiresAt: null,
+        note: 'เก็บเป็นแม่แบบ price-worry แล้ว',
+        template: { ...keep, name: 'price-worry' },
+      },
+    });
+    const reason = (r: ReturnType<typeof finishTemplate>) =>
+      r.ok ? 'ok' : (r.error.details?.['reason'] ?? r.error.code);
+    expect(reason(finishTemplate(job, 2, 'price-worry', LATER))).toBe('not_yours');
+    for (const name of ['new', 'Price', 'price--worry', '-price', 'a'.repeat(41), 'ราคา']) {
+      expect(reason(finishTemplate(job, 1, name, LATER))).toBe('VALIDATION_FAILED');
+    }
+    const make = takeJob(queued(), WORKER, NOW);
+    expect(reason(finishTemplate(make, 1, 'price-worry', LATER))).toBe('not_a_template');
+  });
+
+  it('gives a template order no plan', () => {
+    const ordered = kept('approved');
+    if (!ordered.ok) throw ordered.error;
+    const job = takeJob(ordered.value, WORKER, NOW);
+    const planned = planJob(job, 1, {} as ProductionPlan, LATER);
+    expect(planned.ok ? 'ok' : planned.error.details?.['reason']).toBe('not_a_piece');
   });
 });

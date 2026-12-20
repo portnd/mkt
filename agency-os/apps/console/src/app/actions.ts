@@ -443,6 +443,28 @@ export async function orderPieceAction(
   return finish(await production.orderPiece(await requireApi('/'), tenantId, brandId, itemId));
 }
 
+/** Keeps an approved piece as a template (ADR 0068). */
+export async function keepTemplateAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await production.keepTemplate(await requireApi('/'), tenantId, brandId, form));
+}
+
+/** A trial piece for a story no approved piece tells yet (ADR 0068). */
+export async function orderTemplateTrialAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(
+    await production.orderTemplateTrial(await requireApi('/'), tenantId, brandId, form),
+  );
+}
+
 export async function cancelPieceAction(
   tenantId: string,
   brandId: string,

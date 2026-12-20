@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { OrderBasis, OrderStyle } from '../api/content-production-client';
+import type { OrderBasis, OrderStyle, TemplateGroup } from '../api/content-production-client';
 import { field } from './form-state';
 
 /**
@@ -28,6 +28,32 @@ export const ORDER_STYLES = [
  * brand's approved templates (Claude makes it new when none fits), or new from the start.
  */
 export const ORDER_BASES = ['template', 'new'] as const satisfies readonly OrderBasis[];
+
+/** What a template is for (modules/content TEMPLATE_GROUPS), the most used first. */
+export const TEMPLATE_GROUPS = ['hook', 'work', 'care'] as const satisfies readonly TemplateGroup[];
+/** As the API takes them (modules/content production-template). */
+export const MAX_TEMPLATE_TITLE_CHARS = 60;
+export const MAX_TEMPLATE_USE_CHARS = 300;
+/** As long as a piece's media notes may be, where the story of a trial piece goes. */
+export const MAX_TEMPLATE_STORY_CHARS = 1000;
+
+const words = (max: number, empty: string, long: string) =>
+  z.string().trim().min(1, empty).max(max, long);
+
+/** Keeping an approved piece as a template (ADR 0068). */
+export const templateKeepForm = z.object({
+  itemId: z.uuid('เลือกชิ้นต้นแบบหนึ่งชิ้น'),
+  title: words(MAX_TEMPLATE_TITLE_CHARS, 'ตั้งชื่อแม่แบบ', 'ชื่อยาวเกิน 60 ตัวอักษร'),
+  use: words(MAX_TEMPLATE_USE_CHARS, 'บอกว่าใช้เมื่อไหร่', 'ยาวเกิน 300 ตัวอักษร'),
+  group: z.enum(TEMPLATE_GROUPS, 'เลือกกลุ่ม'),
+});
+
+/** A trial piece for a story no approved piece tells yet: made new, kept once approved. */
+export const templateTrialForm = z.object({
+  style: z.enum(ORDER_STYLES, 'เลือกสไตล์จากรายการ'),
+  title: words(MAX_TEMPLATE_TITLE_CHARS, 'ตั้งชื่อแม่แบบ', 'ชื่อยาวเกิน 60 ตัวอักษร'),
+  story: words(MAX_TEMPLATE_STORY_CHARS, 'เล่าว่าเรื่องเดินยังไง', 'ยาวเกิน 1,000 ตัวอักษร'),
+});
 
 export const CONTENT_FORMATS = [
   'carousel',

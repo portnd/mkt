@@ -2,6 +2,7 @@ import { AppError, err, ok, type Id, type Result, type TenantId } from '@agency-
 import {
   charLength,
   checkEditable,
+  isReady,
   type Actor,
   type BrandId,
   type ContentItem,
@@ -10,13 +11,17 @@ import {
 import { createPlan, type ProductionPlan } from './production-plan.js';
 import type { ProductionBasis } from './production-basis.js';
 import type { ProductionStyle, ProductionStyleId } from './production-style.js';
+import { checkTemplateName, type TemplateOrder } from './production-template.js';
 
 /** An order for ideas, or to make or fix one item, taken by one worker at a time (ADR 0062). */
 
 export type ProductionJobId = Id<'ProductionJobId'>;
 
-/** Think up `ideas` for the brand, `make` a piece, or `fix` one that was sent back. */
-export const PRODUCTION_KINDS = ['ideas', 'make', 'fix'] as const;
+/**
+ * Think up `ideas` for the brand, `make` a piece, `fix` one that was sent back, or keep an
+ * approved one as a `template` (ADR 0068).
+ */
+export const PRODUCTION_KINDS = ['ideas', 'make', 'fix', 'template'] as const;
 export type ProductionKind = (typeof PRODUCTION_KINDS)[number];
 
 export const PRODUCTION_STATUSES = ['queued', 'working', 'blocked', 'done', 'cancelled'] as const;
@@ -47,8 +52,10 @@ export interface ProductionJob {
   readonly kind: ProductionKind;
   /** How the piece is arranged and paced; null exactly when the order is for ideas. */
   readonly style: ProductionStyleId | null;
-  /** Whether the piece starts from a template or is made new; null exactly when for ideas. */
+  /** Whether the piece starts from a template or is made new; null for ideas and templates. */
   readonly basis: ProductionBasis | null;
+  /** What the team asked the template to be, and the name it was saved under; null otherwise. */
+  readonly template: TemplateOrder | null;
   readonly status: ProductionStatus;
   readonly attempts: number;
   readonly note: string | null;
@@ -71,7 +78,10 @@ interface Order {
 
 const waiting = (
   order: Order,
-  what: Pick<ProductionJob, 'tenantId' | 'brandId' | 'itemId' | 'kind' | 'style' | 'basis'>,
+  what: Pick<
+    ProductionJob,
+    'tenantId' | 'brandId' | 'itemId' | 'kind' | 'style' | 'basis' | 'template'
+  >,
 ): ProductionJob => ({
   ...what,
   id: order.id,
@@ -100,6 +110,7 @@ export const orderIdeas = (
     kind: 'ideas',
     style: null,
     basis: null,
+    template: null,
   });
 
 /** How a piece is to be made: its style, and whether it starts from a template. */
@@ -127,8 +138,69 @@ export function orderProduction(
       kind: item.status === 'changes_requested' ? 'fix' : 'make',
       style: making.style,
       basis: making.basis,
+      template: null,
     }),
   );
+}
+
+/**
+ * An order to keep an approved piece as a template, in the style it was made in (ADR 0068).
+ * `CONFLICT` `not_approved` unless the piece is approved, scheduled or published: a template is
+ * only ever a piece the founder approved.
+ */
+export function orderTemplate(
+  item: ContentItem,
+  order: Order,
+  keep: TemplateOrder,
+  style: ProductionStyle,
+): Result<ProductionJob, AppError> {
+  if (!isReady(item.status)) {
+    return err(
+      new AppError('CONFLICT', 'Only an approved piece can be kept as a template', {
+        details: { reason: 'not_approved', status: item.status },
+      }),
+    );
+  }
+  return ok(
+    waiting(order, {
+      tenantId: item.tenantId,
+      brandId: item.brandId,
+      itemId: item.id,
+      kind: 'template',
+      style,
+      basis: null,
+      template: { title: keep.title, use: keep.use, group: keep.group },
+    }),
+  );
+}
+
+/**
+ * The worker saved the template as `templates/<name>.json`: the order is done and remembers the
+ * name. `CONFLICT` `not_a_template` for any other order, `not_yours` as for a report.
+ */
+export function finishTemplate(
+  job: ProductionJob,
+  attempt: number,
+  name: string,
+  now: Date,
+): Result<ProductionJob, AppError> {
+  const held = checkHeld(job, attempt);
+  if (!held.ok) return held;
+  if (job.kind !== 'template' || job.template === null) {
+    return err(
+      new AppError('CONFLICT', 'This order is not for a template', {
+        details: { reason: 'not_a_template' },
+      }),
+    );
+  }
+  const checked = checkTemplateName(name);
+  if (!checked.ok) return checked;
+  const note = `เก็บเป็นแม่แบบ ${checked.value} แล้ว`;
+  return ok({
+    ...closed(job, 'done', note, now),
+    steps: [...job.steps, { at: now, note }].slice(-MAX_PRODUCTION_STEPS),
+    template: { ...job.template, name: checked.value },
+  });
 }
 
 const closed = (
@@ -283,9 +355,9 @@ export function planJob(
 ): Result<ProductionJob, AppError> {
   const held = checkHeld(job, attempt);
   if (!held.ok) return held;
-  if (job.kind === 'ideas') {
+  if (job.kind === 'ideas' || job.kind === 'template') {
     return err(
-      new AppError('CONFLICT', 'An order for ideas has no plan', {
+      new AppError('CONFLICT', 'Only an order to make or fix a piece has a plan', {
         details: { reason: 'not_a_piece' },
       }),
     );

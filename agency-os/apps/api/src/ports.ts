@@ -52,6 +52,7 @@ import type {
   HookType,
   MediaUse,
   ReviewSide,
+  TemplateGroup,
 } from '@agency-os/content';
 import type {
   DocumentAction,
@@ -1594,6 +1595,13 @@ export interface ProductionJobDto {
   readonly steps: { readonly at: string; readonly note: string }[];
   /** What the piece is going to be, once its worker wrote it down. */
   readonly plan?: ProductionPlanDto;
+  /** On an order to keep a piece as a template: what the team asked, and the name it was saved under. */
+  readonly template?: {
+    readonly title: string;
+    readonly use: string;
+    readonly group: TemplateGroup;
+    readonly name?: string;
+  };
   readonly requestedAt: string;
   readonly takenAt?: string;
   readonly finishedAt?: string;
@@ -1682,10 +1690,24 @@ export interface ContentProductionPort {
     brandId: string,
     itemId: string,
   ): Promise<Result<ProductionJobDto, AppError>>;
+  /** Orders the approved item to be kept as a template (ADR 0068). */
+  keepAsTemplate(
+    scope: TenantAccessScope,
+    brandId: string,
+    itemId: string,
+    keep: { readonly title: string; readonly use: string; readonly group: string },
+  ): Promise<Result<ProductionJobDto, AppError>>;
+  /** The worker saved the template as `templates/<name>.json`. */
+  finishTemplate(
+    scope: TenantAccessScope,
+    brandId: string,
+    jobId: string,
+    finished: { readonly attempt: number; readonly name: string },
+  ): Promise<Result<ProductionJobDto, AppError>>;
   /** `kinds` keeps to orders of those kinds. */
   take(
     scope: TenantAccessScope,
-    kinds?: readonly ('ideas' | 'make' | 'fix')[],
+    kinds?: readonly ProductionKind[],
   ): Promise<Result<ProductionJobDto | null, AppError>>;
   report(
     scope: TenantAccessScope,
@@ -1717,7 +1739,7 @@ export interface HelperPresenceDto {
 /** An order a helper is told about: enough to start Claude, nothing it could act on alone. */
 export interface WaitingJobDto {
   readonly id: string;
-  readonly kind: 'ideas' | 'make' | 'fix';
+  readonly kind: ProductionKind;
   readonly brandId: string;
   readonly itemId?: string;
   /** The hand-out number the next worker to take it gets; the helper sends it back with progress. */

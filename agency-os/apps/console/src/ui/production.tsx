@@ -22,6 +22,7 @@ const WORKING: Readonly<Record<ProductionJob['kind'], string>> = {
   ideas: 'Claude กำลังคิดคอนเทนต์ใหม่',
   make: 'Claude กำลังทำชิ้นนี้',
   fix: 'Claude กำลังแก้ชิ้นนี้',
+  template: 'Claude กำลังเตรียมแม่แบบจากชิ้นนี้',
 };
 
 export const isOpen = (job: Pick<ProductionJob, 'status'> | null): boolean =>
@@ -100,7 +101,8 @@ export function WorkStatus({
           {job.note}
         </p>
       ) : null}
-      {job.style === undefined ? null : (
+      {/* A template keeps the piece's own look: its order's style says nothing. */}
+      {job.style === undefined || job.kind === 'template' ? null : (
         <p>
           <span className="font-semibold">สไตล์: </span>
           {styleName(job.style)}
