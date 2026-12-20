@@ -8,6 +8,7 @@ import {
   parseEmail,
   parseName,
   parseSlug,
+  parseUsername,
 } from './values.js';
 
 const fieldOf = (result: Result<unknown, AppError>) =>
@@ -46,6 +47,64 @@ describe('parseName', () => {
 
   it('accepts 200 characters', () => {
     expect(parseName('name', 'x'.repeat(200)).ok).toBe(true);
+  });
+});
+
+describe('parseUsername', () => {
+  it.each([
+    ['somchai', 'somchai'],
+    ['  Somchai  ', 'somchai'],
+    ['faculty-admin', 'faculty-admin'],
+    ['a.b_c-d', 'a.b_c-d'],
+    ['abc', 'abc'],
+    ['9lives', '9lives'],
+    ['x'.repeat(32), 'x'.repeat(32)],
+  ])('accepts %j as %j', (raw, expected) => {
+    expect(parseUsername(raw)).toEqual({ ok: true, value: expected });
+  });
+
+  it.each([
+    '',
+    'ab',
+    'x'.repeat(33),
+    'som chai',
+    'somchai@je-solar.co.th',
+    'a@b',
+    '-somchai',
+    '.somchai',
+    '_somchai',
+    'somchai-',
+    'somchai.',
+    'สมชาย',
+    'somchai\u0e01',
+    'som/chai',
+    "som'chai",
+    'som\tchai',
+    'a\nb\nc',
+  ])('rejects %j, naming the field', (raw) => {
+    expect(fieldOf(parseUsername(raw))).toBe('username');
+  });
+
+  it('never accepts an @, so a username can not read as another person’s email', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 40 }), (raw) => {
+        const parsed = parseUsername(raw);
+        expect(parsed.ok && parsed.value.includes('@')).toBe(false);
+      }),
+    );
+  });
+
+  it('only returns what it would accept again', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 40 }), (raw) => {
+        const parsed = parseUsername(raw);
+        expect(parsed.ok ? parseUsername(parsed.value) : parsed).toEqual(parsed);
+      }),
+    );
+  });
+
+  it('refuses a very long input by its length, before scanning it', () => {
+    expect(fieldOf(parseUsername('a'.repeat(1_000_000)))).toBe('username');
   });
 });
 

@@ -239,7 +239,8 @@ function harness(): Harness {
   let counter = 0;
   const idp: Harness['idp'] = {
     calls: [],
-    result: () => ok({ subject: 'kc-new-user', temporaryPassword: 'Temp-Password-123' }),
+    result: () =>
+      ok({ subject: 'kc-new-user', username: 'somchai', temporaryPassword: 'Temp-Password-123' }),
   };
   const service = createProvisioningService({
     uow: fakeUnitOfWork(state),
@@ -445,7 +446,9 @@ describe('createTenant', () => {
             }),
           ),
       },
-      identityProvider: { ensureAccount: () => Promise.resolve(ok({ subject: 's' })) },
+      identityProvider: {
+        ensureAccount: () => Promise.resolve(ok({ subject: 's', username: 's' })),
+      },
       random: { bytes: (length) => new Uint8Array(length) },
       ids: new SequentialIdGenerator(),
       clock: h.clock,
@@ -791,18 +794,23 @@ describe('previewInvitation and acceptInvitation', () => {
 
   it('creates the account, the identity and the membership, and returns the one-time password once', async () => {
     const accepted = expectOk(
-      await h.service.acceptInvitation({ token, displayName: ' Somchai Jaidee ' }),
+      await h.service.acceptInvitation({
+        token,
+        displayName: ' Somchai Jaidee ',
+        username: ' Somchai ',
+      }),
     );
     expect(accepted).toEqual({
       tenantId: TENANT,
       tenantName: 'JE Solar',
-      username: 'somchai@je-solar.co.th',
+      username: 'somchai',
       role: 'client_admin',
       temporaryPassword: 'Temp-Password-123',
     });
     expect(h.idp.calls).toEqual([
       {
         email: 'somchai@je-solar.co.th',
+        username: 'somchai',
         displayName: 'Somchai Jaidee',
         unusedSince: new Date(START),
       },
@@ -830,6 +838,46 @@ describe('previewInvitation and acceptInvitation', () => {
         typeof value === 'bigint' ? '' : value,
       ),
     ).not.toContain('Temp-Password-123');
+  });
+
+  it('signs in by the email when no username is sent, as before usernames existed', async () => {
+    h.idp.result = () => ok({ subject: 'kc-new-user', username: 'somchai@je-solar.co.th' });
+    const accepted = expectOk(await h.service.acceptInvitation({ token, displayName: 'Somchai' }));
+    expect(h.idp.calls[0]?.username).toBe('somchai@je-solar.co.th');
+    expect(accepted.username).toBe('somchai@je-solar.co.th');
+  });
+
+  it.each(['ab', 'a'.repeat(33), 'som chai', 'somchai@x.co', '-somchai', 'somchai.', 'สมชาย', ''])(
+    'refuses the username %j before any account is made',
+    async (username) => {
+      const result = await h.service.acceptInvitation({ token, displayName: 'Somchai', username });
+      expect(codeOf(result)).toBe('VALIDATION_FAILED');
+      expect(h.idp.calls).toEqual([]);
+      expect(h.state.world.users.size).toBe(0);
+      expect(h.state.world.invitations.get(invitationId)?.invitation.accepted).toBeUndefined();
+    },
+  );
+
+  it('passes on a taken username and leaves the invitation open for another try', async () => {
+    h.idp.result = () =>
+      err(
+        new AppError('CONFLICT', 'That username is taken', {
+          details: { reason: 'username_taken' },
+        }),
+      );
+    expect(
+      reasonOf(
+        await h.service.acceptInvitation({ token, displayName: 'Somchai', username: 'somchai' }),
+      ),
+    ).toBe('username_taken');
+    expect(h.state.world.users.size).toBe(0);
+    expect(h.state.world.members.size).toBe(0);
+    h.idp.result = () => ok({ subject: 'kc-new-user', username: 'somchai2' });
+    expect(
+      expectOk(
+        await h.service.acceptInvitation({ token, displayName: 'Somchai', username: 'somchai2' }),
+      ).username,
+    ).toBe('somchai2');
   });
 
   it('is single use', async () => {
@@ -878,7 +926,7 @@ describe('previewInvitation and acceptInvitation', () => {
     h.idp.result = () => {
       const row = h.state.world.invitations.get(invitationId);
       if (row) row.invitation = { ...row.invitation, revokedAt: new Date(START) };
-      return ok({ subject: 'kc-new-user', temporaryPassword: 'x' });
+      return ok({ subject: 'kc-new-user', username: 'somchai', temporaryPassword: 'x' });
     };
     expect(reasonOf(await h.service.acceptInvitation({ token, displayName: 'Somchai' }))).toBe(
       'invitation_revoked',
@@ -890,7 +938,7 @@ describe('previewInvitation and acceptInvitation', () => {
   it('answers NOT_FOUND when the link disappears while the account is being made', async () => {
     h.idp.result = () => {
       h.state.world.invitations.delete(invitationId);
-      return ok({ subject: 'kc-new-user', temporaryPassword: 'x' });
+      return ok({ subject: 'kc-new-user', username: 'somchai', temporaryPassword: 'x' });
     };
     expect(codeOf(await h.service.acceptInvitation({ token, displayName: 'Somchai' }))).toBe(
       'NOT_FOUND',
@@ -924,7 +972,9 @@ describe('previewInvitation and acceptInvitation', () => {
   it('surfaces an unexpected failure instead of hiding it', async () => {
     const broken = createProvisioningService({
       uow: { run: () => Promise.reject(new Error('database down')) },
-      identityProvider: { ensureAccount: () => Promise.resolve(ok({ subject: 's' })) },
+      identityProvider: {
+        ensureAccount: () => Promise.resolve(ok({ subject: 's', username: 's' })),
+      },
       random: { bytes: (length) => new Uint8Array(length) },
       ids: new SequentialIdGenerator(),
       clock: h.clock,

@@ -117,6 +117,8 @@ export interface ProvisioningUnitOfWork {
 export interface IdentityAccount {
   /** The IdP's stable user id: the `sub` of the person's tokens. */
   readonly subject: string;
+  /** What the person types to sign in: the one they chose, or the existing account's. */
+  readonly username: string;
   /** Set only when this call created the account or reset its unused one-time password. */
   readonly temporaryPassword?: string;
 }
@@ -127,13 +129,17 @@ export interface IdentityAccount {
  */
 export interface IdentityProviderAdmin {
   /**
-   * Finds the account for `email` or creates it with a one-time password the person must change
+   * Finds the account for `email` or creates it, with `username` to sign in by (CONFLICT, reason
+   * `username_taken`, when another account has it; an existing account for the email keeps its own),
+   * and a one-time password the person must change
    * at first sign-in (a password alone signs in, ADR 0061). An account that still waits for its first
    * sign-in and was created at or after `unusedSince` gets a fresh one-time password, so a failed
    * accept can be retried; any other existing account is only linked.
    */
   ensureAccount(input: {
     readonly email: Email;
+    /** Lower-case, checked by `parseUsername`; the email itself for an invitation made before usernames. */
+    readonly username: string;
     readonly displayName: string;
     readonly unusedSince: Date;
   }): Promise<Result<IdentityAccount, AppError>>;

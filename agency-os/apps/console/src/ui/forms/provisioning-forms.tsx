@@ -340,9 +340,14 @@ export function AcceptInvitationForm({
           <p>คุณเป็นสมาชิกของ {state.tenantName} แล้ว</p>
           <p>
             ชื่อผู้ใช้สำหรับเข้าสู่ระบบ: <strong className="font-mono">{state.username}</strong>
+            {state.username.includes('@') ? '' : ' (หรือใช้อีเมลที่ได้รับเชิญก็ได้)'}
           </p>
           {state.temporaryPassword === undefined ? (
-            <p>ใช้บัญชีเดิมของคุณเข้าสู่ระบบได้เลย</p>
+            <div className="space-y-1">
+              <p>อีเมลนี้มีบัญชีอยู่แล้ว ระบบจึงไม่ได้สร้างบัญชีใหม่และไม่ได้ให้รหัสผ่านใหม่</p>
+              <p>เข้าสู่ระบบด้วยบัญชีเดิม (อีเมลข้างบน กับรหัสผ่านที่เคยตั้งไว้) ได้เลย</p>
+              <p className="text-muted">จำรหัสผ่านไม่ได้ หรือยังไม่เคยเข้าสู่ระบบ? แจ้งทีมงานให้ตั้งรหัสใหม่ให้</p>
+            </div>
           ) : (
             <div className="space-y-1 rounded-md bg-warn-soft px-3 py-2 text-warn">
               <p>
@@ -350,7 +355,7 @@ export function AcceptInvitationForm({
                 <strong className="font-mono">{state.temporaryPassword}</strong>
               </p>
               <p className="text-xs">
-                เข้าสู่ระบบครั้งแรกแล้วระบบจะให้ตั้งรหัสผ่านใหม่ของตัวเองทันที (อย่างน้อย 15 ตัวอักษร)
+                เข้าสู่ระบบครั้งแรกแล้วระบบจะให้ตั้งรหัสผ่านใหม่ของตัวเองทันที (อย่างน้อย 8 ตัวอักษร)
               </p>
             </div>
           )}
@@ -372,6 +377,7 @@ export function AcceptInvitationForm({
   }
 
   const nameError = fieldError(state, 'displayName');
+  const usernameError = fieldError(state, 'username');
   return (
     <Card title={`คำเชิญเข้าร่วม ${found.tenantName}`}>
       <p className="mb-4 text-sm text-ink">
@@ -380,12 +386,38 @@ export function AcceptInvitationForm({
       </p>
       <form ref={formRef} onSubmit={onSubmit} className="space-y-3" noValidate>
         <input type="hidden" name="token" value={token} />
-        <Field id="invite-display-name" label="ชื่อที่จะแสดง" error={nameError}>
+        <Field
+          id="invite-username"
+          label="ชื่อผู้ใช้สำหรับเข้าสู่ระบบ"
+          hint="ตั้งเองได้ 3–32 ตัว ใช้ a–z ตัวเลข และ . _ - เช่น somchai ครั้งต่อไปพิมพ์ชื่อนี้หรืออีเมลก็เข้าได้"
+          error={usernameError}
+        >
+          <input
+            id="invite-username"
+            name="username"
+            required
+            minLength={3}
+            maxLength={32}
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className={INPUT_CLASS}
+            {...describedBy('invite-username', usernameError)}
+          />
+        </Field>
+        <Field
+          id="invite-display-name"
+          label="ชื่อของคุณ"
+          hint="ทีมจะเห็นชื่อนี้ในรายชื่อสมาชิก ใช้ชื่อจริง ชื่อเล่น หรือชื่อร้านก็ได้"
+          error={nameError}
+        >
           <input
             id="invite-display-name"
             name="displayName"
             required
             maxLength={200}
+            autoComplete="name"
             className={INPUT_CLASS}
             {...describedBy('invite-display-name', nameError)}
           />

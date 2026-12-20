@@ -213,7 +213,7 @@ describe('AcceptInvitationForm', () => {
     expect(window.location.pathname).toBe('/invite');
   });
 
-  it('accepts with the token and display name, then shows the one-time password', async () => {
+  it('accepts with the token, username and name, then shows the one-time password', async () => {
     openLink();
     const user = userEvent.setup();
     const { action, seen } = actionReturning<AcceptState>({
@@ -223,11 +223,14 @@ describe('AcceptInvitationForm', () => {
       temporaryPassword: 'One-Time-Pass-1',
     });
     render(<AcceptInvitationForm preview={() => Promise.resolve(ready)} accept={action} />);
-    await user.type(await screen.findByLabelText('ชื่อที่จะแสดง'), 'Somchai');
+    await user.type(await screen.findByLabelText('ชื่อผู้ใช้สำหรับเข้าสู่ระบบ'), 'somchai');
+    await user.type(screen.getByLabelText('ชื่อของคุณ'), 'Somchai');
     await user.click(screen.getByRole('button', { name: 'ยอมรับคำเชิญ' }));
     expect(await screen.findByText('One-Time-Pass-1')).toBeTruthy();
     expect(screen.getByText('somchai@je-solar.co.th')).toBeTruthy();
-    expect(seen).toEqual([{ token: TOKEN, displayName: 'Somchai' }]);
+    expect(seen).toEqual([{ token: TOKEN, username: 'somchai', displayName: 'Somchai' }]);
+    // Both the username and the email sign in, and the one-time password may be 8 characters or more.
+    expect(screen.getByText(/อย่างน้อย 8 ตัวอักษร/)).toBeTruthy();
   });
 
   it('tells an existing user to sign in with their own account', async () => {
@@ -239,9 +242,14 @@ describe('AcceptInvitationForm', () => {
       username: 'somchai@je-solar.co.th',
     });
     render(<AcceptInvitationForm preview={() => Promise.resolve(ready)} accept={action} />);
-    await user.type(await screen.findByLabelText('ชื่อที่จะแสดง'), 'Somchai');
+    await user.type(await screen.findByLabelText('ชื่อผู้ใช้สำหรับเข้าสู่ระบบ'), 'somchai');
+    await user.type(screen.getByLabelText('ชื่อของคุณ'), 'Somchai');
     await user.click(screen.getByRole('button', { name: 'ยอมรับคำเชิญ' }));
-    expect(await screen.findByText('ใช้บัญชีเดิมของคุณเข้าสู่ระบบได้เลย')).toBeTruthy();
+    expect(
+      await screen.findByText('อีเมลนี้มีบัญชีอยู่แล้ว ระบบจึงไม่ได้สร้างบัญชีใหม่และไม่ได้ให้รหัสผ่านใหม่'),
+    ).toBeTruthy();
+    expect(screen.getByText(/จำรหัสผ่านไม่ได้ หรือยังไม่เคยเข้าสู่ระบบ/)).toBeTruthy();
+    expect(screen.queryByText(/รหัสผ่านชั่วคราว/)).toBeNull();
   });
 
   it('shows why a link cannot be used', async () => {
@@ -261,10 +269,32 @@ describe('AcceptInvitationForm', () => {
     const user = userEvent.setup();
     const { action } = actionReturning<AcceptState>({ status: 'error', message: 'ใช้ไปแล้ว' });
     render(<AcceptInvitationForm preview={() => Promise.resolve(ready)} accept={action} />);
-    await user.type(await screen.findByLabelText('ชื่อที่จะแสดง'), 'X');
+    await user.type(await screen.findByLabelText('ชื่อผู้ใช้สำหรับเข้าสู่ระบบ'), 'xyz');
+    await user.type(screen.getByLabelText('ชื่อของคุณ'), 'X');
     await user.click(screen.getByRole('button', { name: 'ยอมรับคำเชิญ' }));
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toBe('ใช้ไปแล้ว');
     });
+  });
+
+  it('explains both fields and keeps a taken username on its own field', async () => {
+    openLink();
+    const user = userEvent.setup();
+    const { action } = actionReturning<AcceptState>({
+      status: 'error',
+      message: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น',
+      fieldErrors: { username: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น' },
+    });
+    render(<AcceptInvitationForm preview={() => Promise.resolve(ready)} accept={action} />);
+    await user.type(await screen.findByLabelText('ชื่อผู้ใช้สำหรับเข้าสู่ระบบ'), 'somchai');
+    await user.type(screen.getByLabelText('ชื่อของคุณ'), 'Somchai');
+    await user.click(screen.getByRole('button', { name: 'ยอมรับคำเชิญ' }));
+    const username = screen.getByLabelText('ชื่อผู้ใช้สำหรับเข้าสู่ระบบ');
+    await waitFor(() => {
+      expect(username.getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(screen.getAllByText('ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น').length).toBeGreaterThan(0);
+    expect(screen.getByText(/ใช้ชื่อจริง ชื่อเล่น หรือชื่อร้านก็ได้/)).toBeTruthy();
+    expect(screen.getByText(/ครั้งต่อไปพิมพ์ชื่อนี้หรืออีเมลก็เข้าได้/)).toBeTruthy();
   });
 });

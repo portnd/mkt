@@ -23,7 +23,7 @@ import { mediaFolder } from '../../../../../../ui/content-media';
 import { PostingProblems } from '../../../../../../ui/content-publishing';
 import { ContentSteps } from '../../../../../../ui/content-steps';
 import { ContentArchive } from '../../../../../../ui/content-view';
-import { QueueSummary } from '../../../../../../ui/production';
+import { ordersToShow, QueueSummary } from '../../../../../../ui/production';
 import { reelPiece } from '../../../../../../ui/piece-page';
 import { Reel } from '../../../../../../ui/reel';
 
@@ -101,7 +101,7 @@ export default async function ContentPage({
         </div>
       </div>
       <QueueSummary
-        jobs={jobs}
+        jobs={ordersToShow(jobs, (id) => items.find((item) => item.id === id)?.status)}
         titleOf={(id) => items.find((item) => item.id === id)?.title}
         base={base}
         presence={presence}

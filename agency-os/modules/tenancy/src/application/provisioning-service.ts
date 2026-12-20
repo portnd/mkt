@@ -33,6 +33,7 @@ import {
   parseBudget,
   parseEmail,
   parseName,
+  parseUsername,
   parseSlug,
   type Budget,
   type BudgetInput,
@@ -153,6 +154,8 @@ export interface ProvisioningService {
   acceptInvitation(command: {
     readonly token: string;
     readonly displayName: string;
+    /** What a new account signs in by; left out, the email is the username (as before ADR 0071). */
+    readonly username?: string | undefined;
   }): Promise<Result<AcceptedInvitation, AppError>>;
 }
 
@@ -511,6 +514,8 @@ export function createProvisioningService(
     async acceptInvitation(command) {
       const displayName = parseName('displayName', command.displayName);
       if (!displayName.ok) return displayName;
+      const chosen = command.username === undefined ? undefined : parseUsername(command.username);
+      if (chosen && !chosen.ok) return chosen;
       const found = await presentedInvitation(command.token);
       if (!found.ok) return found;
       const { invitation, tenant } = found.value;
@@ -525,9 +530,10 @@ export function createProvisioningService(
 
       // The IdP call happens outside any database transaction (ENGINEERING_STANDARDS §4.4).
       const account: Result<IdentityAccount, AppError> = known
-        ? ok({ subject: known.idpSubject })
+        ? ok({ subject: known.idpSubject, username: invitation.email })
         : await deps.identityProvider.ensureAccount({
             email: invitation.email,
+            username: chosen?.value ?? invitation.email,
             displayName: displayName.value,
             unusedSince: invitation.createdAt,
           });
@@ -585,7 +591,7 @@ export function createProvisioningService(
       return ok({
         tenantId: tenant.id,
         tenantName: tenant.name,
-        username: invitation.email,
+        username: account.value.username,
         role: accepted.value,
         ...(temporaryPassword !== undefined && { temporaryPassword }),
       });

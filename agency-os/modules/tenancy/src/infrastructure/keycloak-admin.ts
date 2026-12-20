@@ -40,6 +40,7 @@ const tokenResponse = z.object({
 
 const userRepresentation = z.object({
   id: z.string().min(1).max(255),
+  username: z.string().optional(),
   email: z.string().optional(),
   createdTimestamp: z.number().int().optional(),
   requiredActions: z.array(z.string()).optional(),
@@ -51,6 +52,13 @@ function unavailable(operation: string, detail: string, cause?: unknown): AppErr
   return new AppError('DEPENDENCY_UNAVAILABLE', `Keycloak ${operation} failed: ${detail}`, {
     ...(cause !== undefined && { cause }),
     details: { dependency: 'keycloak', operation },
+  });
+}
+
+/** The chosen username belongs to another account; the form asks for a different one. */
+function usernameTaken(): AppError {
+  return new AppError('CONFLICT', 'That username is taken', {
+    details: { reason: 'username_taken' },
   });
 }
 
@@ -150,6 +158,27 @@ export function createKeycloakAdmin(
     return ok(parsed.data.find((user) => user.email?.toLowerCase() === email));
   }
 
+  /** Keycloak keeps usernames lower-case, so `exact` finds the one account that has this name. */
+  async function findByUsername(
+    username: string,
+  ): Promise<Result<KeycloakUser | undefined, AppError>> {
+    const url = new URL(usersUrl);
+    url.search = new URLSearchParams({
+      username,
+      exact: 'true',
+      briefRepresentation: 'false',
+      max: '2',
+    }).toString();
+    const response = await admin('find user by username', url, { method: 'GET' });
+    if (!response.ok) return response;
+    if (!response.value.ok) {
+      return err(unavailable('find user by username', `HTTP ${String(response.value.status)}`));
+    }
+    const parsed = userList.safeParse(await response.value.json());
+    if (!parsed.success) return err(unavailable('find user by username', 'unexpected response'));
+    return ok(parsed.data.find((user) => user.username?.toLowerCase() === username));
+  }
+
   function temporaryPassword(): string {
     return Buffer.from(deps.random.bytes(TEMPORARY_PASSWORD_BYTES)).toString('base64url');
   }
@@ -171,6 +200,7 @@ export function createKeycloakAdmin(
   /** Created 201 with the new id as the last path segment of Location; 409 when it exists. */
   async function create(
     email: Email,
+    username: string,
     displayName: string,
     password: string,
   ): Promise<Result<{ readonly created: string } | 'exists', AppError>> {
@@ -178,7 +208,7 @@ export function createKeycloakAdmin(
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        username: email,
+        username,
         email,
         emailVerified: false,
         enabled: true,
@@ -205,31 +235,42 @@ export function createKeycloakAdmin(
     const neverSignedIn = user.requiredActions?.includes('UPDATE_PASSWORD') === true;
     const madeForThisInvite =
       user.createdTimestamp !== undefined && user.createdTimestamp >= unusedSince.getTime();
-    if (!neverSignedIn || !madeForThisInvite) return ok({ subject: user.id });
+    // An account that exists keeps the username it has: the one typed now is not applied to it.
+    const username = user.username ?? user.email ?? '';
+    if (!neverSignedIn || !madeForThisInvite) return ok({ subject: user.id, username });
     const password = temporaryPassword();
     const reset = await resetPassword(user.id, password);
     if (!reset.ok) return reset;
-    return ok({ subject: user.id, temporaryPassword: password });
+    return ok({ subject: user.id, username, temporaryPassword: password });
   }
 
   return {
-    async ensureAccount({ email, displayName, unusedSince }) {
+    async ensureAccount({ email, username, displayName, unusedSince }) {
       const existing = await findByEmail(email);
       if (!existing.ok) return existing;
       if (existing.value) return linkExisting(existing.value, unusedSince);
 
+      // Told before anything is created, so the person can pick another name and try again.
+      const holder = await findByUsername(username);
+      if (!holder.ok) return holder;
+      if (holder.value) return err(usernameTaken());
+
       const password = temporaryPassword();
-      const created = await create(email, displayName, password);
+      const created = await create(email, username, displayName, password);
       if (!created.ok) return created;
       if (created.value !== 'exists') {
-        return ok({ subject: created.value.created, temporaryPassword: password });
+        return ok({ subject: created.value.created, username, temporaryPassword: password });
       }
 
-      // Created concurrently by another request between our lookup and create.
+      // A 409 after both lookups found nothing: another request made an account for this email, or
+      // took this username, in between.
       const raced = await findByEmail(email);
       if (!raced.ok) return raced;
-      if (!raced.value) return err(unavailable('create user', 'conflict without a matching user'));
-      return linkExisting(raced.value, unusedSince);
+      if (raced.value) return linkExisting(raced.value, unusedSince);
+      const taken = await findByUsername(username);
+      if (!taken.ok) return taken;
+      if (taken.value) return err(usernameTaken());
+      return err(unavailable('create user', 'conflict without a matching user'));
     },
   };
 }

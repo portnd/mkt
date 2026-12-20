@@ -1109,7 +1109,12 @@
                 "type": "object",
                 "properties": {
                   "token": { "type": "string", "minLength": 1, "maxLength": 128 },
-                  "displayName": { "type": "string", "minLength": 1, "maxLength": 200 }
+                  "displayName": { "type": "string", "minLength": 1, "maxLength": 200 },
+                  "username": {
+                    "description": "What a new account signs in by (ADR 0071): 3–32 letters, digits and . _ - inside, no @. Left out, the email is the username. An account that already exists keeps its own. 409 `username_taken` when another account has it.",
+                    "type": "string",
+                    "maxLength": 64
+                  }
                 },
                 "required": ["token", "displayName"],
                 "additionalProperties": false

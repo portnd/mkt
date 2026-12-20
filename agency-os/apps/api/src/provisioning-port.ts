@@ -138,6 +138,7 @@ export interface ProvisioningPort {
   acceptInvitation(command: {
     readonly token: string;
     readonly displayName: string;
+    readonly username?: string | undefined;
   }): Promise<Result<AcceptedInvitationDto, AppError>>;
 }
 

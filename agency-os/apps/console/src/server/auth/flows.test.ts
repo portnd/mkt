@@ -60,7 +60,7 @@ describe('auth flows', () => {
         secure: true,
         sameSite: 'lax',
         path: '/auth/callback',
-        maxAge: 600,
+        maxAge: 1800,
       });
     });
 
@@ -122,9 +122,20 @@ describe('auth flows', () => {
       expect(idp.completeCalls).toEqual([]);
     });
 
+    it('still signs in after twenty minutes: a first sign-in has several steps', async () => {
+      const loginCookieValue = await loginCookieFor('/');
+      clock.advance(20 * 60_000);
+      const result = await completeLogin(deps, {
+        search: new URLSearchParams({ code: 'c', state: 'state-1' }),
+        loginCookieValue,
+        currentSessionId: undefined,
+      });
+      expect(result.location).not.toContain('/auth/error');
+    });
+
     it('fails as expired when the login cookie is too old', async () => {
       const loginCookieValue = await loginCookieFor('/');
-      clock.advance(601_000);
+      clock.advance(1_801_000);
       const result = await completeLogin(deps, {
         search: new URLSearchParams({ code: 'c', state: 'state-1' }),
         loginCookieValue,

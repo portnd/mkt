@@ -176,12 +176,17 @@ describe('createInvitationClient', () => {
     const { calls, fetch } = recorder(() => Response.json({ tenantName: 'JE Solar' }));
     const client = createInvitationClient({ baseUrl: new URL('http://api.internal:8080'), fetch });
     await client.preview(TOKEN);
-    await client.accept(TOKEN, 'Somchai');
+    await client.accept(TOKEN, 'Somchai', 'somchai');
     expect(
       calls.map((call) => [call.method, call.url.pathname, call.body, call.authorization]),
     ).toEqual([
       ['POST', '/v1/invitations/preview', { token: TOKEN }, null],
-      ['POST', '/v1/invitations/accept', { token: TOKEN, displayName: 'Somchai' }, null],
+      [
+        'POST',
+        '/v1/invitations/accept',
+        { token: TOKEN, displayName: 'Somchai', username: 'somchai' },
+        null,
+      ],
     ]);
     expect(calls.every((call) => !call.url.href.includes(TOKEN))).toBe(true);
   });

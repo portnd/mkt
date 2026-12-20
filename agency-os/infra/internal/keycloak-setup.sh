@@ -85,6 +85,22 @@ kc update realms/agency-os \
   -s 'supportedLocales=["th","en"]' \
   -s defaultLocale=th >/dev/null
 
+# The family name is not required (ADR 0071, amendment). Keycloak's stock user profile asks everyone for one,
+# and an invitee who typed a one-word name was sent to an "Update Account Information" page at first
+# sign-in, one more step in a flow that times out. The first name stays required: an account is
+# always made with one. Only the `required` block of the lastName attribute is removed (awk, as the
+# JSON is pretty-printed one key per line); nothing else of the profile is touched, and a profile
+# that already lacks it is written back unchanged.
+kc get users/profile -r agency-os |
+  awk '
+    /"name" *: *"lastName"/ { in_last = 1 }
+    in_last && /"required" *: *\{/ { skipping = 1 }
+    skipping { if ($0 ~ /\}/) { skipping = 0; in_last = 0 } ; next }
+    in_last && /"multivalued"/ { in_last = 0 }
+    { print }
+  ' |
+  kc update users/profile -r agency-os -f - >/dev/null
+
 # A password alone signs in (ADR 0061): no account is asked to set up a one-time code, also one
 # made before that still waits for it, and the browser flow no longer asks for a code, also from
 # accounts that set one up before. The step keeps its place and priority in the flow.

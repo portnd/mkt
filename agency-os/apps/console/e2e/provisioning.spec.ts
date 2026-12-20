@@ -57,10 +57,13 @@ test('a platform operator creates a workspace and the invitee accepts the one-ti
   const token = link.split('#')[1] ?? '';
   expect(requests.some((url) => url.includes(token))).toBe(false);
 
-  await invitee.getByLabel('ชื่อที่จะแสดง').fill('E2E Invitee');
+  // A username of their own, and the name the team sees (ADR 0071).
+  const username = `e2e-${stamp}`.toLowerCase();
+  await invitee.getByLabel('ชื่อผู้ใช้สำหรับเข้าสู่ระบบ').fill(username);
+  await invitee.getByLabel('ชื่อของคุณ').fill('E2E Invitee');
   await invitee.getByRole('button', { name: 'ยอมรับคำเชิญ' }).click();
   await expect(invitee.getByText('เข้าร่วมเรียบร้อยแล้ว')).toBeVisible();
-  await expect(invitee.getByText(email)).toBeVisible();
+  await expect(invitee.getByText(username, { exact: true })).toBeVisible();
   await expect(invitee.getByText('รหัสผ่านชั่วคราว (แสดงครั้งเดียว):')).toBeVisible();
 
   // The link works once. A fresh page: on /invite, going to /invite#… is only a fragment change.

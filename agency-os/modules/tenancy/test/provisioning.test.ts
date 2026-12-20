@@ -48,7 +48,11 @@ let operatorId: UserId;
 const clock = new ManualClock('2026-12-04T03:00:00.000Z');
 const idp = {
   next: (): Result<IdentityAccount, AppError> =>
-    ok({ subject: `kc-${randomBytes(6).toString('hex')}`, temporaryPassword: 'One-Time-Pass-1' }),
+    ok({
+      subject: `kc-${randomBytes(6).toString('hex')}`,
+      username: 'somchai',
+      temporaryPassword: 'One-Time-Pass-1',
+    }),
 };
 
 const suffix = () => randomBytes(4).toString('hex');

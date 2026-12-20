@@ -415,7 +415,16 @@ export const provisioningRoutes: FastifyPluginCallbackZod<{
           'Accept a one-time invite link: makes the sign-in account if needed and joins the workspace',
         tags: ['tenancy'],
         security: [],
-        body: tokenBody.extend({ displayName: z.string().min(1).max(200) }),
+        body: tokenBody.extend({
+          displayName: z.string().min(1).max(200),
+          username: z
+            .string()
+            .max(64)
+            .optional()
+            .describe(
+              'What a new account signs in by (ADR 0071): 3–32 letters, digits and . _ - inside, no @. Left out, the email is the username. An account that already exists keeps its own. 409 `username_taken` when another account has it.',
+            ),
+        }),
         response: {
           200: z.object({
             tenantId: z.uuid(),
