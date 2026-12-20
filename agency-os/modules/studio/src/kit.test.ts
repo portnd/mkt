@@ -29,6 +29,16 @@ describe('the house studio', () => {
     expect(paths.some((path) => path.includes('/bin/'))).toBe(false);
   });
 
+  it('makes a maker earn "not found" before it asks the team for a picture (founder, 20 Dec 2026)', async () => {
+    const start = studioKit().find(({ path }) => path === 'guide/START.md');
+    const text = start === undefined ? '' : await textOf(start.open());
+    // A search of eleven pictures on one site and a blocked page is not a reason to ask.
+    expect(text).toContain('forty or more candidates on at least three of the places above');
+    expect(text).toContain('at least four different wordings');
+    expect(text).toContain("workshop's own Chrome");
+    expect(text).toContain('never the first move, and never the only choice');
+  });
+
   it('names no file in its guide that it does not hold or the brand does not bring', async () => {
     const files = studioKit();
     const paths = new Set(files.map(({ path }) => path));
