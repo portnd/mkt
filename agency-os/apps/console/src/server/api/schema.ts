@@ -26,6 +26,8 @@ export type paths = {
           'application/json': {
             displayName: string;
             token: string;
+            /** @description What a new account signs in by (ADR 0071): 3–32 letters, digits and . _ - inside, no @. Left out, the email is the username. An account that already exists keeps its own. 409 `username_taken` when another account has it. */
+            username?: string;
           };
         };
       };

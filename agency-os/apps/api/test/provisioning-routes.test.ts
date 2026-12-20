@@ -352,6 +352,52 @@ describe('provisioning routes', () => {
       expect(logged).not.toContain(INVITE_TOKEN);
     });
 
+    it('passes the chosen username on, and leaves it out for an older console', async () => {
+      const withName = await send(
+        {
+          method: 'POST',
+          url: '/v1/invitations/accept',
+          payload: { token: INVITE_TOKEN, displayName: 'Somchai', username: 'somchai' },
+        },
+        false,
+      );
+      expect(withName.statusCode).toBe(200);
+      expect(api.provisioningPort.calls.at(-1)).toEqual({
+        method: 'acceptInvitation',
+        args: [{ token: INVITE_TOKEN, displayName: 'Somchai', username: 'somchai' }],
+      });
+    });
+
+    it('refuses a username that is far too long before the service hears of it', async () => {
+      const before = api.provisioningPort.calls.length;
+      const response = await send(
+        {
+          method: 'POST',
+          url: '/v1/invitations/accept',
+          payload: { token: INVITE_TOKEN, displayName: 'Somchai', username: 'x'.repeat(65) },
+        },
+        false,
+      );
+      expect(response.statusCode).toBe(400);
+      expect(api.provisioningPort.calls.length).toBe(before);
+    });
+
+    it('answers a taken username with its reason, so the form can ask for another', async () => {
+      api.provisioningPort.failWith = new AppError('CONFLICT', 'That username is taken', {
+        details: { reason: 'username_taken' },
+      });
+      const response = await send(
+        {
+          method: 'POST',
+          url: '/v1/invitations/accept',
+          payload: { token: INVITE_TOKEN, displayName: 'Somchai', username: 'somchai' },
+        },
+        false,
+      );
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ details: { reason: 'username_taken' } });
+    });
+
     it('explains an unusable link with its reason', async () => {
       api.provisioningPort.failWith = new AppError('CONFLICT', 'expired', {
         details: { reason: 'invitation_expired' },

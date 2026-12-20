@@ -30,6 +30,39 @@ export function parseName(field: 'name' | 'displayName', raw: string): Result<st
   return ok(name);
 }
 
+export const MIN_USERNAME_LENGTH = 3;
+export const MAX_USERNAME_LENGTH = 32;
+const NAME_SEPARATORS = '._-';
+const LOWER_LETTERS_AND_DIGITS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/**
+ * The name a person signs in with, chosen when they accept an invitation (ADR 0071): 3–32 lower-case
+ * letters, digits and the separators `.` `_` `-`, starting and ending with a letter or digit. Capitals
+ * are folded (the identity provider keeps usernames lower-case). An `@` is never allowed, so a
+ * username can never read as somebody else's email address, which also signs in. A character scan,
+ * not a regex: the value is untrusted input.
+ */
+export function parseUsername(raw: string): Result<string, AppError> {
+  const username = raw.trim().toLowerCase();
+  const refuse = (why: string) => err(invalid('username', why));
+  if (username.length < MIN_USERNAME_LENGTH || username.length > MAX_USERNAME_LENGTH) {
+    return refuse(
+      `username must be ${String(MIN_USERNAME_LENGTH)}–${String(MAX_USERNAME_LENGTH)} characters`,
+    );
+  }
+  for (const [index, char] of [...username].entries()) {
+    const inner = index > 0 && index < username.length - 1;
+    const allowed =
+      LOWER_LETTERS_AND_DIGITS.includes(char) || (inner && NAME_SEPARATORS.includes(char));
+    if (!allowed) {
+      return refuse(
+        'username may hold letters a–z, digits and . _ - inside, and starts and ends with a letter or digit',
+      );
+    }
+  }
+  return ok(username);
+}
+
 export type TenantSlug = Brand<string, 'TenantSlug'>;
 
 /** Mirrors tenants_slug_format: lower-case letters, digits and inner hyphens, at most 63. */

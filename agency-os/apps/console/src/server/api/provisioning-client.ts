@@ -160,7 +160,11 @@ export function createMembersClient(client: Client<paths>): MembersClient {
 
 export interface InvitationClient {
   readonly preview: (token: string) => Promise<InvitationPreview>;
-  readonly accept: (token: string, displayName: string) => Promise<AcceptedInvitation>;
+  readonly accept: (
+    token: string,
+    displayName: string,
+    username: string,
+  ) => Promise<AcceptedInvitation>;
 }
 
 /**
@@ -181,8 +185,10 @@ export function createInvitationClient(options: {
     async preview(token) {
       return unwrap(await client.POST('/v1/invitations/preview', { body: { token } }));
     },
-    async accept(token, displayName) {
-      return unwrap(await client.POST('/v1/invitations/accept', { body: { token, displayName } }));
+    async accept(token, displayName, username) {
+      return unwrap(
+        await client.POST('/v1/invitations/accept', { body: { token, displayName, username } }),
+      );
     },
   };
 }

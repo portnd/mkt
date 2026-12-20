@@ -68,6 +68,7 @@ function adapter(clientSecret = CLIENT_SECRET) {
 }
 
 const freshEmail = () => `invitee-${randomBytes(4).toString('hex')}@je-solar.test` as Email;
+const freshUsername = () => `invitee-${randomBytes(4).toString('hex')}`;
 
 /** Reads a user back through the service account, to see what the adapter really did. */
 async function inspect(email: Email): Promise<Record<string, unknown>> {
@@ -103,17 +104,20 @@ async function serviceToken(): Promise<string> {
 describe('Keycloak admin adapter (contract, dev realm)', () => {
   it('creates an account that must set its own password at first sign-in, and nothing else', async () => {
     const email = freshEmail();
+    const username = freshUsername();
     const created = await adapter().ensureAccount({
       email,
+      username,
       displayName: 'Somchai Jaidee',
       unusedSince: new Date(Date.now() - 60_000),
     });
     if (!created.ok) throw created.error;
     expect(created.value.temporaryPassword).toMatch(/^[A-Za-z0-9_-]{20}$/);
+    expect(created.value.username).toBe(username);
     const user = await inspect(email);
     expect(user).toMatchObject({
       id: created.value.subject,
-      username: email,
+      username,
       email,
       enabled: true,
       emailVerified: false,
@@ -126,45 +130,91 @@ describe('Keycloak admin adapter (contract, dev realm)', () => {
   it('is idempotent by email: a retry refreshes the unused one-time password, same account', async () => {
     const email = freshEmail();
     const unusedSince = new Date(Date.now() - 60_000);
-    const first = await adapter().ensureAccount({ email, displayName: 'Somchai', unusedSince });
-    const second = await adapter().ensureAccount({ email, displayName: 'Somchai', unusedSince });
+    const username = freshUsername();
+    const first = await adapter().ensureAccount({
+      email,
+      username,
+      displayName: 'Somchai',
+      unusedSince,
+    });
+    const second = await adapter().ensureAccount({
+      email,
+      username: freshUsername(),
+      displayName: 'Somchai',
+      unusedSince,
+    });
     if (!first.ok || !second.ok) throw new Error('ensureAccount failed');
     expect(second.value.subject).toBe(first.value.subject);
+    // The account keeps the username it was made with.
+    expect(second.value.username).toBe(username);
     expect(second.value.temporaryPassword).toBeDefined();
     expect(second.value.temporaryPassword).not.toBe(first.value.temporaryPassword);
   });
 
   it('only links an account that existed before the invitation', async () => {
     const email = freshEmail();
+    const username = freshUsername();
     const first = await adapter().ensureAccount({
       email,
+      username,
       displayName: 'Somchai',
       unusedSince: new Date(0),
     });
     const later = await adapter().ensureAccount({
       email,
+      username: freshUsername(),
       displayName: 'Somchai',
       unusedSince: new Date(Date.now() + 60_000),
     });
     if (!first.ok || !later.ok) throw new Error('ensureAccount failed');
-    expect(later.value).toEqual({ subject: first.value.subject });
+    expect(later.value).toEqual({ subject: first.value.subject, username });
   });
 
   it('links the e2e owner already in the realm without touching its password', async () => {
     const linked = await adapter().ensureAccount({
       email: 'e2e-owner@agency-os.test' as Email,
+      username: freshUsername(),
       displayName: 'E2E Owner',
       unusedSince: new Date(0),
     });
-    expect(linked).toEqual({
-      ok: true,
-      value: { subject: 'e2e00000-0000-4000-8000-000000000001' },
+    expect(linked.ok && linked.value.subject).toBe('e2e00000-0000-4000-8000-000000000001');
+  });
+
+  it('refuses a username another account has, and creates nothing', async () => {
+    const taken = freshUsername();
+    const first = await adapter().ensureAccount({
+      email: freshEmail(),
+      username: taken,
+      displayName: 'First',
+      unusedSince: new Date(0),
     });
+    expect(first.ok).toBe(true);
+    const otherEmail = freshEmail();
+    const second = await adapter().ensureAccount({
+      email: otherEmail,
+      username: taken,
+      displayName: 'Second',
+      unusedSince: new Date(0),
+    });
+    expect(second.ok ? undefined : [second.error.code, second.error.details]).toEqual([
+      'CONFLICT',
+      { reason: 'username_taken' },
+    ]);
+    const token = await serviceToken();
+    const found = await fetch(
+      new URL(
+        `admin/realms/agency-os/users?email=${encodeURIComponent(otherEmail)}&exact=true`,
+        baseUrl.href,
+      ),
+      { headers: { authorization: `Bearer ${token}` } },
+    );
+    expect(await found.json()).toEqual([]);
   });
 
   it('fails closed with a wrong client secret', async () => {
     const result = await adapter('wrong-secret').ensureAccount({
       email: freshEmail(),
+      username: freshUsername(),
       displayName: 'X',
       unusedSince: new Date(),
     });
@@ -211,7 +261,7 @@ describe('sign-in pages (ADR 0059)', () => {
     expect(response.status).toBe(200);
     expect(html).toContain('<html class="aos" lang="th"');
     expect(html).toContain('<title>เข้าสู่ระบบ · Agency OS</title>');
-    expect(html).toContain('ใช้อีเมลที่ได้รับคำเชิญจากทีมงาน');
+    expect(html).toContain('พิมพ์ชื่อผู้ใช้ หรืออีเมลที่ได้รับคำเชิญ ก็เข้าได้เหมือนกัน');
     for (const id of ['id="username"', 'id="password"', 'id="kc-login"']) {
       expect(html).toContain(id);
     }

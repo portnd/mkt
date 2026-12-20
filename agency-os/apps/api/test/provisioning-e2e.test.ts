@@ -58,10 +58,10 @@ describe('provisioning end to end (PostgreSQL + RLS, agency_provisioner)', () =>
   let api: TestApi;
   const issuedSubjects: string[] = [];
   const identityProvider: IdentityProviderAdmin = {
-    ensureAccount: () => {
+    ensureAccount: ({ username }) => {
       const subject = `kc-invitee-${suffix()}`;
       issuedSubjects.push(subject);
-      return Promise.resolve(ok({ subject, temporaryPassword: 'One-Time-Pass-1' }));
+      return Promise.resolve(ok({ subject, username, temporaryPassword: 'One-Time-Pass-1' }));
     },
   };
 
@@ -141,10 +141,12 @@ describe('provisioning end to end (PostgreSQL + RLS, agency_provisioner)', () =>
     const accepted = await call(undefined, 'POST', '/v1/invitations/accept', {
       token: invitation.token,
       displayName: 'Somchai Jaidee',
+      username: 'Somchai.J',
     });
     expect(accepted.statusCode).toBe(200);
     expect(accepted.json()).toMatchObject({
       tenantId: tenant.id,
+      username: 'somchai.j',
       role: 'client_admin',
       temporaryPassword: 'One-Time-Pass-1',
     });

@@ -383,8 +383,11 @@ describe('invite page: preview and accept', () => {
 
   it('accepts and returns the one-time password for this page only', async () => {
     const client = invitations();
-    const state = await acceptInvitation(client, form({ token: TOKEN, displayName: ' Somchai ' }));
-    expect(client.accept).toHaveBeenCalledWith(TOKEN, 'Somchai');
+    const state = await acceptInvitation(
+      client,
+      form({ token: TOKEN, displayName: ' Somchai ', username: ' Somchai ' }),
+    );
+    expect(client.accept).toHaveBeenCalledWith(TOKEN, 'Somchai', 'somchai');
     expect(state).toEqual({
       status: 'accepted',
       tenantName: 'JE Solar',
@@ -404,21 +407,71 @@ describe('invite page: preview and accept', () => {
         }),
     });
     expect(
-      await acceptInvitation(client, form({ token: TOKEN, displayName: 'X' })),
+      await acceptInvitation(client, form({ token: TOKEN, displayName: 'X', username: 'xyz' })),
     ).not.toHaveProperty('temporaryPassword');
   });
 
   it('rejects a missing name or token, and explains a used link', async () => {
     expect(
-      (await acceptInvitation(invitations(), form({ token: TOKEN, displayName: '' }))).status,
+      (
+        await acceptInvitation(
+          invitations(),
+          form({ token: TOKEN, displayName: '', username: 'xyz' }),
+        )
+      ).status,
     ).toBe('error');
     expect(
-      (await acceptInvitation(invitations(), form({ token: 'x', displayName: 'X' }))).status,
+      (
+        await acceptInvitation(
+          invitations(),
+          form({ token: 'x', displayName: 'X', username: 'xyz' }),
+        )
+      ).status,
     ).toBe('error');
     const used = invitations({ accept: () => Promise.reject(problem('invitation_accepted')) });
-    expect(await acceptInvitation(used, form({ token: TOKEN, displayName: 'X' }))).toEqual({
+    expect(
+      await acceptInvitation(used, form({ token: TOKEN, displayName: 'X', username: 'xyz' })),
+    ).toEqual({
       status: 'error',
       message: 'ลิงก์เชิญนี้ถูกใช้ไปแล้ว ถ้าเป็นของคุณ ให้เข้าสู่ระบบได้เลย',
+    });
+  });
+
+  it.each(['', 'ab', 'x'.repeat(33), 'som chai', 'somchai@je-solar.co.th', '-somchai', 'สมชาย'])(
+    'refuses the username %j on its own field, without calling the API',
+    async (username) => {
+      const client = invitations();
+      const state = await acceptInvitation(
+        client,
+        form({ token: TOKEN, displayName: 'Somchai', username }),
+      );
+      expect(state).toMatchObject({
+        status: 'error',
+        fieldErrors: { username: expect.any(String) },
+      });
+      expect(client.accept).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows the name and username problems together', async () => {
+    const state = await acceptInvitation(
+      invitations(),
+      form({ token: TOKEN, displayName: '', username: 'a' }),
+    );
+    expect(state).toMatchObject({
+      status: 'error',
+      fieldErrors: { displayName: expect.any(String), username: expect.any(String) },
+    });
+  });
+
+  it('tells a taken username on the username field, so another can be tried', async () => {
+    const taken = invitations({ accept: () => Promise.reject(problem('username_taken', 409)) });
+    expect(
+      await acceptInvitation(taken, form({ token: TOKEN, displayName: 'X', username: 'somchai' })),
+    ).toEqual({
+      status: 'error',
+      message: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น',
+      fieldErrors: { username: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น' },
     });
   });
 });

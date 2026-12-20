@@ -5,6 +5,7 @@ import type { InvitationClient, MemberRole } from '../api/provisioning-client';
 import { field, invalidForm, type FormState } from './form-state';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
+import { isUsername } from '../username';
 
 /**
  * The work behind provisioning's Server Actions (ADR 0048), free of Next.js. Every input, ids
@@ -132,6 +133,13 @@ const displayNameField = z
   .trim()
   .min(1, { error: 'กรุณากรอกชื่อที่จะแสดง' })
   .max(200, { error: 'ชื่อยาวเกินไป' });
+
+/** What a new account signs in by; folded to lower case like the API does. */
+const usernameField = z.string().trim().toLowerCase().refine(isUsername, {
+  error: 'ชื่อผู้ใช้ต้องยาว 3–32 ตัว ใช้ a–z ตัวเลข และ . _ - (ไม่ขึ้นต้นหรือลงท้ายด้วยเครื่องหมาย ห้ามเว้นวรรคหรือ @)',
+});
+
+const TAKEN_NAME_MESSAGE = 'ชื่อผู้ใช้นี้มีคนใช้แล้ว ลองชื่ออื่น';
 
 /** The invite link built from the token the API returned once. The fragment never leaves the browser. */
 export function inviteLink(appUrl: URL, token: string): string {
@@ -355,10 +363,13 @@ export async function acceptInvitation(
 ): Promise<AcceptState> {
   const token = tokenField.safeParse(field(form, 'token'));
   if (!token.success) return BAD_REFERENCE;
-  const displayName = displayNameField.safeParse(field(form, 'displayName'));
-  if (!displayName.success) return invalidForm(displayName.error);
+  const parsed = z
+    .object({ displayName: displayNameField, username: usernameField })
+    .safeParse({ displayName: field(form, 'displayName'), username: field(form, 'username') });
+  if (!parsed.success) return invalidForm(parsed.error);
+  const { displayName, username } = parsed.data;
   try {
-    const accepted = await invitations.accept(token.data, displayName.data);
+    const accepted = await invitations.accept(token.data, displayName, username);
     return {
       status: 'accepted',
       tenantName: accepted.tenantName,
@@ -368,6 +379,14 @@ export async function acceptInvitation(
         : { temporaryPassword: accepted.temporaryPassword }),
     };
   } catch (error) {
+    // The one refusal the person fixes on the field itself, so they can try another name.
+    if (error instanceof ApiProblem && error.reason === 'username_taken') {
+      return {
+        status: 'error',
+        message: TAKEN_NAME_MESSAGE,
+        fieldErrors: { username: TAKEN_NAME_MESSAGE },
+      };
+    }
     return refusal(error);
   }
 }

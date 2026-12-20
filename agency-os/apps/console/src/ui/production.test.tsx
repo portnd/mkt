@@ -7,6 +7,7 @@ import {
   isOpen,
   LearnedView,
   placeInLine,
+  ordersToShow,
   QueueSummary,
   WorkStatus,
   workTitle,
@@ -198,6 +199,40 @@ describe('holdUp and placeInLine', () => {
   it('counts from one, and zero for an order that does not wait', () => {
     expect(placeInLine(job({ id: 'j3' }), presence({ waitingJobIds: ['j1', 'j2', 'j3'] }))).toBe(3);
     expect(placeInLine(job({ id: 'jx' }), ON)).toBe(0);
+  });
+});
+
+describe('ordersToShow', () => {
+  const blocked = job({ id: 'b1', status: 'blocked', note: 'ส่งตรวจไม่ได้' });
+  const statusOf = (status: string | undefined) => (id: string) =>
+    id === 'i1' ? status : undefined;
+
+  it.each(['idea', 'draft', 'changes_requested'])(
+    'keeps a stopped order while its piece is %s',
+    (status) => {
+      expect(ordersToShow([blocked], statusOf(status))).toEqual([blocked]);
+    },
+  );
+
+  it.each(['in_review', 'client_review', 'approved', 'scheduled', 'published', 'archived'])(
+    'drops a stopped order once its piece is %s',
+    (status) => {
+      expect(ordersToShow([blocked], statusOf(status))).toEqual([]);
+    },
+  );
+
+  it('drops a stopped order whose piece is no longer listed', () => {
+    expect(ordersToShow([blocked], statusOf(undefined))).toEqual([]);
+  });
+
+  it('keeps orders in the queue or at work, and an order for the whole brand', () => {
+    const { itemId: _none, ...brandWide } = job({ id: 'b2', kind: 'ideas', status: 'blocked' });
+    const others = [
+      job({ id: 'q', status: 'queued' }),
+      job({ id: 'w', status: 'working' }),
+      brandWide,
+    ];
+    expect(ordersToShow(others, statusOf('in_review'))).toEqual(others);
   });
 });
 

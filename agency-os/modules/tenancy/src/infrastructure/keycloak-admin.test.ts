@@ -79,11 +79,18 @@ function admin(responders: Responder[], baseUrl = BASE) {
   return { adapter, calls: keycloak.calls };
 }
 
-const ensure = (adapter: ReturnType<typeof admin>['adapter']) =>
-  adapter.ensureAccount({ email: EMAIL, displayName: 'Somchai Jaidee', unusedSince: INVITED_AT });
+const SIGN_IN_NAME = 'somchai';
+const ensure = (adapter: ReturnType<typeof admin>['adapter'], username: string = SIGN_IN_NAME) =>
+  adapter.ensureAccount({
+    email: EMAIL,
+    username,
+    displayName: 'Somchai Jaidee',
+    unusedSince: INVITED_AT,
+  });
 
 const existing = (overrides: Record<string, unknown> = {}) => ({
   id: 'kc-user-1',
+  username: 'somchai-old',
   email: EMAIL,
   createdTimestamp: INVITED_AT.getTime() - 1,
   requiredActions: [],
@@ -95,14 +102,16 @@ describe('createKeycloakAdmin', () => {
     const { adapter, calls } = admin([
       () => token(),
       () => json(200, []),
+      () => json(200, []),
       () => empty(201, { location: `${BASE}/admin/realms/agency-os/users/kc-new-id` }),
     ]);
     const result = await ensure(adapter);
     expect(result.ok && result.value.subject).toBe('kc-new-id');
+    expect(result.ok && result.value.username).toBe(SIGN_IN_NAME);
     const password = result.ok ? result.value.temporaryPassword : undefined;
     expect(password).toMatch(/^[A-Za-z0-9_-]{20}$/);
 
-    const [tokenCall, findCall, createCall] = calls;
+    const [tokenCall, findCall, usernameCall, createCall] = calls;
     expect(tokenCall?.url).toBe(`${BASE}/realms/agency-os/protocol/openid-connect/token`);
     expect(new URLSearchParams(tokenCall?.body)).toEqual(
       new URLSearchParams({
@@ -120,9 +129,15 @@ describe('createKeycloakAdmin', () => {
       max: '2',
     });
     expect(findCall?.headers['authorization']).toBe('Bearer service-token');
+    expect(Object.fromEntries(new URL(usernameCall?.url ?? '').searchParams)).toEqual({
+      username: SIGN_IN_NAME,
+      exact: 'true',
+      briefRepresentation: 'false',
+      max: '2',
+    });
     expect(createCall?.method).toBe('POST');
     expect(JSON.parse(createCall?.body ?? '{}')).toEqual({
-      username: EMAIL,
+      username: SIGN_IN_NAME,
       email: EMAIL,
       emailVerified: false,
       enabled: true,
@@ -137,10 +152,16 @@ describe('createKeycloakAdmin', () => {
     const { adapter, calls } = admin([
       () => token(),
       () => json(200, []),
+      () => json(200, []),
       () => empty(201, { location: `${BASE}/admin/realms/agency-os/users/kc-new-id` }),
     ]);
-    await adapter.ensureAccount({ email: EMAIL, displayName: 'Somchai', unusedSince: INVITED_AT });
-    const body = JSON.parse(calls[2]?.body ?? '{}') as Record<string, unknown>;
+    await adapter.ensureAccount({
+      email: EMAIL,
+      username: SIGN_IN_NAME,
+      displayName: 'Somchai',
+      unusedSince: INVITED_AT,
+    });
+    const body = JSON.parse(calls[3]?.body ?? '{}') as Record<string, unknown>;
     expect(body['firstName']).toBe('Somchai');
     expect(body).not.toHaveProperty('lastName');
   });
@@ -152,15 +173,24 @@ describe('createKeycloakAdmin', () => {
     const { adapter, calls } = admin([
       () => token(),
       () => json(200, []),
+      () => json(200, []),
       () => empty(201, { location: `${BASE}/admin/realms/agency-os/users/kc-new-id` }),
     ]);
-    await adapter.ensureAccount({ email: EMAIL, displayName, unusedSince: INVITED_AT });
-    expect(JSON.parse(calls[2]?.body ?? '{}')).toMatchObject(names);
+    await adapter.ensureAccount({
+      email: EMAIL,
+      username: SIGN_IN_NAME,
+      displayName,
+      unusedSince: INVITED_AT,
+    });
+    expect(JSON.parse(calls[3]?.body ?? '{}')).toMatchObject(names);
   });
 
   it('only links an existing account that has signed in before: no password', async () => {
     const { adapter, calls } = admin([() => token(), () => json(200, [existing()])]);
-    expect(await ensure(adapter)).toEqual({ ok: true, value: { subject: 'kc-user-1' } });
+    expect(await ensure(adapter)).toEqual({
+      ok: true,
+      value: { subject: 'kc-user-1', username: 'somchai-old' },
+    });
     expect(calls).toHaveLength(2);
   });
 
@@ -173,7 +203,10 @@ describe('createKeycloakAdmin', () => {
           existing({ id: 'kc-exact', email: 'SomChai@JE-Solar.co.th' }),
         ]),
     ]);
-    expect(await ensure(adapter)).toEqual({ ok: true, value: { subject: 'kc-exact' } });
+    expect(await ensure(adapter)).toEqual({
+      ok: true,
+      value: { subject: 'kc-exact', username: 'somchai-old' },
+    });
   });
 
   it('refreshes the one-time password of an unused account made for this invitation', async () => {
@@ -200,17 +233,63 @@ describe('createKeycloakAdmin', () => {
       () => token(),
       () => json(200, [existing({ requiredActions: ['UPDATE_PASSWORD'] })]),
     ]);
-    expect(await ensure(adapter)).toEqual({ ok: true, value: { subject: 'kc-user-1' } });
+    expect(await ensure(adapter)).toEqual({
+      ok: true,
+      value: { subject: 'kc-user-1', username: 'somchai-old' },
+    });
   });
 
   it('links the account another request created between lookup and create', async () => {
     const { adapter } = admin([
       () => token(),
       () => json(200, []),
+      () => json(200, []),
       () => empty(409),
       () => json(200, [existing()]),
     ]);
-    expect(await ensure(adapter)).toEqual({ ok: true, value: { subject: 'kc-user-1' } });
+    expect(await ensure(adapter)).toEqual({
+      ok: true,
+      value: { subject: 'kc-user-1', username: 'somchai-old' },
+    });
+  });
+
+  it('refuses a username another account has, before creating anything', async () => {
+    const { adapter, calls } = admin([
+      () => token(),
+      () => json(200, []),
+      () =>
+        json(200, [existing({ id: 'kc-other', username: SIGN_IN_NAME, email: 'x@example.com' })]),
+    ]);
+    const result = await ensure(adapter);
+    expect(result.ok ? undefined : [result.error.code, result.error.details]).toEqual([
+      'CONFLICT',
+      { reason: 'username_taken' },
+    ]);
+    expect(calls.map((call) => call.method)).toEqual(['POST', 'GET', 'GET']);
+  });
+
+  it('matches the username exactly, ignoring near matches', async () => {
+    const { adapter } = admin([
+      () => token(),
+      () => json(200, []),
+      () => json(200, [existing({ username: 'somchai2', email: 'x@example.com' })]),
+      () => empty(201, { location: `${BASE}/admin/realms/agency-os/users/kc-new-id` }),
+    ]);
+    expect((await ensure(adapter)).ok).toBe(true);
+  });
+
+  it('says the username is taken when another request took it between lookup and create', async () => {
+    const { adapter } = admin([
+      () => token(),
+      () => json(200, []),
+      () => json(200, []),
+      () => empty(409),
+      () => json(200, []),
+      () =>
+        json(200, [existing({ id: 'kc-other', username: SIGN_IN_NAME, email: 'x@example.com' })]),
+    ]);
+    const result = await ensure(adapter);
+    expect(result.ok ? undefined : result.error.details).toEqual({ reason: 'username_taken' });
   });
 
   it('reuses the service token until shortly before it expires', async () => {
@@ -259,18 +338,33 @@ describe('createKeycloakAdmin', () => {
       'a retried request is rejected again',
       [() => token(), () => empty(401), () => token(), () => empty(401)],
     ],
-    ['the create fails', [() => token(), () => json(200, []), () => empty(400)]],
+    ['the username lookup fails', [() => token(), () => json(200, []), () => empty(403)]],
+    [
+      'the username lookup response is malformed',
+      [() => token(), () => json(200, []), () => json(200, { users: [] })],
+    ],
+    [
+      'the create fails',
+      [() => token(), () => json(200, []), () => json(200, []), () => empty(400)],
+    ],
     [
       'the create answers without a Location',
-      [() => token(), () => json(200, []), () => empty(201)],
+      [() => token(), () => json(200, []), () => json(200, []), () => empty(201)],
     ],
     [
       'the lookup after a 409 fails',
-      [() => token(), () => json(200, []), () => empty(409), () => empty(500)],
+      [() => token(), () => json(200, []), () => json(200, []), () => empty(409), () => empty(500)],
     ],
     [
       'a 409 has no matching user',
-      [() => token(), () => json(200, []), () => empty(409), () => json(200, [])],
+      [
+        () => token(),
+        () => json(200, []),
+        () => json(200, []),
+        () => empty(409),
+        () => json(200, []),
+        () => json(200, []),
+      ],
     ],
     [
       'the password reset fails',

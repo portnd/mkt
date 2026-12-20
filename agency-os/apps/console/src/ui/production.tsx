@@ -28,6 +28,26 @@ const WORKING: Readonly<Record<ProductionJob['kind'], string>> = {
 export const isOpen = (job: Pick<ProductionJob, 'status'> | null): boolean =>
   job?.status === 'queued' || job?.status === 'working';
 
+/** The item statuses where a stopped order still needs a person: the piece is not handed in yet. */
+const NOT_HANDED_IN = new Set(['idea', 'draft', 'changes_requested']);
+
+/**
+ * The orders worth showing. A stopped order is dropped once its piece has moved on (sent for review,
+ * approved, scheduled, published or archived): a person handed the files in themselves, and the old
+ * "Claude could not go on" line would only say something that is no longer true (founder, 20 Dec
+ * 2026: two pieces sent for review still showed it). Orders in the queue or at work always show.
+ */
+export function ordersToShow(
+  jobs: readonly ProductionJob[],
+  statusOf: (itemId: string) => string | undefined,
+): readonly ProductionJob[] {
+  return jobs.filter((job) => {
+    if (job.status !== 'blocked' || job.itemId === undefined) return true;
+    const status = statusOf(job.itemId);
+    return status !== undefined && NOT_HANDED_IN.has(status);
+  });
+}
+
 /** Why waiting work does not start, when something stops it: the computer is off or full. */
 export function holdUp(presence: HelperPresence): string | undefined {
   if (!presence.online) return OFFLINE;

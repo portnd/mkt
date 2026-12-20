@@ -9,8 +9,12 @@ export interface LoginState extends LoginChecks {
   readonly returnTo: string;
 }
 
-/** Ten minutes to finish signing in (including setting up the authenticator app). */
-export const LOGIN_STATE_TTL_SECONDS = 600;
+/**
+ * Thirty minutes to finish signing in, as long as Keycloak keeps a login open (its login timeout).
+ * A first sign-in has several steps (the one-time password, a new password of one's own, a profile
+ * page), and ten minutes cut people off in the middle (ADR 0071, amendment).
+ */
+export const LOGIN_STATE_TTL_SECONDS = 1800;
 
 const AUDIENCE = 'agency-os-console:login-state';
 
