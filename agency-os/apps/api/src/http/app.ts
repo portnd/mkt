@@ -97,7 +97,7 @@ import {
 } from '../routes/provisioning.js';
 import type { ProvisioningPort } from '../provisioning-port.js';
 import { tenantRoutes } from '../routes/tenants.js';
-import { helperMayCall, type Principal } from './access.js';
+import { helperMayCall, type Principal, type RouteAccess } from './access.js';
 import { mapError } from './problem.js';
 import { requestIdGenerator } from './request-id.js';
 
@@ -191,10 +191,15 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   app.decorateRequest('principal', undefined);
 
   // Deny by default: refuse to start if any route forgets to declare its access policy.
+  // Every route's policy by "METHOD /url", for review and tests (which routes a helper's key opens).
+  const routeAccess = new Map<string, RouteAccess>();
+  app.decorate('routeAccess', routeAccess as ReadonlyMap<string, RouteAccess>);
   app.addHook('onRoute', (route) => {
-    if (route.config?.access === undefined) {
+    const policy = route.config?.access;
+    if (policy === undefined) {
       throw new Error(`Route ${String(route.method)} ${route.url} must declare config.access`);
     }
+    for (const method of [route.method].flat()) routeAccess.set(`${method} ${route.url}`, policy);
   });
 
   app.addHook('onRequest', (request, reply, done) => {
@@ -299,8 +304,13 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
           return;
         }
         const principal = result.value;
-        // A helper's key opens tenant routes only; which of them, the tenant check decides.
-        if (principal.helper && policy.kind !== 'tenant') {
+        // A helper's key opens tenant routes, which the tenant check narrows, and the few
+        // routes outside a workspace marked for it (ADR 0069).
+        if (
+          principal.helper &&
+          policy.kind !== 'tenant' &&
+          !helperMayCall(policy, request.method)
+        ) {
           done(new AppError('FORBIDDEN', 'Not open to a connected computer'));
           return;
         }

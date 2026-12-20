@@ -117,3 +117,14 @@ both.
   and `test/api.test.ts`.
 - Helper: `mcpServers`, `BUSY_WAIT_MS`, `trouble` in `apps/production-helper/lib.mjs`,
   `mcp-headers.mjs`; tests in `apps/production-helper/test/`.
+
+## Amendment, 20 Dec 2026: the key finds its own workspace
+
+The first orders after the deploy ended with `FORBIDDEN`: `take_production_job` asks `/v1/me` for
+the caller's workspaces before it takes, and §3 had shut every route outside a workspace. `/v1/me`
+is now open to a key (`access.authenticated(HELPER)`) and answers with the key's own workspace
+only, and `platformOperator: false` whatever the person is. The read-only `POST …/growth/examples`
+(the brief is the body) is marked too, for orders for ideas. A test lists every route the worker's
+MCP tools call and fails when one is shut, and another pins the exact writes a key opens
+(`apps/api/test/helper-key-access.test.ts`); the app keeps each route's policy (`app.routeAccess`)
+so the tests read what is registered.

@@ -8,7 +8,11 @@ import type { ContentAccessScope, TenantAccessScope } from '../ports.js';
  */
 export type RouteAccess =
   | { readonly kind: 'public' }
-  | { readonly kind: 'authenticated' }
+  | {
+      readonly kind: 'authenticated';
+      /** Open to Claude on a connected computer too, which sees only its own workspace (ADR 0069). */
+      readonly helper?: true;
+    }
   | {
       readonly kind: 'tenant';
       readonly permission: Permission;
@@ -27,7 +31,10 @@ export const HELPER = { helper: true } as const;
 
 export const access = {
   public: (): RouteAccess => ({ kind: 'public' }),
-  authenticated: (): RouteAccess => ({ kind: 'authenticated' }),
+  authenticated: (options?: { readonly helper: true }): RouteAccess => ({
+    kind: 'authenticated',
+    ...(options?.helper === true && { helper: true }),
+  }),
   tenant: (permission: Permission, options?: { readonly helper: true }): RouteAccess => ({
     kind: 'tenant',
     permission,
@@ -62,6 +69,7 @@ const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
  * {@link HELPER_READS} lists. Anything else is refused, whatever the person's role (deny by default).
  */
 export function helperMayCall(policy: RouteAccess, method: string): boolean {
+  if (policy.kind === 'authenticated') return policy.helper === true;
   if (policy.kind !== 'tenant') return false;
   if (policy.helper === true) return true;
   return READ_METHODS.has(method) && HELPER_READS.has(policy.permission);
@@ -131,6 +139,10 @@ export function requirePlatformOperator(principal: Principal | undefined): UserI
 declare module 'fastify' {
   interface FastifyContextConfig {
     access?: RouteAccess;
+  }
+  interface FastifyInstance {
+    /** Every route's access policy by "METHOD /url" (set while routes register). */
+    readonly routeAccess: ReadonlyMap<string, RouteAccess>;
   }
   interface FastifyRequest {
     principal: Principal | undefined;

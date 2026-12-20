@@ -2202,7 +2202,13 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       expect((await asHelper('POST', `${items}/${item.id}/archive`)).statusCode).toBe(403);
       const elsewhere = `/v1/tenants/${other.tenantId}/content/production/take`;
       expect((await asHelper('POST', elsewhere, { kinds: ['make'] })).statusCode).toBe(404);
-      expect((await asHelper('GET', '/v1/me')).statusCode).toBe(403);
+      // It finds its workspace as the MCP tools do, and only that one.
+      const me = await asHelper('GET', '/v1/me');
+      expect(me.statusCode).toBe(200);
+      expect(me.json<{ memberships: { tenantId: string }[] }>().memberships).toEqual([
+        expect.objectContaining({ tenantId: owner.tenantId }),
+      ]);
+      expect((await asHelper('GET', '/v1/platform/tenants')).statusCode).toBe(403);
 
       // Disabling the person stops the computer they connected; enabling them brings it back.
       const setStatus = (status: string) =>
