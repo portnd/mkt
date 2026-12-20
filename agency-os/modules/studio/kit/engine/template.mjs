@@ -148,9 +148,13 @@ export function keepFaults(keep, taken = []) {
   const faults = [];
   const text = (k, max) =>
     typeof keep?.[k] === 'string' && keep[k].trim() !== '' && chars(keep[k]) <= max;
-  if (!/^[0-9a-f-]{36}$/.test(String(keep?.piece ?? '')))
+  const piece = String(keep?.piece ?? '');
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- linear-time pattern, length checked first
+  if (piece.length !== 36 || !/^[0-9a-f-]{36}$/.test(piece))
     faults.push("piece must be the order's itemId");
-  if (!TEMPLATE_NAME.test(String(keep?.name ?? '')) || keep.name.length > 40 || keep.name === 'new')
+  const name = String(keep?.name ?? '');
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- linear-time pattern (dashes split the words), length capped first
+  if (name.length > 40 || !TEMPLATE_NAME.test(name) || name === 'new')
     faults.push(
       'name: two or three lower-case English words joined by dashes, at most 40 letters, not "new"',
     );
