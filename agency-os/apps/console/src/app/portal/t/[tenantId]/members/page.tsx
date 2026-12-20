@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { portalBase } from '../../../../../server/portal/access';
 import { MembersContent } from '../../../../_members/members-content';
 
 export const metadata: Metadata = { title: 'ทีมของคุณ' };
@@ -11,5 +12,11 @@ export default async function PortalMembersPage({
   readonly params: Promise<{ readonly tenantId: string }>;
 }): Promise<ReactNode> {
   const { tenantId } = await params;
-  return <MembersContent tenantId={tenantId} path={`/portal/t/${tenantId}/members`} />;
+  return (
+    <MembersContent
+      tenantId={tenantId}
+      path={`/portal/t/${tenantId}/members`}
+      back={{ href: portalBase(tenantId), label: 'กลับหน้าหลัก' }}
+    />
+  );
 }

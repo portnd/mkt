@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BackLink } from '../../../../../../../ui/back-link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { approveProfileAction } from '../../../../../../../app/actions';
@@ -29,6 +30,7 @@ export default async function ProfileVersionPage({
 
   return (
     <div className="space-y-6">
+      <BackLink href={`/t/${tenantId}/brands/${brandId}/profiles`} label="เวอร์ชันของโปรไฟล์ทั้งหมด" />
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold">เวอร์ชัน {profile.version}</h2>
         <Badge tone={profile.status === 'approved' ? 'success' : 'neutral'}>

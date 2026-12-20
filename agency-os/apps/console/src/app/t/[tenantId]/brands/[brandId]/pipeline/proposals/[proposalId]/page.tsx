@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BackLink } from '../../../../../../../../ui/back-link';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -34,6 +35,7 @@ export default async function ProposalPage({
 
   return (
     <div className="space-y-6">
+      <BackLink href={`${base}/deals/${proposal.dealId}`} label="กลับไปที่ดีล" />
       <h2 className="text-xl font-semibold text-ink">{proposal.title}</h2>
       <ProposalDetail proposal={proposal} />
       <Card title="ขั้นตอนถัดไป">

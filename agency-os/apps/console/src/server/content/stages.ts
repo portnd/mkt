@@ -1,4 +1,5 @@
 import type { ContentItem, ContentStatus } from '../api/client';
+import { queueOf, type Queue } from '../../ui/queue';
 
 /** Where a piece of work stands, in the words the team uses (ADR 0055): five steps to a file. */
 
@@ -69,4 +70,18 @@ export function hasUse(item: Pick<ContentItem, 'media'>, use: FileUse): boolean 
   const { media } = item;
   if (media === undefined) return false;
   return { clip: media.clips, feed: media.feed, story: media.stories }[use] > 0;
+}
+
+/**
+ * Where a piece stands among those at the same step, in the order the list shows them, with the
+ * pieces either side: previous and next without going back to the list each time (founder, 20 Dec
+ * 2026). Undefined for a piece that is archived, which belongs to no step.
+ */
+export function neighboursOf(
+  items: readonly Pick<ContentItem, 'id' | 'status'>[],
+  piece: Pick<ContentItem, 'id' | 'status'>,
+  href: (id: string) => string,
+): Queue | undefined {
+  const stage = stageOf(piece.status);
+  return stage === undefined ? undefined : queueOf(inStage(items, stage), piece.id, href);
 }
