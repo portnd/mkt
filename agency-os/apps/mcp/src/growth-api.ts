@@ -33,6 +33,28 @@ export const trendSignalSchema = z.object({
 const trendsSchema = z.object({ items: z.array(trendSignalSchema) });
 const recordedSchema = z.object({ signal: trendSignalSchema, created: z.boolean() });
 
+export const inspirationLinkSchema = z.object({
+  id: uuid,
+  brandId: uuid,
+  url: z.string(),
+  host: z.string(),
+  platform: z.string(),
+  note: z.string().optional(),
+  status: z.string(),
+  learnedSummary: z.string().optional(),
+  learnedTakeaway: z.string().optional(),
+  learnedAt: z.string().optional(),
+  addedVia: z.string(),
+  createdAt: z.string(),
+});
+const inspirationListSchema = z.object({ items: z.array(inspirationLinkSchema) });
+const inspirationAddedSchema = z.object({
+  added: z.array(inspirationLinkSchema),
+  duplicates: z.array(inspirationLinkSchema),
+  restored: z.array(inspirationLinkSchema),
+  rejected: z.array(z.object({ input: z.string(), reason: z.string() })),
+});
+
 const evaluationSchema = z.object({
   outcome: z.string(),
   from: isoDate,
@@ -317,6 +339,9 @@ export interface NewLesson {
   readonly evidenceTo: string;
 }
 
+export type InspirationLink = z.infer<typeof inspirationLinkSchema>;
+export type InspirationAdded = z.infer<typeof inspirationAddedSchema>;
+
 export interface GrowthApi {
   trends(
     token: string,
@@ -335,6 +360,37 @@ export interface GrowthApi {
     brandId: string,
     signal: NewTrendSignal,
   ): Promise<{ readonly signal: TrendSignal; readonly created: boolean }>;
+  inspirationLinks(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    query: { readonly status?: string | undefined; readonly limit: number },
+  ): Promise<readonly InspirationLink[]>;
+  addInspirationLinks(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    input: {
+      readonly links?:
+        readonly { readonly url: string; readonly note?: string | undefined }[] | undefined;
+      readonly text?: string | undefined;
+      readonly note?: string | undefined;
+    },
+  ): Promise<InspirationAdded>;
+  learnInspirationLink(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    linkId: string,
+    learning: { readonly summary: string; readonly takeaway: string },
+  ): Promise<InspirationLink>;
+  setInspirationLinkStatus(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    linkId: string,
+    status: 'new' | 'unreadable' | 'dismissed',
+  ): Promise<InspirationLink>;
   growthScorecard(
     token: string,
     tenantId: string,
@@ -409,6 +465,56 @@ export function createGrowthApi(send: Send): GrowthApi {
         token,
         { method: 'POST', path: `${base(tenantId, brandId)}/trends`, body: defined(signal) },
         recordedSchema,
+      ),
+
+    async inspirationLinks(token, tenantId, brandId, query) {
+      const page = await send(
+        token,
+        {
+          method: 'GET',
+          path: `${base(tenantId, brandId)}/inspiration`,
+          query: {
+            limit: String(query.limit),
+            ...(query.status !== undefined && { status: query.status }),
+          },
+        },
+        inspirationListSchema,
+      );
+      return page.items;
+    },
+
+    addInspirationLinks: async (token, tenantId, brandId, input) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/inspiration`,
+          // Links added by a chat are marked as such; the API never accepts `inbox` here.
+          body: { ...defined(input), source: 'chat' },
+        },
+        inspirationAddedSchema,
+      ),
+
+    learnInspirationLink: async (token, tenantId, brandId, linkId, learning) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/inspiration/${id(linkId)}/learned`,
+          body: { summary: learning.summary, takeaway: learning.takeaway },
+        },
+        inspirationLinkSchema,
+      ),
+
+    setInspirationLinkStatus: async (token, tenantId, brandId, linkId, status) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/inspiration/${id(linkId)}/status`,
+          body: { status },
+        },
+        inspirationLinkSchema,
       ),
 
     growthScorecard: async (token, tenantId, brandId, weeks) =>

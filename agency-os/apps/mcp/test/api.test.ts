@@ -5,8 +5,10 @@ import {
   CONTENT_ITEM,
   DOCUMENT,
   GUARDRAIL_CHECK,
+  INSPIRATION_LINK,
   ITEM,
   LESSON,
+  LINK,
   lessonRecord,
   PROFILE,
   SCORECARD,
@@ -424,6 +426,55 @@ describe('Agency OS API client', () => {
       client.contentSummary('t', TENANT, BRAND, { from: '2026-12-01', to: 'x' }),
     ).rejects.toThrow();
     expect(requests).toEqual([]);
+  });
+
+  it('reads, adds, learns and sets the status of inspiration links with the caller token', async () => {
+    const { requests, client } = api((url, init) => {
+      if (url.pathname.endsWith('/inspiration') && init?.method === 'GET') {
+        return Response.json({ items: [INSPIRATION_LINK] });
+      }
+      if (url.pathname.endsWith('/inspiration')) {
+        return Response.json({
+          added: [INSPIRATION_LINK],
+          duplicates: [],
+          restored: [],
+          rejected: [{ input: 'x', reason: 'invalid' }],
+        });
+      }
+      return Response.json(INSPIRATION_LINK);
+    });
+    expect(await client.inspirationLinks('t1', TENANT, BRAND, { limit: 50 })).toMatchObject([
+      { id: LINK, platform: 'instagram' },
+    ]);
+    await client.inspirationLinks('t1', TENANT, BRAND, { status: 'learned', limit: 5 });
+    expect(
+      await client.addInspirationLinks('t1', TENANT, BRAND, {
+        text: 'https://www.instagram.com/p/AAA/',
+        links: undefined,
+        note: 'ชอบโทนสี',
+      }),
+    ).toMatchObject({ added: [{ id: LINK }], rejected: [{ reason: 'invalid' }] });
+    await client.learnInspirationLink('t1', TENANT, BRAND, LINK, { summary: 's', takeaway: 't' });
+    await client.setInspirationLinkStatus('t1', TENANT, BRAND, LINK, 'dismissed');
+    await expect(
+      client.setInspirationLinkStatus('t1', TENANT, BRAND, 'not-a-uuid', 'new'),
+    ).rejects.toThrow();
+
+    const board = `/v1/tenants/${TENANT}/brands/${BRAND}/growth/inspiration`;
+    expect(requests.map((r) => [r.method, `${r.url.pathname}${r.url.search}`])).toEqual([
+      ['GET', `${board}?limit=50`],
+      ['GET', `${board}?limit=5&status=learned`],
+      ['POST', board],
+      ['POST', `${board}/${LINK}/learned`],
+      ['POST', `${board}/${LINK}/status`],
+    ]);
+    // A chat adds as a chat; the API would refuse any other source for this route.
+    expect(requests[2]?.body).toEqual({
+      text: 'https://www.instagram.com/p/AAA/',
+      note: 'ชอบโทนสี',
+      source: 'chat',
+    });
+    expect(requests.every((r) => r.authorization === 'Bearer t1')).toBe(true);
   });
 
   it('never builds a path from a requirement key outside the key format', async () => {

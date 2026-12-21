@@ -967,6 +967,235 @@ describe('growth (PostgreSQL)', () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  describe('the inspiration board (ADR 0076)', () => {
+    const PERSON = { type: 'user' as const, id: 'gam' };
+    const add = (
+      ref: Ref,
+      text: string,
+      over: { note?: string; source?: 'page' | 'chat' | 'inbox' } = {},
+    ) => service.addInspirationLinks(ref, { text, source: 'page', ...over }, PERSON);
+    const only = <T>(rows: readonly T[]): T => {
+      expect(rows).toHaveLength(1);
+      return rows[0] as T;
+    };
+
+    it('keeps each pasted address once, with its note, and shows the ones waiting', async () => {
+      const ref = await brand(null);
+      const outcome = value(
+        await add(
+          ref,
+          `สรุปจาก Grok:
+1. https://www.instagram.com/p/AAA/?igsh=1 (นู้ดสวย)
+2. https://vm.tiktok.com/ZS1/
+3. https://www.instagram.com/p/AAA/ ซ้ำ
+4. http://not-https.example/x`,
+          { note: 'ชอบโทนสี' },
+        ),
+      );
+      expect(
+        outcome.added.map((link) => [link.platform, link.urlKey, link.note, link.status]),
+      ).toEqual([
+        ['instagram', 'instagram.com/p/aaa', 'ชอบโทนสี', 'new'],
+        ['tiktok', 'vm.tiktok.com/zs1', 'ชอบโทนสี', 'new'],
+      ]);
+      expect(outcome).toMatchObject({ duplicates: [], restored: [], rejected: [] });
+      const again = value(await add(ref, 'https://instagram.com/p/AAA'));
+      expect(again.added).toEqual([]);
+      expect(only(again.duplicates).id).toBe(outcome.added[0]?.id);
+      const listed = value(await service.listInspiration(ref, { limit: 10 }));
+      expect(listed.map((link) => link.urlKey).sort()).toEqual([
+        'instagram.com/p/aaa',
+        'vm.tiktok.com/zs1',
+      ]);
+      const audit = await admin<{ action: string; metadata: Record<string, unknown> }>(
+        `SELECT action, metadata FROM core.audit_events
+          WHERE tenant_id = $1 AND action = 'growth.inspiration_added' ORDER BY seq`,
+        [ref.tenantId],
+      );
+      expect(audit).toHaveLength(1);
+      expect(audit[0]?.metadata).toMatchObject({ added: 2, via: 'page' });
+      // The notes are the person's words: counts and ids only.
+      expect(JSON.stringify(audit)).not.toContain('ชอบโทนสี');
+    });
+
+    it('refuses a note with personal data, a bad address and an empty paste', async () => {
+      const ref = await brand(null);
+      const outcome = value(
+        await service.addInspirationLinks(
+          ref,
+          {
+            items: [
+              { url: 'https://instagram.com/p/1', note: 'ติดต่อ me@example.com' },
+              { url: 'not a link' },
+              { url: 'https://instagram.com/p/2', note: 'ก'.repeat(501) },
+              { url: 'https://instagram.com/p/3' },
+            ],
+            source: 'chat',
+          },
+          CHAT,
+        ),
+      );
+      expect(outcome.rejected).toEqual([
+        { input: 'https://instagram.com/p/1', reason: 'personal_data' },
+        { input: 'not a link', reason: 'invalid' },
+        { input: 'https://instagram.com/p/2', reason: 'invalid' },
+      ]);
+      expect(outcome.added.map((link) => link.urlKey)).toEqual(['instagram.com/p/3']);
+      const empty = await add(ref, 'ไม่มีลิงก์เลย');
+      expect(empty).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
+      const stranger = { ...ref, brandId: ids.next<'BrandId'>() };
+      expect(await add(stranger, 'https://instagram.com/p/9')).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+      expect(await service.listInspiration(stranger, { limit: 5 })).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+    });
+
+    it('takes at most 30 addresses from one paste and 200 waiting per brand', async () => {
+      const ref = await brand(null);
+      const many = Array.from(
+        { length: 32 },
+        (_, index) => `https://example.com/a/${String(index)}`,
+      );
+      const outcome = value(await add(ref, many.join('\n')));
+      expect(outcome.added).toHaveLength(30);
+      expect(outcome.rejected).toEqual(
+        many.slice(30).map((input) => ({ input, reason: 'too_many' })),
+      );
+      for (let batch = 0; batch < 6; batch += 1) {
+        value(
+          await add(
+            ref,
+            Array.from(
+              { length: 30 },
+              (_, index) => `https://example.com/b/${String(batch)}/${String(index)}`,
+            ).join(' '),
+          ),
+        );
+      }
+      const full = value(
+        await add(ref, 'https://example.com/one-more https://example.com/and-more'),
+      );
+      expect(full.rejected.map((row) => row.reason)).toEqual(['board_full', 'board_full']);
+    });
+
+    it('records what Claude learned once, and keeps it when a person puts the link aside', async () => {
+      const ref = await brand(null);
+      const link = only(value(await add(ref, 'https://www.instagram.com/reel/R1/')).added);
+      const bad = await service.learnInspiration(
+        ref,
+        link.id,
+        { summary: '', takeaway: 'x' },
+        CHAT,
+      );
+      expect(bad).toMatchObject({ ok: false, error: { details: { field: 'summary' } } });
+      const leaking = await service.learnInspiration(
+        ref,
+        link.id,
+        { summary: 'โทร 0812345678', takeaway: 'x' },
+        CHAT,
+      );
+      expect(leaking).toMatchObject({ ok: false, error: { details: { reason: 'personal_data' } } });
+      const learned = value(
+        await service.learnInspiration(
+          ref,
+          link.id,
+          { summary: 'รีลเล็บมินิมอลโทนนู้ด ถ่ายใกล้ แสงนุ่ม', takeaway: 'ใช้โทนนู้ดกับมุมถ่ายใกล้' },
+          CHAT,
+        ),
+      );
+      expect(learned).toMatchObject({
+        status: 'learned',
+        learnedBy: CHAT,
+        learnedAt: new Date(NOW),
+      });
+      expect(
+        await service.learnInspiration(ref, link.id, { summary: 'a', takeaway: 'b' }, CHAT),
+      ).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'invalid_transition' } },
+      });
+      const dismissed = value(
+        await service.setInspirationStatus(ref, link.id, 'dismissed', PERSON),
+      );
+      expect(dismissed).toMatchObject({
+        status: 'dismissed',
+        learnedSummary: learned.learnedSummary,
+      });
+      expect(value(await service.listInspiration(ref, { limit: 10 }))).toEqual([]);
+      expect(
+        value(await service.listInspiration(ref, { status: 'dismissed', limit: 10 })),
+      ).toHaveLength(1);
+      const back = value(await add(ref, 'https://instagram.com/reel/R1'));
+      // It comes back with what it had learned.
+      expect(only(back.restored)).toMatchObject({ status: 'learned', id: link.id });
+      const waiting = only(value(await add(ref, 'https://example.com/never-read')).added);
+      value(await service.setInspirationStatus(ref, waiting.id, 'dismissed', PERSON));
+      expect(value(await service.setInspirationStatus(ref, waiting.id, 'new', PERSON)).status).toBe(
+        'new',
+      );
+    });
+
+    it('marks a page it could not open, and lets it be tried again', async () => {
+      const ref = await brand(null);
+      const link = only(value(await add(ref, 'https://www.instagram.com/p/private/')).added);
+      const unreadable = value(
+        await service.setInspirationStatus(ref, link.id, 'unreadable', CHAT),
+      );
+      expect(unreadable.status).toBe('unreadable');
+      expect(value(await service.listInspiration(ref, { status: 'new', limit: 10 }))).toEqual([]);
+      expect(value(await service.setInspirationStatus(ref, link.id, 'new', PERSON)).status).toBe(
+        'new',
+      );
+      const ghost = ids.next<'InspirationLinkId'>();
+      expect(await service.setInspirationStatus(ref, ghost, 'dismissed', PERSON)).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+    });
+
+    it('keeps one tenant out of another and enforces the invariants in the schema', async () => {
+      const mine = await brand(null);
+      const theirs = await brand(null);
+      const link = only(value(await add(mine, 'https://example.com/shared')).added);
+      expect(value(await service.listInspiration(theirs, { limit: 10 }))).toEqual([]);
+      const crossed = await service.setInspirationStatus(
+        { ...theirs },
+        link.id,
+        'dismissed',
+        PERSON,
+      );
+      expect(crossed).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+      const same = value(await add(theirs, 'https://example.com/shared'));
+      expect(same.added).toHaveLength(1);
+      const reject = (sql: string, constraint: string) =>
+        expect(admin(sql, [mine.tenantId, link.id])).rejects.toThrow(constraint);
+      await reject(
+        "UPDATE growth.inspiration_links SET status = 'learned' WHERE tenant_id = $1 AND id = $2",
+        'inspiration_links_learned_complete',
+      );
+      await reject(
+        "UPDATE growth.inspiration_links SET learned_summary = 'x' WHERE tenant_id = $1 AND id = $2",
+        'inspiration_links_learned_complete',
+      );
+      await reject(
+        "UPDATE growth.inspiration_links SET platform = 'myspace' WHERE tenant_id = $1 AND id = $2",
+        'inspiration_links_platform_valid',
+      );
+      await reject(
+        "UPDATE growth.inspiration_links SET url = 'http://x.example/' WHERE tenant_id = $1 AND id = $2",
+        'inspiration_links_url_https',
+      );
+      await reject(
+        "UPDATE growth.inspiration_links SET note = '' WHERE tenant_id = $1 AND id = $2",
+        'inspiration_links_note_length',
+      );
+    });
+  });
+
   it('refuses to map a stored row the code does not understand', () => {
     expect(() => toEvaluation({ from: 1 })).toThrow(/evaluation/);
     expect(() =>

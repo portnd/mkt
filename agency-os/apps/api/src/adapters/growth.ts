@@ -4,6 +4,8 @@ import type {
   GrowthScorecard,
   GrowthService,
   GrowthSettings,
+  InspirationLink,
+  InspirationLinkId,
   LandingPages,
   Lesson,
   LessonId,
@@ -21,6 +23,7 @@ import type {
   GrowthPort,
   GrowthScorecardDto,
   GrowthSettingsDto,
+  InspirationLinkDto,
   LessonDto,
   QualityDto,
   TenantAccessScope,
@@ -55,6 +58,26 @@ export function toTrendSignalDto(signal: TrendSignal): TrendSignalDto {
     createdBy: signal.createdBy,
     createdAt: signal.createdAt.toISOString(),
     updatedAt: signal.updatedAt.toISOString(),
+  };
+}
+
+export function toInspirationDto(link: InspirationLink): InspirationLinkDto {
+  return {
+    id: link.id,
+    brandId: link.brandId,
+    url: link.url,
+    host: link.host,
+    platform: link.platform,
+    ...present('note', link.note),
+    status: link.status,
+    ...present('learnedSummary', link.learnedSummary),
+    ...present('learnedTakeaway', link.learnedTakeaway),
+    ...(link.learnedAt !== null && { learnedAt: link.learnedAt.toISOString() }),
+    ...(link.learnedBy !== null && { learnedBy: link.learnedBy }),
+    addedVia: link.addedVia,
+    addedBy: link.addedBy,
+    createdAt: link.createdAt.toISOString(),
+    updatedAt: link.updatedAt.toISOString(),
   };
 }
 
@@ -274,6 +297,53 @@ export function createGrowthAdapter(service: GrowthService): GrowthPort {
           user(scope),
         ),
         toTrendSignalDto,
+      );
+    },
+    async listInspiration(scope, brandId, query) {
+      return map(await service.listInspiration(brand(scope, brandId), query), (links) =>
+        links.map(toInspirationDto),
+      );
+    },
+    async addInspiration(scope, brandId, input) {
+      return map(
+        await service.addInspirationLinks(
+          brand(scope, brandId),
+          {
+            ...(input.links !== undefined && { items: input.links }),
+            text: input.text,
+            note: input.note,
+            source: input.source,
+          },
+          user(scope),
+        ),
+        (outcome) => ({
+          added: outcome.added.map(toInspirationDto),
+          duplicates: outcome.duplicates.map(toInspirationDto),
+          restored: outcome.restored.map(toInspirationDto),
+          rejected: outcome.rejected.map((row) => ({ ...row })),
+        }),
+      );
+    },
+    async learnInspiration(scope, brandId, linkId, learning) {
+      return map(
+        await service.learnInspiration(
+          brand(scope, brandId),
+          linkId as InspirationLinkId,
+          learning,
+          user(scope),
+        ),
+        toInspirationDto,
+      );
+    },
+    async setInspirationStatus(scope, brandId, linkId, status) {
+      return map(
+        await service.setInspirationStatus(
+          brand(scope, brandId),
+          linkId as InspirationLinkId,
+          status,
+          user(scope),
+        ),
+        toInspirationDto,
       );
     },
     async scorecard(scope, brandId, weeks) {

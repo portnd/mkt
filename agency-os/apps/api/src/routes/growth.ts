@@ -7,6 +7,13 @@ import {
 } from '@agency-os/content/contract';
 import {
   BANDIT_RULE,
+  INSPIRATION_PLATFORMS,
+  INSPIRATION_SOURCES,
+  INSPIRATION_STATUSES,
+  MAX_LEARNED_SUMMARY_CHARS,
+  MAX_LEARNED_TAKEAWAY_CHARS,
+  MAX_LINKS_PER_ADD,
+  MAX_NOTE_CHARS as MAX_INSPIRATION_NOTE_CHARS,
   DEFAULT_SCORECARD_WEEKS,
   EXAMPLE_RULE,
   IDENTITY_AREA,
@@ -65,6 +72,24 @@ const signalView = z.object({
   lastObservedOn: z.iso.date(),
   observationCount: z.number().int(),
   createdBy: actor,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+const inspirationView = z.object({
+  id: z.uuid(),
+  brandId: z.uuid(),
+  url: z.string(),
+  host: z.string(),
+  platform: z.enum(INSPIRATION_PLATFORMS),
+  note: z.string().optional(),
+  status: z.enum(INSPIRATION_STATUSES),
+  learnedSummary: z.string().optional(),
+  learnedTakeaway: z.string().optional(),
+  learnedAt: z.iso.datetime().optional(),
+  learnedBy: actor.optional(),
+  addedVia: z.enum(INSPIRATION_SOURCES),
+  addedBy: actor,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -450,6 +475,156 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
           requireTenantScope(request.principal),
           request.params.brandId,
           request.params.signalId,
+          request.body.status,
+        ),
+      ),
+  );
+
+  app.get(
+    `${base}/inspiration`,
+    {
+      config: { access: access.tenant('growth.read') },
+      schema: {
+        summary: "The brand's inspiration board: links people pasted for Claude to learn from",
+        description:
+          'Newest first. Without `status`, links put aside (dismissed) are left out. `new` links ' +
+          'wait for Claude to read them; `learned` ones carry what Claude took from the page.',
+        tags: ['growth'],
+        params: brandParams,
+        querystring: z.object({
+          status: z.enum(INSPIRATION_STATUSES).optional(),
+          limit: z.coerce.number().int().min(1).max(MAX_PAGE).default(50),
+        }),
+        response: { 200: z.object({ items: z.array(inspirationView) }) },
+      },
+    },
+    async (request) => ({
+      items: unwrap(
+        await growth.listInspiration(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          { status: request.query.status, limit: request.query.limit },
+        ),
+      ),
+    }),
+  );
+
+  app.post(
+    `${base}/inspiration`,
+    {
+      config: { access: access.tenant('growth.write') },
+      schema: {
+        summary: 'Add public links to the inspiration board',
+        description:
+          'Paste a list, a summary a chat bot wrote, or give the links one by one: every ' +
+          'https address is taken once (the same post shared twice is one link), at most ' +
+          `${String(MAX_LINKS_PER_ADD)} per request. A note is one short line of the person's ` +
+          'words; text holding an email, phone, ID or LINE ID is refused for that link. Links ' +
+          'already on the board are reported as duplicates, and ones put aside before come back. ' +
+          'Nothing is fetched by the server: Claude opens the public page later.',
+        tags: ['growth'],
+        params: brandParams,
+        body: z
+          .strictObject({
+            links: z
+              .array(
+                z.strictObject({
+                  url: z.string().max(MAX_URL_LENGTH * 2),
+                  note: z
+                    .string()
+                    .max(MAX_INSPIRATION_NOTE_CHARS * 2)
+                    .optional(),
+                }),
+              )
+              .max(MAX_LINKS_PER_ADD * 2)
+              .optional(),
+            text: z.string().max(40_000).optional(),
+            note: z
+              .string()
+              .max(MAX_INSPIRATION_NOTE_CHARS * 2)
+              .optional(),
+            source: z.enum(['page', 'chat']).default('page'),
+          })
+          .refine((body) => (body.links?.length ?? 0) > 0 || (body.text ?? '').trim() !== '', {
+            error: 'Give links or a text with links in it',
+          }),
+        response: {
+          200: z.object({
+            added: z.array(inspirationView),
+            duplicates: z.array(inspirationView),
+            restored: z.array(inspirationView),
+            rejected: z.array(z.object({ input: z.string(), reason: z.string() })),
+          }),
+        },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.addInspiration(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body,
+        ),
+      ),
+  );
+
+  app.post(
+    `${base}/inspiration/:linkId/learned`,
+    {
+      config: { access: access.tenant('growth.write') },
+      schema: {
+        summary: 'Record what Claude learned from a link',
+        description:
+          'Claude opened the public page: `summary` says what it is, `takeaway` how the brand ' +
+          'can use it. Text only; text holding personal data is refused. 409 when the link is ' +
+          'already learned or put aside.',
+        tags: ['growth'],
+        params: brandParams.extend({ linkId: z.uuid() }),
+        body: z.strictObject({
+          summary: z
+            .string()
+            .min(1)
+            .max(MAX_LEARNED_SUMMARY_CHARS * 2),
+          takeaway: z
+            .string()
+            .min(1)
+            .max(MAX_LEARNED_TAKEAWAY_CHARS * 2),
+        }),
+        response: { 200: inspirationView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.learnInspiration(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.linkId,
+          request.body,
+        ),
+      ),
+  );
+
+  app.post(
+    `${base}/inspiration/:linkId/status`,
+    {
+      config: { access: access.tenant('growth.write') },
+      schema: {
+        summary: 'Put a link aside, mark it unreadable, or bring it back',
+        description:
+          '`unreadable` says the page could not be opened without signing in. A link that was ' +
+          'learned and is brought back is learned again, never lost.',
+        tags: ['growth'],
+        params: brandParams.extend({ linkId: z.uuid() }),
+        body: z.strictObject({ status: z.enum(['new', 'unreadable', 'dismissed']) }),
+        response: { 200: inspirationView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.setInspirationStatus(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.linkId,
           request.body.status,
         ),
       ),

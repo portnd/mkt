@@ -80,3 +80,28 @@ export function parseLessonDecisionForm(
     note: field(form, 'note'),
   });
 }
+
+/** Inspiration links (ADR 0076): a paste with links in it, and one short note. */
+export const INSPIRATION_TEXT_MAX = 40_000;
+export const INSPIRATION_NOTE_MAX = 500;
+
+const inspirationForm = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, 'วางลิงก์อย่างน้อย 1 ลิงก์')
+    .max(INSPIRATION_TEXT_MAX, 'ข้อความยาวเกินไป ลองแบ่งวางทีละส่วน')
+    .refine((value) => /https:\/\/\S+/u.test(value), 'ต้องมีลิงก์ที่ขึ้นต้นด้วย https:// อย่างน้อย 1 ลิงก์'),
+  note: z
+    .string()
+    .trim()
+    .max(INSPIRATION_NOTE_MAX, `โน้ตยาวได้ไม่เกิน ${String(INSPIRATION_NOTE_MAX)} ตัวอักษร`)
+    .transform((value) => (value === '' ? undefined : value)),
+});
+
+export function parseInspirationForm(form: FormData): ReturnType<typeof inspirationForm.safeParse> {
+  return inspirationForm.safeParse({ text: field(form, 'text'), note: field(form, 'note') });
+}
+
+export const INSPIRATION_SET_STATUSES = ['new', 'dismissed'] as const;
+export const inspirationStatus = z.enum(INSPIRATION_SET_STATUSES);

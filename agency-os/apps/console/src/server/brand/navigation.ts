@@ -53,6 +53,7 @@ const MENUS: readonly MenuSpec[] = [
       { path: '/content/files', label: 'ไฟล์พร้อมใช้', needs: 'content.read' },
       { path: '/content/calendar', label: 'ปฏิทิน', needs: 'content.read' },
       { path: '/content/channels', label: 'โพสต์อัตโนมัติ', needs: 'content.read' },
+      { path: '/inspiration', label: 'แรงบันดาลใจ', needs: 'growth.read' },
     ],
   },
   {

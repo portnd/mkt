@@ -62,6 +62,9 @@ import type {
   TopicStatus,
 } from '@agency-os/feedback';
 import type {
+  InspirationPlatform,
+  InspirationSource,
+  InspirationStatus,
   LessonArea,
   LessonDirection,
   LessonMetric,
@@ -2726,6 +2729,32 @@ export interface NextTestsDto {
   };
 }
 
+/** A link on the inspiration board (ADR 0076): a public address, a short note, what Claude learned. */
+export interface InspirationLinkDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly url: string;
+  readonly host: string;
+  readonly platform: InspirationPlatform;
+  readonly note?: string;
+  readonly status: InspirationStatus;
+  readonly learnedSummary?: string;
+  readonly learnedTakeaway?: string;
+  readonly learnedAt?: string;
+  readonly learnedBy?: ActorDto;
+  readonly addedVia: InspirationSource;
+  readonly addedBy: ActorDto;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface AddInspirationResultDto {
+  readonly added: InspirationLinkDto[];
+  readonly duplicates: InspirationLinkDto[];
+  readonly restored: InspirationLinkDto[];
+  readonly rejected: { readonly input: string; readonly reason: string }[];
+}
+
 /** The Growth Content Loop as the HTTP layer sees it (ADR 0040). */
 export interface GrowthPort {
   listTrends(
@@ -2748,6 +2777,34 @@ export interface GrowthPort {
     signalId: string,
     status: TrendStatus,
   ): Promise<Result<TrendSignalDto, AppError>>;
+  listInspiration(
+    scope: TenantAccessScope,
+    brandId: string,
+    query: { readonly status?: InspirationStatus | undefined; readonly limit: number },
+  ): Promise<Result<InspirationLinkDto[], AppError>>;
+  addInspiration(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: {
+      readonly links?:
+        readonly { readonly url: string; readonly note?: string | undefined }[] | undefined;
+      readonly text?: string | undefined;
+      readonly note?: string | undefined;
+      readonly source: 'page' | 'chat';
+    },
+  ): Promise<Result<AddInspirationResultDto, AppError>>;
+  learnInspiration(
+    scope: TenantAccessScope,
+    brandId: string,
+    linkId: string,
+    learning: { readonly summary: string; readonly takeaway: string },
+  ): Promise<Result<InspirationLinkDto, AppError>>;
+  setInspirationStatus(
+    scope: TenantAccessScope,
+    brandId: string,
+    linkId: string,
+    status: 'new' | 'unreadable' | 'dismissed',
+  ): Promise<Result<InspirationLinkDto, AppError>>;
   scorecard(
     scope: TenantAccessScope,
     brandId: string,

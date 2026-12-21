@@ -992,6 +992,28 @@ export interface FeedbackQuestions {
   updated_at: Generated<Timestamp>;
 }
 
+export interface GrowthInspirationLinks {
+  added_by_id: string;
+  added_by_type: string;
+  added_via: string;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  host: string;
+  id: string;
+  learned_at: Timestamp | null;
+  learned_by_id: string | null;
+  learned_by_type: string | null;
+  learned_summary: string | null;
+  learned_takeaway: string | null;
+  note: string | null;
+  platform: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  url: string;
+  url_key: string;
+}
+
 export interface GrowthLessons {
   area: string;
   brand_id: string;
@@ -2070,6 +2092,7 @@ export interface DB {
   'feedback.gap_documents': FeedbackGapDocuments;
   'feedback.gap_topics': FeedbackGapTopics;
   'feedback.questions': FeedbackQuestions;
+  'growth.inspiration_links': GrowthInspirationLinks;
   'growth.lessons': GrowthLessons;
   'growth.settings': GrowthSettings;
   'growth.trend_observations': GrowthTrendObservations;

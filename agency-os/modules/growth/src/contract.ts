@@ -54,3 +54,16 @@ export { DEFAULT_HALF_LIFE_WEEKS } from './domain/decay.js';
 export { DEFAULT_STALE_AFTER_WEEKS } from './domain/settings.js';
 export { BANDIT_RULE, BANDIT_FAMILIES } from './domain/bandit.js';
 export { EXAMPLE_RULE, BRIEF_FACETS } from './domain/examples.js';
+export {
+  INSPIRATION_PLATFORMS,
+  INSPIRATION_SOURCES,
+  INSPIRATION_STATUSES,
+  MAX_LEARNED_SUMMARY_CHARS,
+  MAX_LEARNED_TAKEAWAY_CHARS,
+  MAX_LINKS_PER_ADD,
+  MAX_NOTE_CHARS,
+  MAX_WAITING_LINKS,
+  type InspirationPlatform,
+  type InspirationSource,
+  type InspirationStatus,
+} from './domain/inspiration.js';

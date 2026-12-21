@@ -1,6 +1,12 @@
 import type { ApiClient } from '../api/client';
 import { attempt, invalidForm } from './form-state';
-import { parseGrowthSettingsForm, parseLessonDecisionForm, trendStatus } from './growth-inputs';
+import {
+  inspirationStatus,
+  parseGrowthSettingsForm,
+  parseInspirationForm,
+  parseLessonDecisionForm,
+  trendStatus,
+} from './growth-inputs';
 import type { Outcome } from './handlers';
 import { id } from './inputs';
 
@@ -107,4 +113,75 @@ export async function saveGrowthSettings(
     await api.growth.saveSettings(tenantId, brandId, input.data);
   }, 'บันทึกการตั้งค่าแล้ว ลิงก์ติดตามของคอนเทนต์จะใช้หน้า landing ใหม่');
   return { state, revalidate: growthPath(tenantId, brandId) };
+}
+
+export function inspirationPath(tenantId: string, brandId: string): string {
+  return `/t/${tenantId}/brands/${brandId}/inspiration`;
+}
+
+/** What an add came to, in the words the page shows. */
+export function addedMessage(done: {
+  readonly added: readonly unknown[];
+  readonly duplicates: readonly unknown[];
+  readonly restored: readonly unknown[];
+  readonly rejected: readonly { readonly reason: string }[];
+}): string {
+  const parts = [`เพิ่มแล้ว ${String(done.added.length)} ลิงก์ Claude จะเปิดอ่านให้`];
+  if (done.restored.length > 0) parts.push(`นำกลับมา ${String(done.restored.length)} ลิงก์`);
+  if (done.duplicates.length > 0) parts.push(`มีอยู่แล้ว ${String(done.duplicates.length)} ลิงก์`);
+  const refused = (reason: string) => done.rejected.filter((row) => row.reason === reason).length;
+  if (refused('invalid') > 0) parts.push(`ลิงก์ใช้ไม่ได้ ${String(refused('invalid'))}`);
+  if (refused('personal_data') > 0) {
+    parts.push(`ไม่รับโน้ตที่มีข้อมูลส่วนตัว ${String(refused('personal_data'))} ลิงก์`);
+  }
+  if (refused('too_many') > 0) {
+    parts.push(`เกินครั้งละ 30 ลิงก์ ${String(refused('too_many'))} (วางส่วนที่เหลือใหม่)`);
+  }
+  if (refused('board_full') > 0) parts.push(`รอ Claude อ่านเต็มแล้ว ${String(refused('board_full'))}`);
+  return parts.join(' · ');
+}
+
+export async function addInspiration(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseInspirationForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  let message = '';
+  const attempted = await attempt(async () => {
+    const done = await api.growth.addInspiration(
+      tenantId,
+      brandId,
+      input.data.text,
+      input.data.note,
+    );
+    message = addedMessage(done);
+  }, '');
+  const state = attempted.status === 'success' ? { ...attempted, message } : attempted;
+  return { state, revalidate: inspirationPath(tenantId, brandId) };
+}
+
+export async function setInspirationStatus(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawLinkId: unknown,
+  rawStatus: unknown,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId, rawLinkId);
+  const status = inspirationStatus.safeParse(rawStatus);
+  if (checked === undefined || !status.success) return BAD_REFERENCE;
+  const [tenantId = '', brandId = '', linkId = ''] = checked;
+  const state = await attempt(
+    async () => {
+      await api.growth.setInspirationStatus(tenantId, brandId, linkId, status.data);
+    },
+    status.data === 'dismissed' ? 'ซ่อนลิงก์นี้แล้ว' : 'นำลิงก์กลับมาแล้ว',
+  );
+  return { state, revalidate: inspirationPath(tenantId, brandId) };
 }
