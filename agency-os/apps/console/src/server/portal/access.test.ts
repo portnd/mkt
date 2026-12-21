@@ -22,6 +22,7 @@ const VIEWER: Permission[] = [
   'booking.read',
   'pipeline.read',
   'content.read',
+  'local_search.read',
 ];
 const APPROVER: Permission[] = [
   ...VIEWER,
@@ -78,6 +79,7 @@ describe('portalAccess', () => {
     expect(portalAccess(membership('client_viewer', VIEWER))).toEqual({
       preview: false,
       seeReports: true,
+      seeProfile: true,
       seeBookings: true,
       manageBookings: false,
       seePipeline: true,
@@ -90,6 +92,12 @@ describe('portalAccess', () => {
       seePromotions: true,
       editPromotions: false,
     });
+  });
+
+  it('shows the Google profile figures to whoever holds local_search.read, and no one else', () => {
+    expect(portalAccess(membership('client_viewer', VIEWER)).seeProfile).toBe(true);
+    expect(portalAccess(membership('client_viewer', ['analytics.read'])).seeProfile).toBe(false);
+    expect(portalAccess(membership('client_viewer', ['local_search.read'])).seeProfile).toBe(true);
   });
 
   it('lets whoever holds brand.promotion.write keep the offers, never without the read (ADR 0058)', () => {

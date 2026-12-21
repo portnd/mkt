@@ -26,9 +26,13 @@ import {
 import { mediaFolder } from '../../../../../../../ui/content-media';
 import { formatDate } from '../../../../../../../ui/format';
 import { listLight } from '../../../../../../../ui/piece-page';
+import { GoogleProfileTiles } from '../../../../../../../ui/portal-google-profile';
 import { RoomLight } from '../../../../../../../ui/room-light';
 
 export const metadata: Metadata = { title: 'รายงาน' };
+
+/** Enough periods for the latest of each listing and the one before it. */
+const PROFILE_PERIODS = 6;
 
 /**
  * The weekly summary as the client reads it (week by week): its figures as tiles, the channels as
@@ -50,11 +54,15 @@ export default async function PortalReportsPage({
   const shown = reportsView(await searchParams, now);
   const here = shown.weekStart === undefined ? base : `${base}?week=${shown.weekStart}`;
   const api = await requireApi(here);
-  const [summary, anomalies, pieces] = await load(here, () =>
+  const [summary, anomalies, pieces, profile] = await load(here, () =>
     Promise.all([
       api.weeklySummary(tenantId, brandId, shown.weekStart),
       api.listAnomalies(tenantId, brandId, 'open'),
       api.listContent(tenantId, brandId),
+      // An extra for the reader: if it cannot be read, the rest of the report still shows.
+      access.seeProfile
+        ? api.localSearch.listPerformance(tenantId, brandId, PROFILE_PERIODS).catch(() => undefined)
+        : Promise.resolve(undefined),
     ]),
   );
   const next = nextWeekStart(summary.week.start, now);
@@ -108,6 +116,15 @@ export default async function PortalReportsPage({
           <MetricTiles metrics={summary.metrics} />
         )}
       </ReportSection>
+
+      {profile === undefined ? null : (
+        <ReportSection
+          title="โปรไฟล์ร้านบน Google"
+          hint="ตัวเลขรายเดือนจากโปรไฟล์ธุรกิจของ Google เทียบกับเดือนก่อน"
+        >
+          <GoogleProfileTiles view={profile} />
+        </ReportSection>
+      )}
 
       {summary.channels.length === 0 ? null : (
         <ReportSection title="คนเข้าเว็บมาจากไหน" hint="จำนวนครั้งที่เข้าเว็บในสัปดาห์นี้ แยกตามช่องทาง">
