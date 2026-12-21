@@ -96,7 +96,7 @@ export function LocationForm({
   const prefix = location === undefined ? 'location-new' : `location-${location.id}`;
   const error = (name: string) => fieldError(state, name);
   const text = (
-    name: 'name' | 'placeId' | 'mapsUrl' | 'reviewUrl' | 'address',
+    name: 'name' | 'placeId' | 'storeCode' | 'mapsUrl' | 'reviewUrl' | 'address',
     label: string,
     options: { readonly hint?: string; readonly max?: number } = {},
   ) => (
@@ -127,6 +127,10 @@ export function LocationForm({
       <div className="grid gap-3 sm:grid-cols-2">
         {text('name', 'ชื่อบน Google', { max: MAX_LOCATION_NAME_CHARS })}
         {text('placeId', 'Place ID', { hint: 'เช่น ChIJ… จาก Google', max: 200 })}
+        {text('storeCode', 'รหัสร้าน (Store code)', {
+          hint: 'ตัวเลขจากคอลัมน์ Store code ในไฟล์ Insights ใช้จับคู่ไฟล์รายเดือนกับโปรไฟล์นี้',
+          max: 40,
+        })}
         {text('mapsUrl', 'ลิงก์ Google Maps', { hint: 'ใส่ Place ID หรือลิงก์อย่างน้อยหนึ่งอย่าง' })}
         {text('reviewUrl', 'ลิงก์ขอรีวิว', { hint: 'ลิงก์ “ขอรีวิว” จากตัวจัดการโปรไฟล์' })}
         {text('address', 'ที่อยู่', { max: MAX_ADDRESS_CHARS })}

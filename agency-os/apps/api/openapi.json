@@ -53281,48 +53281,172 @@
                           },
                           "figures": {
                             "type": "object",
-                            "propertyNames": {
-                              "type": "string",
-                              "enum": [
-                                "profileViews",
-                                "calls",
-                                "directions",
-                                "websiteClicks",
-                                "bookings"
-                              ]
-                            },
-                            "additionalProperties": {
-                              "type": "object",
-                              "properties": {
-                                "current": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
+                            "properties": {
+                              "profileViews": {
+                                "type": "object",
+                                "properties": {
+                                  "current": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "previous": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "change": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "changePercent": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      { "type": "null" }
+                                    ],
+                                    "description": "Whole percent of the previous figure; null if it was 0"
+                                  }
                                 },
-                                "previous": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
-                                },
-                                "change": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
-                                },
-                                "changePercent": {
-                                  "anyOf": [
-                                    {
-                                      "type": "integer",
-                                      "minimum": -9007199254740991,
-                                      "maximum": 9007199254740991
-                                    },
-                                    { "type": "null" }
-                                  ],
-                                  "description": "Whole percent of the previous figure; null if it was 0"
-                                }
+                                "required": ["current", "previous", "change", "changePercent"],
+                                "additionalProperties": false
                               },
-                              "required": ["current", "previous", "change", "changePercent"],
-                              "additionalProperties": false
+                              "calls": {
+                                "type": "object",
+                                "properties": {
+                                  "current": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "previous": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "change": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "changePercent": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      { "type": "null" }
+                                    ],
+                                    "description": "Whole percent of the previous figure; null if it was 0"
+                                  }
+                                },
+                                "required": ["current", "previous", "change", "changePercent"],
+                                "additionalProperties": false
+                              },
+                              "directions": {
+                                "type": "object",
+                                "properties": {
+                                  "current": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "previous": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "change": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "changePercent": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      { "type": "null" }
+                                    ],
+                                    "description": "Whole percent of the previous figure; null if it was 0"
+                                  }
+                                },
+                                "required": ["current", "previous", "change", "changePercent"],
+                                "additionalProperties": false
+                              },
+                              "websiteClicks": {
+                                "type": "object",
+                                "properties": {
+                                  "current": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "previous": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "change": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "changePercent": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      { "type": "null" }
+                                    ],
+                                    "description": "Whole percent of the previous figure; null if it was 0"
+                                  }
+                                },
+                                "required": ["current", "previous", "change", "changePercent"],
+                                "additionalProperties": false
+                              },
+                              "bookings": {
+                                "type": "object",
+                                "properties": {
+                                  "current": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "previous": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "change": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "changePercent": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      { "type": "null" }
+                                    ],
+                                    "description": "Whole percent of the previous figure; null if it was 0"
+                                  }
+                                },
+                                "required": ["current", "previous", "change", "changePercent"],
+                                "additionalProperties": false
+                              }
                             },
                             "required": [
                               "profileViews",
@@ -53330,7 +53454,8 @@
                               "directions",
                               "websiteClicks",
                               "bookings"
-                            ]
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": ["locationId", "currentPeriodId"],

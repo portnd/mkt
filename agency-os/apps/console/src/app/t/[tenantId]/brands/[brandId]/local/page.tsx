@@ -35,6 +35,7 @@ import {
   ResolveForm,
   ReviewImportForm,
 } from '../../../../../../ui/forms/local-search-forms';
+import { GbpPerformance } from '../../../../../../ui/gbp-performance';
 import { bangkokDate } from '../../../../../../ui/local-search-labels';
 import {
   AreaPageList,
@@ -64,15 +65,17 @@ export default async function LocalSearchPage({
   const here = `/t/${tenantId}/brands/${brandId}/local`;
   const api = await requireApi(here);
   const local = api.localSearch;
-  const [overview, reviews, replies, requests, areaPages, geo, membership] = await Promise.all([
-    load(here, () => local.overview(tenantId, brandId)),
-    load(here, () => local.listReviews(tenantId, brandId)),
-    load(here, () => local.listReplies(tenantId, brandId)),
-    load(here, () => local.listRequests(tenantId, brandId)),
-    load(here, () => local.listAreaPages(tenantId, brandId)),
-    load(here, () => local.geo(tenantId, brandId)),
-    membershipOf(tenantId),
-  ]);
+  const [overview, performance, reviews, replies, requests, areaPages, geo, membership] =
+    await Promise.all([
+      load(here, () => local.overview(tenantId, brandId)),
+      load(here, () => local.listPerformance(tenantId, brandId)),
+      load(here, () => local.listReviews(tenantId, brandId)),
+      load(here, () => local.listReplies(tenantId, brandId)),
+      load(here, () => local.listRequests(tenantId, brandId)),
+      load(here, () => local.listAreaPages(tenantId, brandId)),
+      load(here, () => local.geo(tenantId, brandId)),
+      membershipOf(tenantId),
+    ]);
   const access = localSearchAccess(membership);
   const today = bangkokDate(new Date());
   const listings = overview.locations.map((location) => ({ id: location.id, name: location.name }));
@@ -105,6 +108,10 @@ export default async function LocalSearchPage({
             ),
           })}
         />
+      </Card>
+
+      <Card title="ประสิทธิภาพโปรไฟล์ Google">
+        <GbpPerformance view={performance} locations={listings} />
       </Card>
 
       {access.write ? (

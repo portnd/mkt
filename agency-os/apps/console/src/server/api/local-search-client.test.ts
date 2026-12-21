@@ -83,6 +83,18 @@ describe('local search client', () => {
       { csv: 'rating,date\n5,2026-12-01' },
     ],
     ['syncFromGbp', (api) => api.syncFromGbp(T, B), `POST ${L}/gbp/sync`, undefined],
+    [
+      'listPerformance',
+      (api) => api.listPerformance(T, B),
+      `GET ${L}/performance?limit=24`,
+      undefined,
+    ],
+    [
+      'listPerformance with a limit',
+      (api) => api.listPerformance(T, B, 6),
+      `GET ${L}/performance?limit=6`,
+      undefined,
+    ],
     ['getReview', (api) => api.getReview(T, B, X), `GET ${L}/reviews/${X}`, undefined],
     [
       'resolveEscalation',

@@ -547,7 +547,13 @@ export const localSearchRoutes: FastifyPluginCallbackZod<{ localSearch: LocalSea
                 locationId: z.uuid(),
                 currentPeriodId: z.uuid(),
                 previousPeriodId: z.uuid().optional(),
-                figures: z.record(z.enum(HEADLINE_FIGURES), figureChange).optional(),
+                figures: z
+                  .object(
+                    Object.fromEntries(
+                      HEADLINE_FIGURES.map((key) => [key, figureChange]),
+                    ) as Record<(typeof HEADLINE_FIGURES)[number], typeof figureChange>,
+                  )
+                  .optional(),
               }),
             ),
             topTerms: z.array(termView),
