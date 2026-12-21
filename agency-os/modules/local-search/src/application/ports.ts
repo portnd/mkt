@@ -10,14 +10,17 @@ import type {
   BrandId,
   GeoFactCheckId,
   LocationId,
+  PerformancePeriodId,
   ReviewId,
   ReviewReplyId,
   ReviewRequestId,
 } from '../domain/ids.js';
 import type { Location } from '../domain/location.js';
+import type { PerformancePeriod } from '../domain/performance.js';
 import type { RatingSnapshot } from '../domain/rating.js';
 import type { ReplyStatus, ReviewReply } from '../domain/reply.js';
 import type { Escalation, ImportedReview, Review } from '../domain/review.js';
+import type { SearchTerm } from '../domain/search-term.js';
 import type {
   ContactRef,
   RequestStatus,
@@ -113,6 +116,49 @@ export interface LocalSearchStore {
   ): Promise<readonly RatingSnapshot[]>;
   /** The newest snapshot of each listing of the brand (one query). */
   latestSnapshots(brandId: BrandId): Promise<readonly RatingSnapshot[]>;
+
+  /**
+   * The brand's listings that have one of these store codes, locked for the rest of the
+   * transaction (in id order, so two imports cannot deadlock): an import then reads and writes
+   * the listings' periods without a race.
+   */
+  lockLocationsByStoreCode(
+    brandId: BrandId,
+    storeCodes: readonly string[],
+  ): Promise<readonly Location[]>;
+  /** Periods of these listings that share at least one day with `periodStart`..`periodEnd`. */
+  periodsOverlapping(
+    brandId: BrandId,
+    locationIds: readonly LocationId[],
+    periodStart: string,
+    periodEnd: string,
+  ): Promise<readonly PerformancePeriod[]>;
+  insertPeriod(
+    period: Omit<PerformancePeriod, 'createdAt' | 'updatedAt'>,
+  ): Promise<Result<PerformancePeriod, AppError>>;
+  /** Replaces the figures, source, file hash and recorder of a stored period (a correction). */
+  updatePeriod(
+    id: PerformancePeriodId,
+    change: Pick<PerformancePeriod, 'counts' | 'source' | 'fileSha256' | 'recordedBy'>,
+  ): Promise<PerformancePeriod>;
+  /** The brand's newest periods first (by period end), whatever the listing. */
+  listPeriods(brandId: BrandId, limit: number): Promise<readonly PerformancePeriod[]>;
+  /** The terms stored for one listing and period, most seen first. */
+  listTerms(
+    brandId: BrandId,
+    locationId: LocationId,
+    periodStart: string,
+    periodEnd: string,
+  ): Promise<readonly SearchTerm[]>;
+  /** Inserts new terms and corrects those already stored for the period (same term). */
+  upsertTerms(
+    terms: readonly Omit<SearchTerm, 'createdAt' | 'updatedAt'>[],
+  ): Promise<Result<readonly SearchTerm[], AppError>>;
+  /**
+   * The top `perPeriod` terms (most seen first) of each listing's newest performance period, in
+   * one query.
+   */
+  topTermsOfLatestPeriods(brandId: BrandId, perPeriod: number): Promise<readonly SearchTerm[]>;
 
   /** Inserts the new ones and skips reviews already stored (same listing and dedupe key). */
   insertReviews(

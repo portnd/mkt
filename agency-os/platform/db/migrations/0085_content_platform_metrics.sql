@@ -2,7 +2,7 @@
 -- the worker published, collected once a day for two weeks. item_metrics gains the two numbers that
 -- say best whether nail content landed (saves, shares), where the numbers came from, and when the
 -- worker last read them. link_clicks and bookings stay as people recorded them: Meta reports
--- neither for a post. The CHECKs are added NOT VALID, so no row is scanned under the lock; 0082
+-- neither for a post. The CHECKs are added NOT VALID, so no row is scanned under the lock; 0086
 -- validates them.
 
 SET LOCAL lock_timeout = '5s';

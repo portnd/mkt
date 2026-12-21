@@ -31,8 +31,8 @@ Meta gave every post it published.
    client), so the first real read can show a metric name Meta changed. Errors become the posting
    error codes already used, never Meta's words.
 3. **Two columns, a source and a time.** `content.item_metrics` gains `saves`, `shares`, `source`
-   (`manual` or `platform`: who last wrote reach and engagements) and `collected_at` (migration 0081,
-   CHECKs validated in 0082). A platform read replaces reach and engagements and sets saves and
+   (`manual` or `platform`: who last wrote reach and engagements) and `collected_at` (migration 0085,
+   CHECKs validated in 0086). A platform read replaces reach and engagements and sets saves and
    shares, but never touches `link_clicks` and `bookings`: Meta reports neither for a post, so they
    stay as people recorded them. A hand-recorded set marks the source `manual` until the next read.
 4. **The platform is never called inside a transaction.** The runner lists the due posts in one

@@ -3814,5 +3814,133 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         ).statusCode,
       ).toBe(404);
     });
+
+    it('imports the monthly Insights file by store code, corrects it, refuses an overlap and shows the comparison', async () => {
+      const owner = await seed('agency_owner');
+      const brands = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', brands, { name: 'Example Nails' })).json<{
+        id: string;
+      }>().id;
+      const base = `${brands}/${brandId}/local-search`;
+      const location = await call(owner.subject, 'POST', `${base}/locations`, {
+        placeId: 'ChIJfictionalNails001',
+        storeCode: '14102936934552325159',
+        name: 'Example Nails',
+      });
+      expect(location.statusCode).toBe(201);
+      expect(location.json()).toMatchObject({ storeCode: '14102936934552325159' });
+      const locationId = location.json<{ id: string }>().id;
+
+      const header =
+        'Store code,Business name,Address,Labels,"Google Search - Mobile","Google Search - Desktop","Google Maps - Mobile","Google Maps - Desktop",Calls,Messages,Bookings,Directions,Website clicks,Food orders,Food menu clicks,Hotel bookings';
+      const description = ',,,,"d","d","d","d","d","d","d","d","d","d","d","d"';
+      const file = (searchMobile: number) =>
+        [
+          header,
+          description,
+          `14102936934552325159,Example Nails,"A1, 2nd Floor, Example Mall",,${String(searchMobile)},204,786,52,179,0,0,218,60,0,0,0`,
+          '999,Someone Else,"B1",,1,1,1,1,1,1,1,1,1,0,0,0',
+        ].join('\r\n');
+      const october = { periodStart: '2026-10-01', periodEnd: '2026-10-31' };
+      const november = { periodStart: '2026-11-01', periodEnd: '2026-11-30' };
+      const post = (dates: typeof october, csv: string) =>
+        call(owner.subject, 'POST', `${base}/performance/import`, { ...dates, csv });
+
+      const first = await post(october, file(1000));
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toMatchObject({
+        created: 1,
+        unmatched: 1,
+        rows: [
+          { status: 'created', locationId },
+          { status: 'no_listing', storeCode: '999' },
+        ],
+      });
+      expect((await post(october, file(1100))).json()).toMatchObject({ corrected: 1, created: 0 });
+      // 20 Oct – 20 Nov shares days with October: refused, nothing written.
+      const overlap = await post({ periodStart: '2026-10-20', periodEnd: '2026-11-20' }, file(5));
+      expect(overlap.statusCode).toBe(409);
+      expect(overlap.json()).toMatchObject({ details: { reason: 'period_overlap' } });
+      expect((await post(november, file(1300))).json()).toMatchObject({ created: 1 });
+
+      const terms = await call(
+        owner.subject,
+        'POST',
+        `${base}/locations/${locationId}/search-terms`,
+        {
+          ...november,
+          terms: [
+            { term: 'Nail Salon Lampang', impressions: 40 },
+            { term: 'nails near me', impressions: 15, isUpperBound: true },
+            { term: 'call 081-234-5678', impressions: 2 },
+          ],
+        },
+      );
+      expect(terms.json()).toMatchObject({ recorded: 3, redacted: 1 });
+      expect(terms.body).not.toContain('081-234-5678');
+
+      const view = await call(owner.subject, 'GET', `${base}/performance`);
+      expect(view.statusCode).toBe(200);
+      expect(view.json()).toMatchObject({
+        periods: [{ periodEnd: '2026-11-30' }, { periodEnd: '2026-10-31' }],
+        comparisons: [{ locationId, figures: { profileViews: { change: 200 } } }],
+        topTerms: [{ term: 'nail salon lampang', impressions: 40 }, { term: 'nails near me' }, {}],
+        newestPeriodEnd: '2026-11-30',
+        staleAfterDays: 40,
+      });
+
+      const manual = await call(
+        owner.subject,
+        'POST',
+        `${base}/locations/${locationId}/performance`,
+        {
+          periodStart: '2026-12-01',
+          periodEnd: '2026-12-01',
+          counts: {
+            searchMobile: 1,
+            searchDesktop: 1,
+            mapsMobile: 1,
+            mapsDesktop: 1,
+            calls: 1,
+            messages: 1,
+            bookings: 1,
+            directions: 1,
+            websiteClicks: 1,
+          },
+        },
+      );
+      expect(manual.json()).toMatchObject({ outcome: 'created', period: { source: 'manual' } });
+
+      const audit = await withClient(adminUrl, (client) =>
+        client.query<{ action: string; metadata: Record<string, unknown> }>(
+          "SELECT action, metadata FROM core.audit_events WHERE tenant_id = $1 AND action LIKE 'local_search.%' ORDER BY seq",
+          [owner.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.action)).toEqual(
+        expect.arrayContaining([
+          'local_search.insights_imported',
+          'local_search.performance_recorded',
+          'local_search.performance_corrected',
+          'local_search.search_terms_recorded',
+        ]),
+      );
+      const text = JSON.stringify(audit.rows);
+      for (const typed of ['Example Mall', 'nails near me', '081-234-5678']) {
+        expect(text).not.toContain(typed);
+      }
+
+      // Reading needs local_search.read: an outsider's tenant is a 404 and writes are refused.
+      const outsider = await seed('engineer');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/local-search/performance`,
+          )
+        ).statusCode,
+      ).toBe(404);
+    });
   });
 });

@@ -1255,9 +1255,40 @@ export interface LocalSearchLocations {
   name: string;
   place_id: string | null;
   review_url: string | null;
+  /**
+   * Google Business Profile store code (digits, 1..40): how a row of the monthly Insights file finds its listing. Public business data.
+   */
+  store_code: string | null;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
   verified: Generated<boolean>;
+}
+
+export interface LocalSearchPerformancePeriods {
+  bookings: Int8;
+  brand_id: string;
+  calls: Int8;
+  created_at: Generated<Timestamp>;
+  directions: Int8;
+  /**
+   * SHA-256 of the Insights file the numbers came from; one-way, for traceability.
+   */
+  file_sha256: string | null;
+  id: string;
+  location_id: string;
+  maps_desktop: Int8;
+  maps_mobile: Int8;
+  messages: Int8;
+  period_end: Timestamp;
+  period_start: Timestamp;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  search_desktop: Int8;
+  search_mobile: Int8;
+  source: string;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  website_clicks: Int8;
 }
 
 export interface LocalSearchRatingSnapshots {
@@ -1344,6 +1375,22 @@ export interface LocalSearchReviews {
   resolved_by: string | null;
   reviewed_on: Timestamp;
   tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface LocalSearchSearchTerms {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  id: string;
+  impressions: Int8;
+  impressions_is_upper_bound: Generated<boolean>;
+  location_id: string;
+  period_end: Timestamp;
+  period_start: Timestamp;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  tenant_id: string;
+  term: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -2038,10 +2085,12 @@ export interface DB {
   'local_search.area_pages': LocalSearchAreaPages;
   'local_search.geo_fact_checks': LocalSearchGeoFactChecks;
   'local_search.locations': LocalSearchLocations;
+  'local_search.performance_periods': LocalSearchPerformancePeriods;
   'local_search.rating_snapshots': LocalSearchRatingSnapshots;
   'local_search.review_replies': LocalSearchReviewReplies;
   'local_search.review_requests': LocalSearchReviewRequests;
   'local_search.reviews': LocalSearchReviews;
+  'local_search.search_terms': LocalSearchSearchTerms;
   'media.budget_proposal_changes': MediaBudgetProposalChanges;
   'media.budget_proposals': MediaBudgetProposals;
   'media.guardrails': MediaGuardrails;

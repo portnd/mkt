@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   isPlaceId,
+  isStoreCode,
+  MAX_STORE_CODE_CHARS,
   MAX_CATEGORIES,
   MAX_HOURS_ENTRIES,
   minutesOf,
@@ -34,6 +36,21 @@ describe('isPlaceId', () => {
   );
 });
 
+describe('isStoreCode', () => {
+  it('accepts 1–40 digits', () => {
+    expect(isStoreCode('1')).toBe(true);
+    expect(isStoreCode('14102936934552325159')).toBe(true);
+    expect(isStoreCode('9'.repeat(MAX_STORE_CODE_CHARS))).toBe(true);
+  });
+
+  it.each(['', '9'.repeat(MAX_STORE_CODE_CHARS + 1), '12 34', '12a', '-1', '1.5', '๑๒๓'])(
+    'refuses %j',
+    (value) => {
+      expect(isStoreCode(value)).toBe(false);
+    },
+  );
+});
+
 describe('minutesOf', () => {
   it.each([
     ['00:00', 0],
@@ -52,12 +69,34 @@ describe('minutesOf', () => {
   );
 });
 
+describe('validateLocation store code', () => {
+  it('keeps digits, treats blank as none and refuses anything else', () => {
+    expect(validateLocation({ ...BASE, storeCode: '77' })).toMatchObject({
+      ok: true,
+      value: { storeCode: '77' },
+    });
+    expect(validateLocation({ ...BASE, storeCode: '  ' })).toMatchObject({
+      ok: true,
+      value: { storeCode: null },
+    });
+    expect(validateLocation({ ...BASE, storeCode: null })).toMatchObject({
+      ok: true,
+      value: { storeCode: null },
+    });
+    expect(refusal({ ...BASE, storeCode: 'ABC-1' })).toEqual({
+      message: 'Invalid location: storeCode must be digits only, at most 40',
+      field: 'storeCode',
+    });
+  });
+});
+
 describe('validateLocation', () => {
   it('cleans a listing and fills defaults', () => {
     expect(
       validateLocation({
         name: '  Sonora   สาขาลำปาง ',
         placeId: ` ${PLACE} `,
+        storeCode: ' 14102936934552325159 ',
         mapsUrl: 'https://maps.google.com/?cid=1',
         reviewUrl: 'https://g.page/r/abc/review',
         address: ' 1 ถนน\nบุญวาทย์ ',
@@ -75,6 +114,7 @@ describe('validateLocation', () => {
       value: {
         name: 'Sonora สาขาลำปาง',
         placeId: PLACE,
+        storeCode: '14102936934552325159',
         mapsUrl: 'https://maps.google.com/?cid=1',
         reviewUrl: 'https://g.page/r/abc/review',
         address: '1 ถนน บุญวาทย์',
@@ -93,6 +133,7 @@ describe('validateLocation', () => {
       value: {
         name: 'Sonora สาขาลำปาง',
         placeId: PLACE,
+        storeCode: null,
         mapsUrl: null,
         reviewUrl: null,
         address: null,

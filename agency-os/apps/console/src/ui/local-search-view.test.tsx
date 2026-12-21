@@ -54,6 +54,7 @@ const location = (overrides: Loose<LocationView> = {}): LocationView =>
       id: 'loc-1',
       name: 'โซลาร์ลำปาง',
       placeId: 'ChIJ_fictional_123',
+      storeCode: '14102936934552325159',
       mapsUrl: 'https://maps.example.com/solar',
       reviewUrl: 'https://g.page/r/fictional/review',
       address: 'ถนนสมมติ ลำปาง',
@@ -207,6 +208,7 @@ describe('views', () => {
             id: 'loc-2',
             name: 'สาขาสอง',
             latestRating: undefined,
+            storeCode: undefined,
             verified: false,
             managerAccess: true,
             mapsUrl: 'javascript:alert(1)',
@@ -221,6 +223,10 @@ describe('views', () => {
     );
     expect(screen.getByText('4.7★ จาก 23 รีวิว', { exact: false })).toBeTruthy();
     expect(screen.getByText('ยังไม่มีคะแนน')).toBeTruthy();
+    // Only the listing that has a store code shows one.
+    expect(screen.getAllByText(/รหัสร้าน:/u).map((node) => node.textContent)).toEqual([
+      'รหัสร้าน: 14102936934552325159',
+    ]);
     expect(screen.getByText('Google ยืนยันแล้ว')).toBeTruthy();
     expect(screen.getByText('ยังไม่ยืนยัน')).toBeTruthy();
     expect(screen.getByText('เอเจนซี่เป็น manager')).toBeTruthy();

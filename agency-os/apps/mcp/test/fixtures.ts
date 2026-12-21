@@ -756,6 +756,77 @@ export const LOCAL_RATING = {
   reviewCount: 32,
   source: 'manual',
 };
+export const LOCAL_PERIOD = {
+  id: '01938f3e-0000-7000-8000-00000000c009',
+  locationId: LOCATION,
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  counts: {
+    searchMobile: 1276,
+    searchDesktop: 204,
+    mapsMobile: 786,
+    mapsDesktop: 52,
+    calls: 179,
+    messages: 0,
+    bookings: 0,
+    directions: 218,
+    websiteClicks: 60,
+  },
+  profileViews: 2318,
+  source: 'csv',
+};
+export const LOCAL_TERM = {
+  locationId: LOCATION,
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  term: 'ร้านเล็บ ลำปาง',
+  impressions: 15,
+  isUpperBound: true,
+};
+export const LOCAL_INSIGHTS_IMPORT = {
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  received: 2,
+  created: 1,
+  corrected: 0,
+  unchanged: 0,
+  unmatched: 1,
+  rows: [
+    {
+      row: 3,
+      storeCode: '14102936934552325159',
+      businessName: 'Example Nails',
+      status: 'created',
+      locationId: LOCATION,
+      ignored: [],
+    },
+    {
+      row: 4,
+      storeCode: '999',
+      businessName: 'Other',
+      status: 'no_listing',
+      ignored: [{ column: 'food orders', value: 4 }],
+    },
+  ],
+};
+export const LOCAL_PERFORMANCE_VIEW = {
+  periods: [LOCAL_PERIOD],
+  comparisons: [
+    {
+      locationId: LOCATION,
+      currentPeriodId: LOCAL_PERIOD.id,
+      figures: {
+        profileViews: { current: 2318, previous: 2000, change: 318, changePercent: 16 },
+        calls: { current: 179, previous: 0, change: 179, changePercent: null },
+      },
+    },
+  ],
+  topTerms: [LOCAL_TERM],
+  newestPeriodEnd: '2026-11-30',
+  lastUpdatedAt: '2026-12-03T03:00:00.000Z',
+  stale: false,
+  staleAfterDays: 40,
+};
 export const LOCAL_REVIEW = {
   id: REVIEW,
   locationId: LOCATION,
@@ -1449,6 +1520,18 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     listGbpLocations: (...args) => record('listGbpLocations', args, [LOCAL_STORED_LOCATION]),
     updateGbpLocation: (...args) => record('updateGbpLocation', args, LOCAL_LOCATION),
     recordRatingSnapshot: (...args) => record('recordRatingSnapshot', args, LOCAL_RATING),
+    importGbpInsights: (...args) => record('importGbpInsights', args, LOCAL_INSIGHTS_IMPORT),
+    recordGbpPerformance: (...args) =>
+      record('recordGbpPerformance', args, { outcome: 'created', period: LOCAL_PERIOD }),
+    recordGbpSearchTerms: (...args) =>
+      record('recordGbpSearchTerms', args, {
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        recorded: 1,
+        redacted: 0,
+        terms: [LOCAL_TERM],
+      }),
+    listGbpPerformance: (...args) => record('listGbpPerformance', args, LOCAL_PERFORMANCE_VIEW),
     importReviews: (...args) =>
       record('importReviews', args, {
         received: 2,

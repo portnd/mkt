@@ -5,6 +5,15 @@ export {
 export type { AreaGeoService, AreaPageRun, GeoView } from './application/area-geo-service.js';
 export type { Command, LocalSearchDependencies } from './application/context.js';
 export type {
+  InsightsImport,
+  InsightsRowResult,
+  PerformanceRecorded,
+  PerformanceService,
+  PerformanceView,
+  PeriodOutcome,
+  TermsRecorded,
+} from './application/performance-service.js';
+export type {
   ListingsService,
   LocalSearchOverview,
   LocationView,
@@ -47,13 +56,22 @@ export type {
   BrandId,
   GeoFactCheckId,
   LocationId,
+  PerformancePeriodId,
   RatingSnapshotId,
   ReviewId,
   ReviewReplyId,
   ReviewRequestId,
+  SearchTermId,
 } from './domain/ids.js';
 export type { Location, LocationInput, OpeningHours } from './domain/location.js';
+export type {
+  PerformanceComparison,
+  PerformanceCounts,
+  PerformanceInput,
+  PerformancePeriod,
+} from './domain/performance.js';
 export type { RatingSnapshot, RatingSnapshotInput } from './domain/rating.js';
+export type { SearchTerm, SearchTermInput } from './domain/search-term.js';
 export type { ReviewReply } from './domain/reply.js';
 export type { ContactRef, ReviewRequest } from './domain/review-request.js';
 export type { Review } from './domain/review.js';

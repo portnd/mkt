@@ -195,6 +195,16 @@ async function seedLocalSearch(
     [uuidV7Generator.next(), tenantId, brandId, locationId],
   );
   await client.query(
+    `INSERT INTO local_search.performance_periods (id, tenant_id, brand_id, location_id, period_start, period_end, search_mobile, search_desktop, maps_mobile, maps_desktop, calls, messages, bookings, directions, website_clicks, source, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, $4, '2026-11-01', '2026-11-30', 10, 2, 8, 1, 3, 0, 0, 4, 5, 'manual', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, locationId],
+  );
+  await client.query(
+    `INSERT INTO local_search.search_terms (id, tenant_id, brand_id, location_id, period_start, period_end, term, impressions, impressions_is_upper_bound, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, $4, '2026-11-01', '2026-11-30', 'ร้านเล็บ', 15, true, 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, locationId],
+  );
+  await client.query(
     `INSERT INTO local_search.reviews (id, tenant_id, brand_id, location_id, external_hash, rating, reviewed_on, body, escalation, escalated_at, imported_by_type, imported_by_id)
      VALUES ($1, $2, $3, $4, repeat('a', 64), 2, '2026-11-30', 'รอนาน', 'open', now(), 'system', 'seed')`,
     [reviewId, tenantId, brandId, locationId],
@@ -498,10 +508,12 @@ describe('structural guarantees (every table)', () => {
       'local_search.area_pages',
       'local_search.geo_fact_checks',
       'local_search.locations',
+      'local_search.performance_periods',
       'local_search.rating_snapshots',
       'local_search.review_replies',
       'local_search.review_requests',
       'local_search.reviews',
+      'local_search.search_terms',
       'media.budget_proposal_changes',
       'media.budget_proposals',
       'media.guardrails',
@@ -716,7 +728,7 @@ describe('structural guarantees (every table)', () => {
         policy: 'production_helpers_token_lookup',
         roles: ['agency_app'],
       },
-      // The insights schedule (migration 0081): which tenants have a post out, not what or where.
+      // The insights schedule (migration 0085): which tenants have a post out, not what or where.
       {
         table: 'content.publications',
         policy: 'publications_scheduler_read',
@@ -828,7 +840,7 @@ describe('structural guarantees (every table)', () => {
       'SELECT content.channel_accounts(auto_post_since, tenant_id)',
       // Embedding back-fill (migration 0027): which tenants have published items.
       'SELECT content.items(status, tenant_id)',
-      // Insights schedule (migration 0081): which tenants have a post out lately.
+      // Insights schedule (migration 0085): which tenants have a post out lately.
       'SELECT content.publications(sent_at, status, tenant_id)',
       // Outbox delivery (migration 0005): reads events, writes only delivery bookkeeping.
       'SELECT core.outbox_events',
@@ -1342,10 +1354,12 @@ describe('behavioural guarantees', () => {
     'local_search.area_pages',
     'local_search.geo_fact_checks',
     'local_search.locations',
+    'local_search.performance_periods',
     'local_search.rating_snapshots',
     'local_search.review_replies',
     'local_search.review_requests',
     'local_search.reviews',
+    'local_search.search_terms',
     'media.budget_proposal_changes',
     'media.budget_proposals',
     'media.guardrails',
@@ -1637,6 +1651,8 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM local_search.review_requests'],
     ['DELETE FROM local_search.area_pages'],
     ['DELETE FROM local_search.geo_fact_checks'],
+    ['DELETE FROM local_search.performance_periods'],
+    ['DELETE FROM local_search.search_terms'],
     ['UPDATE local_search.rating_snapshots SET review_count = 1'],
     ["UPDATE local_search.area_pages SET area = 'x'"],
     ["UPDATE local_search.reviews SET body = 'x'"],

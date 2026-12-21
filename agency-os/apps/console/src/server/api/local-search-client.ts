@@ -31,6 +31,11 @@ export type OpeningHours = Location['hours'][number];
 export type Day = OpeningHours['day'];
 export type RatingSnapshot = Json<`${typeof L}/locations/{locationId}/ratings`, 'post', 201>;
 export type RatingInput = Body<`${typeof L}/locations/{locationId}/ratings`, 'post'>;
+export type PerformanceView = Json<`${typeof L}/performance`, 'get', 200>;
+export type PerformancePeriod = PerformanceView['periods'][number];
+export type PerformanceComparison = PerformanceView['comparisons'][number];
+export type SearchTerm = PerformanceView['topTerms'][number];
+export type HeadlineFigure = keyof NonNullable<PerformanceComparison['figures']>;
 export type ReviewImport = Json<`${typeof L}/locations/{locationId}/reviews/import`, 'post', 200>;
 export type Review = Json<`${typeof L}/reviews/{reviewId}`, 'get', 200>;
 export type Escalation = Review['escalation'];
@@ -57,6 +62,9 @@ export type LocalDecision = 'approve' | 'reject';
 
 /** Lists show the first page only; the API caps a page at 100 items. */
 const PAGE_SIZE = 100;
+
+/** Two years of months, across a few listings: what the performance card draws. */
+const PERFORMANCE_PERIODS = 24;
 
 interface Outcome<T> {
   readonly data?: T;
@@ -101,6 +109,12 @@ export interface LocalSearchClient {
     locationId: string,
     csv: string,
   ) => Promise<ReviewImport>;
+  /** The Google profile performance read from the monthly Insights file (ADR 0074). */
+  readonly listPerformance: (
+    tenantId: string,
+    brandId: string,
+    limit?: number,
+  ) => Promise<PerformanceView>;
   /** Refused (503 `gbp_not_configured`) until GBP API access (C5). */
   readonly syncFromGbp: Brand;
   readonly listReviews: (
@@ -246,6 +260,13 @@ export function createLocalSearchClient(client: Client<paths>): LocalSearchClien
         await client.POST(`${L}/locations/{locationId}/reviews/import`, {
           params: { path: { tenantId, brandId, locationId } },
           body: { csv },
+        }),
+      );
+    },
+    async listPerformance(tenantId, brandId, limit = PERFORMANCE_PERIODS) {
+      return unwrap(
+        await client.GET(`${L}/performance`, {
+          params: { ...brand(tenantId, brandId), query: { limit } },
         }),
       );
     },

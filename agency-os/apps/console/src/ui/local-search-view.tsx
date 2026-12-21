@@ -90,6 +90,9 @@ export function LocationList({
           {location.address === undefined ? null : (
             <p className="text-xs text-muted">{location.address}</p>
           )}
+          {location.storeCode === undefined ? null : (
+            <p className="text-xs text-muted">{`รหัสร้าน: ${location.storeCode}`}</p>
+          )}
           {location.categories.length === 0 ? null : (
             <p className="text-xs text-muted">{`หมวดหมู่: ${location.categories.join(', ')}`}</p>
           )}

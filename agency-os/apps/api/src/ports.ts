@@ -110,6 +110,8 @@ import type {
   FactTopic,
   FixTarget,
   GeoAssistant,
+  HeadlineFigure,
+  PerformanceSource,
   RatingSource,
   ReplyStatus,
   RequestChannel,
@@ -3296,6 +3298,8 @@ export interface RatingSnapshotDto {
 export interface LocationDto {
   readonly id: string;
   readonly placeId?: string;
+  /** Google's store code: how a row of the monthly Insights file finds this listing. */
+  readonly storeCode?: string;
   readonly mapsUrl?: string;
   readonly reviewUrl?: string;
   readonly name: string;
@@ -3314,6 +3318,7 @@ export interface LocationViewDto extends LocationDto {
 
 export interface LocationBody {
   readonly placeId?: string | undefined;
+  readonly storeCode?: string | undefined;
   readonly mapsUrl?: string | undefined;
   readonly reviewUrl?: string | undefined;
   readonly name: string;
@@ -3335,6 +3340,119 @@ export interface LocalSearchOverviewDto {
   };
   readonly pendingReplies: number;
   readonly pendingRequests: number;
+}
+
+/** The nine figures of a Google Business Profile performance period. */
+export interface PerformanceCountsDto {
+  readonly searchMobile: number;
+  readonly searchDesktop: number;
+  readonly mapsMobile: number;
+  readonly mapsDesktop: number;
+  readonly calls: number;
+  readonly messages: number;
+  readonly bookings: number;
+  readonly directions: number;
+  readonly websiteClicks: number;
+}
+
+export interface PerformancePeriodDto {
+  readonly id: string;
+  readonly locationId: string;
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly counts: PerformanceCountsDto;
+  /** The four "viewed the profile" figures summed. */
+  readonly profileViews: number;
+  readonly source: PerformanceSource;
+  readonly fileSha256?: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface FigureChangeDto {
+  readonly current: number;
+  readonly previous: number;
+  readonly change: number;
+  readonly changePercent: number | null;
+}
+
+export interface PerformanceComparisonDto {
+  readonly locationId: string;
+  readonly currentPeriodId: string;
+  readonly previousPeriodId?: string;
+  readonly figures?: Readonly<Record<HeadlineFigure, FigureChangeDto>>;
+}
+
+export interface SearchTermDto {
+  readonly locationId: string;
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  /** Typed by the public: untrusted text. */
+  readonly term: string;
+  readonly impressions: number;
+  /** "<15" in Google's list: the true figure is below `impressions`. */
+  readonly isUpperBound: boolean;
+}
+
+export interface GbpPerformanceViewDto {
+  readonly periods: PerformancePeriodDto[];
+  readonly comparisons: PerformanceComparisonDto[];
+  readonly topTerms: SearchTermDto[];
+  readonly newestPeriodEnd?: string;
+  readonly lastUpdatedAt?: string;
+  readonly stale: boolean;
+  readonly staleAfterDays: number;
+}
+
+export interface InsightsRowDto {
+  readonly row: number;
+  readonly storeCode: string;
+  readonly businessName: string;
+  readonly status: 'created' | 'corrected' | 'unchanged' | 'no_listing';
+  readonly locationId?: string;
+  readonly periodId?: string;
+  readonly ignored: { readonly column: string; readonly value: number }[];
+}
+
+export interface InsightsImportDto {
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly fileSha256: string;
+  readonly received: number;
+  readonly created: number;
+  readonly corrected: number;
+  readonly unchanged: number;
+  readonly unmatched: number;
+  readonly rows: InsightsRowDto[];
+}
+
+export interface PerformanceBody {
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly counts: PerformanceCountsDto;
+}
+
+export interface PerformanceRecordedDto {
+  readonly outcome: 'created' | 'corrected' | 'unchanged';
+  readonly period: PerformancePeriodDto;
+}
+
+export interface SearchTermsBody {
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly terms: readonly {
+    readonly term: string;
+    readonly impressions: number;
+    readonly isUpperBound?: boolean | undefined;
+  }[];
+}
+
+export interface SearchTermsRecordedDto {
+  readonly periodStart: string;
+  readonly periodEnd: string;
+  readonly recorded: number;
+  readonly redacted: number;
+  readonly terms: SearchTermDto[];
 }
 
 export interface LocalReviewDto {
@@ -3502,6 +3620,20 @@ export interface LocalSearchPort {
     RatingSnapshotDto
   >;
   readonly importReviews: Scoped<[locationId: string, csv: string], ReviewImportDto>;
+  /** The monthly Business Profile Manager Insights file (ADR 0074). */
+  readonly importInsights: Scoped<
+    [body: { readonly periodStart: string; readonly periodEnd: string; readonly csv: string }],
+    InsightsImportDto
+  >;
+  readonly recordPerformance: Scoped<
+    [locationId: string, body: PerformanceBody],
+    PerformanceRecordedDto
+  >;
+  readonly recordSearchTerms: Scoped<
+    [locationId: string, body: SearchTermsBody],
+    SearchTermsRecordedDto
+  >;
+  readonly listPerformance: Scoped<[limit: number], GbpPerformanceViewDto>;
   readonly syncFromGbp: Scoped<[], never>;
   readonly listReviews: Scoped<
     [

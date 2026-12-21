@@ -41,6 +41,7 @@ const LOCATION: Location = {
   id: 'loc-1',
   name: 'โซลาร์ลำปาง',
   placeId: 'ChIJ_fictional_123',
+  storeCode: '14102936934552325159',
   categories: ['ผู้ติดตั้งโซลาร์', 'ช่างไฟ'],
   hours: [
     { day: 'mon', opens: '08:00', closes: '17:00' },
@@ -64,6 +65,7 @@ describe('LocationForm', () => {
     render(<LocationForm action={action} />);
     await userEvent.type(screen.getByLabelText('ชื่อบน Google'), 'ร้านสมมติ');
     await userEvent.type(screen.getByLabelText('Place ID'), 'ChIJ_fictional_999');
+    await userEvent.type(screen.getByLabelText('รหัสร้าน (Store code)'), '4110');
     await userEvent.click(screen.getByLabelText('เอเจนซี่เป็น manager แล้ว'));
     await userEvent.click(screen.getByRole('button', { name: 'บันทึกโปรไฟล์' }));
     await waitFor(() => {
@@ -72,6 +74,7 @@ describe('LocationForm', () => {
     expect(seen[0]).toMatchObject({
       name: 'ร้านสมมติ',
       placeId: 'ChIJ_fictional_999',
+      storeCode: '4110',
       managerAccess: 'on',
     });
     expect(seen[0]?.['verified']).toBeUndefined();
@@ -87,6 +90,10 @@ describe('LocationForm', () => {
     render(<LocationForm action={action} location={LOCATION} />);
     expect(screen.getByRole('form', { name: 'แก้ไข โซลาร์ลำปาง' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('ชื่อบน Google').value).toBe('โซลาร์ลำปาง');
+    // The update replaces every field: the recorded store code must come back with the form.
+    expect(screen.getByLabelText<HTMLInputElement>('รหัสร้าน (Store code)').value).toBe(
+      '14102936934552325159',
+    );
     expect(screen.getByLabelText<HTMLTextAreaElement>('หมวดหมู่').value).toBe('ผู้ติดตั้งโซลาร์\nช่างไฟ');
     expect(screen.getByLabelText<HTMLInputElement>('Google ยืนยันโปรไฟล์แล้ว').checked).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'บันทึกการแก้ไข' }));

@@ -6,7 +6,9 @@ import type {
   GeoFactCheck,
   LocalSearchService,
   Location,
+  PerformancePeriod,
   RatingSnapshot,
+  SearchTerm,
   Review,
   ReviewReply,
   ReviewRequest,
@@ -22,10 +24,12 @@ import {
   toAreaPageDto,
   toFactCheckDto,
   toLocationDto,
+  toPeriodDto,
   toReplyDto,
   toRequestDto,
   toReviewDto,
   toSnapshotDto,
+  toTermDto,
 } from './local-search.js';
 
 const T = new Date('2026-12-04T03:00:00.000Z');
@@ -45,6 +49,7 @@ const location: Location = {
   id: id as never,
   brandId,
   placeId: null,
+  storeCode: null,
   mapsUrl: 'https://maps.example/place',
   reviewUrl: null,
   name: 'Demo',
@@ -275,11 +280,13 @@ describe('local search DTOs', () => {
       toLocationDto({
         ...location,
         placeId: 'ChIJfictional0001',
+        storeCode: '14102936934552325159',
         reviewUrl: 'https://g.page/r',
         address: 'ลำปาง',
       }),
     ).toMatchObject({
       placeId: 'ChIJfictional0001',
+      storeCode: '14102936934552325159',
       reviewUrl: 'https://g.page/r',
       address: 'ลำปาง',
     });
@@ -779,5 +786,244 @@ describe('ports onto other modules', () => {
     const listingFacts = vi.fn(() => Promise.resolve(facts));
     expect(await createLocalSearchFacts({ listingFacts }).localSearch(ref)).toBe(facts);
     expect(listingFacts).toHaveBeenCalledWith(ref);
+  });
+});
+
+describe('performance', () => {
+  const counts = {
+    searchMobile: 1276,
+    searchDesktop: 204,
+    mapsMobile: 786,
+    mapsDesktop: 52,
+    calls: 179,
+    messages: 0,
+    bookings: 0,
+    directions: 218,
+    websiteClicks: 60,
+  };
+  const period: PerformancePeriod = {
+    id: id as never,
+    brandId,
+    locationId: id as never,
+    periodStart: '2026-11-01',
+    periodEnd: '2026-11-30',
+    counts,
+    source: 'csv',
+    fileSha256: 'a'.repeat(64),
+    recordedBy: USER,
+    createdAt: T,
+    updatedAt: T,
+  };
+  const term: SearchTerm = {
+    id: id as never,
+    brandId,
+    locationId: id as never,
+    periodStart: '2026-11-01',
+    periodEnd: '2026-11-30',
+    term: 'ร้านเล็บ',
+    impressions: 15,
+    isUpperBound: true,
+    recordedBy: USER,
+    createdAt: T,
+    updatedAt: T,
+  };
+
+  it('sums the four view columns and leaves an absent file hash out', () => {
+    expect(toPeriodDto(period)).toEqual({
+      id,
+      locationId: id,
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+      counts,
+      profileViews: 2318,
+      source: 'csv',
+      fileSha256: 'a'.repeat(64),
+      createdAt: T.toISOString(),
+      updatedAt: T.toISOString(),
+    });
+    expect(
+      Object.keys(toPeriodDto({ ...period, fileSha256: null, source: 'manual' })),
+    ).not.toContain('fileSha256');
+    expect(toTermDto(term)).toEqual({
+      locationId: id,
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+      term: 'ร้านเล็บ',
+      impressions: 15,
+      isUpperBound: true,
+    });
+  });
+
+  it('scopes the calls, lower-cases ids and maps every answer', async () => {
+    const calls: [string, unknown[]][] = [];
+    const answers: Record<string, unknown> = {
+      importInsights: {
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        fileSha256: 'b'.repeat(64),
+        received: 2,
+        created: 1,
+        corrected: 0,
+        unchanged: 0,
+        unmatched: 1,
+        rows: [
+          {
+            row: 3,
+            storeCode: '1',
+            businessName: 'A',
+            status: 'created',
+            locationId: id,
+            periodId: id,
+            ignored: [{ column: 'food orders', value: 4 }],
+          },
+          { row: 4, storeCode: '2', businessName: 'B', status: 'no_listing', ignored: [] },
+        ],
+      },
+      recordPerformance: { outcome: 'corrected', period },
+      recordSearchTerms: {
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        recorded: 1,
+        redacted: 0,
+        terms: [term],
+      },
+      listPerformance: {
+        periods: [period],
+        comparisons: [
+          {
+            locationId: id,
+            current: period,
+            previous: { ...period, id: 'prev' },
+            figures: {
+              profileViews: { current: 2, previous: 1, change: 1, changePercent: 100 },
+            },
+          },
+          { locationId: 'solo', current: period, previous: null, figures: null },
+        ],
+        topTerms: [term],
+        newestPeriodEnd: '2026-11-30',
+        lastUpdatedAt: T,
+        stale: true,
+        staleAfterDays: 40,
+      },
+    };
+    const service = new Proxy(
+      {},
+      {
+        get:
+          (_target, name) =>
+          (...args: unknown[]) => {
+            calls.push([String(name), args]);
+            return Promise.resolve(ok(answers[String(name)]));
+          },
+      },
+    ) as LocalSearchService;
+    const port = createLocalSearchAdapter(service);
+    const imported = await port.importInsights(SCOPE, BRAND, {
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+      csv: 'x',
+    });
+    const recorded = await port.recordPerformance(SCOPE, BRAND, ID, {
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+      counts,
+    });
+    const terms = await port.recordSearchTerms(SCOPE, BRAND, ID, {
+      periodStart: '2026-11-01',
+      periodEnd: '2026-11-30',
+      terms: [{ term: 'ร้านเล็บ', impressions: 15, isUpperBound: true }],
+    });
+    const view = await port.listPerformance(SCOPE, BRAND, 12);
+
+    expect(calls.map(([name]) => name)).toEqual([
+      'importInsights',
+      'recordPerformance',
+      'recordSearchTerms',
+      'listPerformance',
+    ]);
+    expect(calls[0]?.[1]).toEqual([
+      { ...command, periodStart: '2026-11-01', periodEnd: '2026-11-30', csv: 'x' },
+    ]);
+    expect(calls[1]?.[1]).toEqual([
+      {
+        ...command,
+        locationId: id,
+        performance: { periodStart: '2026-11-01', periodEnd: '2026-11-30', counts },
+      },
+    ]);
+    expect(calls[2]?.[1]).toEqual([
+      expect.objectContaining({ ...command, locationId: id, periodStart: '2026-11-01' }),
+    ]);
+    expect(calls[3]?.[1]).toEqual([ref, 12]);
+
+    expect(imported).toMatchObject({
+      ok: true,
+      value: {
+        created: 1,
+        unmatched: 1,
+        rows: [
+          { status: 'created', locationId: id, periodId: id, ignored: [{ column: 'food orders' }] },
+          { status: 'no_listing' },
+        ],
+      },
+    });
+    const rows = imported.ok ? imported.value.rows : [];
+    expect(Object.keys(rows[1] ?? {})).not.toContain('locationId');
+    expect(recorded).toMatchObject({
+      ok: true,
+      value: { outcome: 'corrected', period: { profileViews: 2318 } },
+    });
+    expect(terms).toMatchObject({
+      ok: true,
+      value: { recorded: 1, terms: [{ isUpperBound: true }] },
+    });
+    expect(view).toMatchObject({
+      ok: true,
+      value: {
+        periods: [{ id }],
+        comparisons: [
+          {
+            locationId: id,
+            currentPeriodId: id,
+            previousPeriodId: 'prev',
+            figures: { profileViews: { changePercent: 100 } },
+          },
+          { locationId: 'solo' },
+        ],
+        topTerms: [{ term: 'ร้านเล็บ' }],
+        newestPeriodEnd: '2026-11-30',
+        lastUpdatedAt: T.toISOString(),
+        stale: true,
+        staleAfterDays: 40,
+      },
+    });
+    const solo = view.ok ? view.value.comparisons[1] : undefined;
+    expect(Object.keys(solo ?? {}).sort()).toEqual(['currentPeriodId', 'locationId']);
+  });
+
+  it('leaves out the newest date and update time before the first period', async () => {
+    const service = new Proxy(
+      {},
+      {
+        get: () => () =>
+          Promise.resolve(
+            ok({
+              periods: [],
+              comparisons: [],
+              topTerms: [],
+              newestPeriodEnd: null,
+              lastUpdatedAt: null,
+              stale: false,
+              staleAfterDays: 40,
+            }),
+          ),
+      },
+    ) as LocalSearchService;
+    const view = await createLocalSearchAdapter(service).listPerformance(SCOPE, BRAND, 24);
+    expect(view).toEqual({
+      ok: true,
+      value: { periods: [], comparisons: [], topTerms: [], stale: false, staleAfterDays: 40 },
+    });
   });
 });
