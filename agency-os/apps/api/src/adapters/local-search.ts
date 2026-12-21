@@ -22,8 +22,11 @@ import {
   type LocationInput,
   type LocationView,
   type PageOf,
+  type PerformanceComparison,
+  type PerformancePeriod,
   type RatingSnapshot,
   type ResearchSource,
+  type SearchTerm,
   type Review,
   type ReviewId,
   type ReviewReply,
@@ -37,6 +40,12 @@ import type {
   AreaPageDto,
   GeoFactCheckDto,
   IdPage,
+  InsightsImportDto,
+  PerformanceComparisonDto,
+  PerformancePeriodDto,
+  PerformanceRecordedDto,
+  GbpPerformanceViewDto,
+  SearchTermDto,
   LocalReviewDto,
   LocalSearchPort,
   LocationBody,
@@ -72,10 +81,52 @@ export function toSnapshotDto(snapshot: RatingSnapshot): RatingSnapshotDto {
   };
 }
 
+export function toPeriodDto(period: PerformancePeriod): PerformancePeriodDto {
+  const { counts } = period;
+  return {
+    id: period.id,
+    locationId: period.locationId,
+    periodStart: period.periodStart,
+    periodEnd: period.periodEnd,
+    counts: { ...counts },
+    profileViews:
+      counts.searchMobile + counts.searchDesktop + counts.mapsMobile + counts.mapsDesktop,
+    source: period.source,
+    ...optional('fileSha256', period.fileSha256),
+    createdAt: period.createdAt.toISOString(),
+    updatedAt: period.updatedAt.toISOString(),
+  };
+}
+
+export function toTermDto(term: SearchTerm): SearchTermDto {
+  return {
+    locationId: term.locationId,
+    periodStart: term.periodStart,
+    periodEnd: term.periodEnd,
+    term: term.term,
+    impressions: term.impressions,
+    isUpperBound: term.isUpperBound,
+  };
+}
+
+function toComparisonDto(comparison: PerformanceComparison): PerformanceComparisonDto {
+  return {
+    locationId: comparison.locationId,
+    currentPeriodId: comparison.current.id,
+    ...optional('previousPeriodId', comparison.previous?.id ?? null),
+    ...(comparison.figures !== null && {
+      figures: Object.fromEntries(
+        Object.entries(comparison.figures).map(([key, figure]) => [key, { ...figure }]),
+      ) as NonNullable<PerformanceComparisonDto['figures']>,
+    }),
+  };
+}
+
 export function toLocationDto(location: Location): LocationDto {
   return {
     id: location.id,
     ...optional('placeId', location.placeId),
+    ...optional('storeCode', location.storeCode),
     ...optional('mapsUrl', location.mapsUrl),
     ...optional('reviewUrl', location.reviewUrl),
     name: location.name,
@@ -214,6 +265,7 @@ const lower = (value: string): string => value.toLowerCase();
 function locationInput(body: LocationBody): LocationInput {
   return {
     placeId: body.placeId,
+    storeCode: body.storeCode,
     mapsUrl: body.mapsUrl,
     reviewUrl: body.reviewUrl,
     name: body.name,
@@ -297,6 +349,69 @@ export function createLocalSearchAdapter(service: LocalSearchService): LocalSear
           duplicates: summary.duplicates,
           escalated: summary.escalated,
           reviews: summary.reviews.map(toReviewDto),
+        }),
+      ),
+    importInsights: async (scope, brandId, body) =>
+      map(
+        await service.importInsights({ ...command(scope, brandId), ...body }),
+        (summary): InsightsImportDto => ({
+          periodStart: summary.periodStart,
+          periodEnd: summary.periodEnd,
+          fileSha256: summary.fileSha256,
+          received: summary.received,
+          created: summary.created,
+          corrected: summary.corrected,
+          unchanged: summary.unchanged,
+          unmatched: summary.unmatched,
+          rows: summary.rows.map((row) => ({
+            row: row.row,
+            storeCode: row.storeCode,
+            businessName: row.businessName,
+            status: row.status,
+            ...optional('locationId', row.locationId ?? null),
+            ...optional('periodId', row.periodId ?? null),
+            ignored: row.ignored.map((figure) => ({ ...figure })),
+          })),
+        }),
+      ),
+    recordPerformance: async (scope, brandId, id, body) =>
+      map(
+        await service.recordPerformance({
+          ...command(scope, brandId),
+          locationId: locationId(id),
+          performance: body,
+        }),
+        (recorded): PerformanceRecordedDto => ({
+          outcome: recorded.outcome,
+          period: toPeriodDto(recorded.period),
+        }),
+      ),
+    recordSearchTerms: async (scope, brandId, id, body) =>
+      map(
+        await service.recordSearchTerms({
+          ...command(scope, brandId),
+          locationId: locationId(id),
+          ...body,
+        }),
+        (recorded) => ({
+          periodStart: recorded.periodStart,
+          periodEnd: recorded.periodEnd,
+          recorded: recorded.recorded,
+          redacted: recorded.redacted,
+          terms: recorded.terms.map(toTermDto),
+        }),
+      ),
+    listPerformance: async (scope, brandId, limit) =>
+      map(
+        await service.listPerformance(ref(scope, brandId), limit),
+        (view): GbpPerformanceViewDto => ({
+          periods: view.periods.map(toPeriodDto),
+          comparisons: view.comparisons.map(toComparisonDto),
+          topTerms: view.topTerms.map(toTermDto),
+          ...optional('newestPeriodEnd', view.newestPeriodEnd),
+          ...optional('lastUpdatedAt', iso(view.lastUpdatedAt)),
+          stale: view.stale,
+          staleAfterDays: view.staleAfterDays,
         }),
       ),
     syncFromGbp: (scope, brandId) => service.syncFromGbp(ref(scope, brandId)),
