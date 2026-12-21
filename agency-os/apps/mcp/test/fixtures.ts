@@ -1362,6 +1362,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
         engagements: 80,
         linkClicks: 9,
         bookings: 1,
+        saves: 12,
+        shares: 3,
         recordedAt: '2026-12-03T03:00:00.000Z',
       }),
     contentSummary: (...args) =>
@@ -1375,6 +1377,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
           engagements: 310,
           linkClicks: 40,
           bookings: 3,
+          saves: 96,
+          shares: 21,
         },
       ]),
     recordQuestion: (...args) =>

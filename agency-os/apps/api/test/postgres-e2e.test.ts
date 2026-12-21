@@ -2402,6 +2402,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
             engagements: 120,
             linkClicks: 14,
             bookings: 2,
+            saves: 0,
+            shares: 0,
           },
         ],
       });

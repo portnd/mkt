@@ -728,6 +728,12 @@ describe('structural guarantees (every table)', () => {
         policy: 'production_helpers_token_lookup',
         roles: ['agency_app'],
       },
+      // The insights schedule (migration 0085): which tenants have a post out, not what or where.
+      {
+        table: 'content.publications',
+        policy: 'publications_scheduler_read',
+        roles: ['agency_outbox_relay'],
+      },
       // Operators see every tenant's cap in the tenant list.
       {
         table: 'core.tenant_budgets',
@@ -834,6 +840,8 @@ describe('structural guarantees (every table)', () => {
       'SELECT content.channel_accounts(auto_post_since, tenant_id)',
       // Embedding back-fill (migration 0027): which tenants have published items.
       'SELECT content.items(status, tenant_id)',
+      // Insights schedule (migration 0085): which tenants have a post out lately.
+      'SELECT content.publications(sent_at, status, tenant_id)',
       // Outbox delivery (migration 0005): reads events, writes only delivery bookkeeping.
       'SELECT core.outbox_events',
       // Growth scans (migration 0026): which tenants have live trends or approved lessons.
@@ -2575,7 +2583,10 @@ describe('analytics warehouse and credential vault (ADR 0028)', () => {
       ['SELECT credential_id FROM content.channel_accounts'],
       ['SELECT brand_id FROM content.channel_accounts'],
       ['UPDATE content.channel_accounts SET auto_post_since = now()'],
-      ['SELECT count(*) FROM content.publications'],
+      ['SELECT external_id FROM content.publications'],
+      ['SELECT item_id FROM content.publications'],
+      ['SELECT error FROM content.publications'],
+      ['UPDATE content.publications SET status = status'],
       // The reminder scan never sees who the customer is or what they paid.
       ['SELECT customer_id FROM booking.bookings'],
       ['SELECT price_minor FROM booking.bookings'],

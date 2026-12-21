@@ -525,6 +525,10 @@ export interface ContentItemMedia {
 
 export interface ContentItemMetrics {
   bookings: Int8;
+  /**
+   * When the worker last read the platform's numbers for the post; null when it never has.
+   */
+  collected_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   engagements: Int8;
   item_id: string;
@@ -532,6 +536,18 @@ export interface ContentItemMetrics {
   reach: Int8;
   recorded_by_id: string;
   recorded_by_type: string;
+  /**
+   * Times the post was saved, read from the platform; 0 until the worker has read it.
+   */
+  saves: Generated<Int8>;
+  /**
+   * Times the post was shared, read from the platform; 0 until the worker has read it.
+   */
+  shares: Generated<Int8>;
+  /**
+   * Who last wrote reach and engagements: manual (a person or the chat) or platform (the worker).
+   */
+  source: Generated<string>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
 }

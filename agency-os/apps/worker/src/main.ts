@@ -28,7 +28,10 @@ import {
   createItemEmbeddingService,
   createKyselyContentUnitOfWork,
   createMediaLinks,
+  createMetaInsightsReader,
   createMetaPublisher,
+  createInsightsRunner,
+  createInsightsTenantDirectory,
   createPostingRunner,
   createPostingTenantDirectory,
   createPublishedTenantDirectory,
@@ -90,6 +93,7 @@ import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBookingActivities } from './activities/booking-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createContentEmbeddingActivities } from './activities/content-embedding-activities.js';
+import { createContentInsightsActivities } from './activities/content-insights-activities.js';
 import { createContentPostingActivities } from './activities/content-posting-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { createGrowthActivities } from './activities/growth-activities.js';
@@ -106,6 +110,7 @@ import { loadGoogleServiceAccountKey } from './google-key.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 import { ensureBookingReminderSchedule } from './scheduling/booking-reminder-schedule.js';
+import { ensureContentInsightsSchedule } from './scheduling/content-insights-schedule.js';
 import { ensureContentPostingSchedule } from './scheduling/content-posting-schedule.js';
 import { ensureGrowthSchedules } from './scheduling/growth-schedule.js';
 import { ensureInsightSchedule } from './scheduling/insight-schedule.js';
@@ -259,6 +264,23 @@ const postingRunner =
         sleep: (ms) => sleep(ms),
         // Two minutes of waiting for a video; the next run goes on from there.
         poll: { everyMs: 10_000, times: 12 },
+      });
+
+// Reading the numbers of the posts that are out (ADR 0075). Same vault key as posting; without it
+// nothing is read and nothing fails.
+const insightsRunner =
+  config.VAULT_PRIVATE_KEYS === undefined
+    ? undefined
+    : createInsightsRunner({
+        uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+        tokens: createChannelTokenReader({
+          db,
+          keys: config.VAULT_PRIVATE_KEYS,
+          ids: uuidV7Generator,
+          clock: systemClock,
+        }),
+        reader: createMetaInsightsReader(),
+        clock: systemClock,
       });
 
 if (config.ANTHROPIC_API_KEY === undefined) {
@@ -417,6 +439,10 @@ const worker = await Worker.create({
       runner: postingRunner,
       tenants: createPostingTenantDirectory(relayDb),
     }),
+    ...createContentInsightsActivities({
+      runner: insightsRunner,
+      tenants: createInsightsTenantDirectory(relayDb, systemClock),
+    }),
     ...createInsightActivities({ insight }),
     ...createWebActivities({ measurer: performanceMeasurer }),
     ...createLocalSearchActivities({ localSearch, bookings: bookingsForReviews }),
@@ -459,6 +485,8 @@ if (config.ANALYTICS_SCHEDULE_ENABLED) {
 if (config.CONTENT_POSTING_SCHEDULE_ENABLED) {
   const schedule = await ensureContentPostingSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedule }, 'content posting schedule ready');
+  const insights = await ensureContentInsightsSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule: insights }, 'content insights schedule ready');
 }
 if (config.BOOKING_REMINDER_SCHEDULE_ENABLED) {
   const schedule = await ensureBookingReminderSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);

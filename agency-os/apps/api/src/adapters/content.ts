@@ -169,6 +169,10 @@ export function toRecordedMetricsDto(metrics: RecordedMetrics): RecordedMetricsD
     engagements: metrics.engagements,
     linkClicks: metrics.linkClicks,
     bookings: metrics.bookings,
+    saves: metrics.saves,
+    shares: metrics.shares,
+    source: metrics.source,
+    collectedAt: metrics.collectedAt?.toISOString() ?? null,
     recordedAt: metrics.recordedAt.toISOString(),
     recordedBy: metrics.recordedBy,
   };

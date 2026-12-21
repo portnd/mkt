@@ -138,6 +138,10 @@ const metricsBody = z.strictObject({
 });
 
 const recordedMetricsView = metricsBody.extend({
+  saves: z.int().min(0).max(MAX_METRIC_VALUE),
+  shares: z.int().min(0).max(MAX_METRIC_VALUE),
+  source: z.enum(['manual', 'platform']),
+  collectedAt: z.iso.datetime().nullable(),
   recordedAt: z.iso.datetime(),
   recordedBy: actor,
 });
@@ -658,6 +662,8 @@ export const contentRoutes: FastifyPluginCallbackZod<{ content: ContentPort }> =
                 channel: z.enum(CONTENT_CHANNELS),
                 published: z.number().int(),
                 measured: z.number().int(),
+                saves: z.number().int().min(0),
+                shares: z.number().int().min(0),
               }),
             ),
           }),

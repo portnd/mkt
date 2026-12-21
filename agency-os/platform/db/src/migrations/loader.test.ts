@@ -128,6 +128,8 @@ describe('loadMigrations', () => {
       'local_search_store_code_validate',
       'local_search_store_code_key',
       'local_search_performance',
+      'content_platform_metrics',
+      'content_platform_metrics_validate',
     ]);
   });
 });

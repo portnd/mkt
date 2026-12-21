@@ -341,10 +341,26 @@ export {
   type PostingOutcome,
   type PostingRunner,
 } from './application/posting-runner.js';
+export {
+  createInsightsRunner,
+  INSIGHT_POSTS_PER_RUN,
+  type InsightsOutcome,
+  type InsightsRunner,
+} from './application/insights-runner.js';
+export {
+  INSIGHT_EVERY_MS,
+  INSIGHT_WINDOW_MS,
+  METRIC_SOURCES,
+  saveRate,
+  type MetricSource,
+  type PlatformMetrics,
+} from './domain/post-insights.js';
 export type {
   ChannelDirectory,
   ChannelPublisher,
   ChannelTokenReader,
+  InsightsTenantDirectory,
+  PostInsightsReader,
   PostingTenantDirectory,
   PostTarget,
   PublicationProblem,
@@ -364,6 +380,7 @@ export {
 } from './domain/publishing.js';
 export {
   createChannelTokenReader,
+  createInsightsTenantDirectory,
   createPostingTenantDirectory,
 } from './infrastructure/kysely-publishing.js';
 export {
@@ -377,3 +394,4 @@ export {
   createMetaChannelDirectory,
   createMetaPublisher,
 } from './infrastructure/meta-publisher.js';
+export { createMetaInsightsReader } from './infrastructure/meta-insights.js';
