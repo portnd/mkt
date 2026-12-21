@@ -166,11 +166,11 @@ export function LocationForm({
         />
       </Field>
       <div className="flex flex-wrap gap-4 text-sm text-ink">
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" name="verified" defaultChecked={location?.verified ?? false} />
           Google ยืนยันโปรไฟล์แล้ว
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2">
           <input
             type="checkbox"
             name="managerAccess"

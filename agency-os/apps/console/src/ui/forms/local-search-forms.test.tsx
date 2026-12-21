@@ -81,6 +81,15 @@ describe('LocationForm', () => {
     expect(await screen.findByRole('status')).toBeTruthy();
   });
 
+  it('gives the two flag checkboxes a 44px row', () => {
+    const { action } = actionReturning(OK);
+    render(<LocationForm action={action} />);
+    for (const name of ['Google ยืนยันโปรไฟล์แล้ว', 'เอเจนซี่เป็น manager แล้ว']) {
+      const row = screen.getByLabelText(name).closest('label');
+      expect(row?.className).toContain('min-h-11');
+    }
+  });
+
   it('prefills an existing listing and shows field errors', async () => {
     const { action } = actionReturning({
       status: 'error',
