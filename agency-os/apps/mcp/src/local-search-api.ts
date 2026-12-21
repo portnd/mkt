@@ -16,6 +16,7 @@ export const locationSchema = z
   .object({
     id: uuid,
     placeId: z.string().optional(),
+    storeCode: z.string().optional(),
     mapsUrl: z.string().optional(),
     reviewUrl: z.string().optional(),
     name: z.string(),
@@ -41,6 +42,111 @@ export const ratingSchema = z
     rating: z.number(),
     reviewCount: int,
     source: z.string(),
+  })
+  .strip();
+
+const countsSchema = z
+  .object({
+    searchMobile: int,
+    searchDesktop: int,
+    mapsMobile: int,
+    mapsDesktop: int,
+    calls: int,
+    messages: int,
+    bookings: int,
+    directions: int,
+    websiteClicks: int,
+  })
+  .strip();
+
+export const performancePeriodSchema = z
+  .object({
+    id: uuid,
+    locationId: uuid,
+    periodStart: z.string(),
+    periodEnd: z.string(),
+    counts: countsSchema,
+    profileViews: int,
+    source: z.string(),
+  })
+  .strip();
+
+export const performanceRecordedSchema = z
+  .object({ outcome: z.string(), period: performancePeriodSchema })
+  .strip();
+
+export const searchTermSchema = z
+  .object({
+    locationId: uuid,
+    periodStart: z.string(),
+    periodEnd: z.string(),
+    term: z.string(),
+    impressions: int,
+    isUpperBound: z.boolean(),
+  })
+  .strip();
+
+export const termsRecordedSchema = z
+  .object({
+    periodStart: z.string(),
+    periodEnd: z.string(),
+    recorded: int,
+    redacted: int,
+    terms: z.array(searchTermSchema),
+  })
+  .strip();
+
+const figureChangeSchema = z
+  .object({
+    current: int,
+    previous: int,
+    change: int,
+    changePercent: int.nullable(),
+  })
+  .strip();
+
+export const insightsImportSchema = z
+  .object({
+    periodStart: z.string(),
+    periodEnd: z.string(),
+    received: int,
+    created: int,
+    corrected: int,
+    unchanged: int,
+    unmatched: int,
+    rows: z.array(
+      z
+        .object({
+          row: int,
+          storeCode: z.string(),
+          businessName: z.string(),
+          status: z.string(),
+          locationId: uuid.optional(),
+          ignored: z.array(z.object({ column: z.string(), value: int }).strip()),
+        })
+        .strip(),
+    ),
+  })
+  .strip();
+
+export const performanceViewSchema = z
+  .object({
+    periods: z.array(performancePeriodSchema),
+    comparisons: z.array(
+      z
+        .object({
+          locationId: uuid,
+          currentPeriodId: uuid,
+          previousPeriodId: uuid.optional(),
+          figures: z.record(z.string(), figureChangeSchema).optional(),
+        })
+        .strip(),
+    ),
+    topTerms: z.array(searchTermSchema),
+    newestPeriodEnd: z.string().optional(),
+    lastUpdatedAt: z.string().optional(),
+    stale: z.boolean(),
+    staleAfterDays: int,
   })
   .strip();
 
@@ -115,6 +221,11 @@ export type OpeningHours = z.output<typeof hoursSchema>;
 export type RatingSnapshot = z.output<typeof ratingSchema>;
 export type LocalReview = z.output<typeof reviewSchema>;
 export type ReviewPage = z.output<typeof reviewPageSchema>;
+export type PerformancePeriod = z.output<typeof performancePeriodSchema>;
+export type PerformanceRecorded = z.output<typeof performanceRecordedSchema>;
+export type TermsRecorded = z.output<typeof termsRecordedSchema>;
+export type InsightsImport = z.output<typeof insightsImportSchema>;
+export type PerformanceView = z.output<typeof performanceViewSchema>;
 export type ReviewImport = z.output<typeof reviewImportSchema>;
 export type ReviewReply = z.output<typeof replySchema>;
 export type ReviewRequest = z.output<typeof requestSchema>;
@@ -123,6 +234,7 @@ export type GeoFactCheck = z.output<typeof factCheckSchema>;
 
 export interface GbpLocationInput {
   readonly placeId?: string | undefined;
+  readonly storeCode?: string | undefined;
   readonly mapsUrl?: string | undefined;
   readonly reviewUrl?: string | undefined;
   readonly name: string;
@@ -135,6 +247,18 @@ export interface GbpLocationInput {
 /** Every field of a listing: the API replaces them all on update. */
 export interface GbpLocationReplacement extends GbpLocationInput {
   readonly hours: readonly OpeningHours[];
+}
+
+export interface PerformanceCountsInput {
+  readonly searchMobile: number;
+  readonly searchDesktop: number;
+  readonly mapsMobile: number;
+  readonly mapsDesktop: number;
+  readonly calls: number;
+  readonly messages: number;
+  readonly bookings: number;
+  readonly directions: number;
+  readonly websiteClicks: number;
 }
 
 export interface GeoFactCheckInput {
@@ -196,6 +320,45 @@ export interface LocalSearchApi {
     locationId: string,
     csv: string,
   ): Promise<ReviewImport>;
+  /** The monthly Business Profile Manager Insights file, for the period the caller names. */
+  importGbpInsights(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    file: { readonly periodStart: string; readonly periodEnd: string; readonly csv: string },
+  ): Promise<InsightsImport>;
+  recordGbpPerformance(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    locationId: string,
+    period: {
+      readonly periodStart: string;
+      readonly periodEnd: string;
+      readonly counts: PerformanceCountsInput;
+    },
+  ): Promise<PerformanceRecorded>;
+  recordGbpSearchTerms(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    locationId: string,
+    batch: {
+      readonly periodStart: string;
+      readonly periodEnd: string;
+      readonly terms: readonly {
+        readonly term: string;
+        readonly impressions: number;
+        readonly isUpperBound?: boolean | undefined;
+      }[];
+    },
+  ): Promise<TermsRecorded>;
+  listGbpPerformance(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    limit: number,
+  ): Promise<PerformanceView>;
   listReviews(
     token: string,
     tenantId: string,
@@ -262,6 +425,7 @@ export function createLocalSearchApi(send: LocalSearchSend): LocalSearchApi {
           path: `${base(tenantId, brandId)}/locations`,
           body: defined({
             placeId: location.placeId,
+            storeCode: location.storeCode,
             mapsUrl: location.mapsUrl,
             reviewUrl: location.reviewUrl,
             name: location.name,
@@ -286,6 +450,7 @@ export function createLocalSearchApi(send: LocalSearchSend): LocalSearchApi {
           path: `${base(tenantId, brandId)}/locations/${id(locationId)}`,
           body: defined({
             placeId: location.placeId,
+            storeCode: location.storeCode,
             mapsUrl: location.mapsUrl,
             reviewUrl: location.reviewUrl,
             name: location.name,
@@ -324,6 +489,58 @@ export function createLocalSearchApi(send: LocalSearchSend): LocalSearchApi {
           body: { csv },
         },
         reviewImportSchema,
+      ),
+
+    importGbpInsights: (token, tenantId, brandId, file) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/performance/import`,
+          body: { periodStart: file.periodStart, periodEnd: file.periodEnd, csv: file.csv },
+        },
+        insightsImportSchema,
+      ),
+
+    recordGbpPerformance: (token, tenantId, brandId, locationId, period) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/locations/${id(locationId)}/performance`,
+          body: {
+            periodStart: period.periodStart,
+            periodEnd: period.periodEnd,
+            counts: period.counts,
+          },
+        },
+        performanceRecordedSchema,
+      ),
+
+    recordGbpSearchTerms: (token, tenantId, brandId, locationId, batch) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/locations/${id(locationId)}/search-terms`,
+          body: {
+            periodStart: batch.periodStart,
+            periodEnd: batch.periodEnd,
+            terms: batch.terms.map((term) => defined(term)),
+          },
+        },
+        termsRecordedSchema,
+      ),
+
+    listGbpPerformance: (token, tenantId, brandId, limit) =>
+      send(
+        token,
+        {
+          method: 'GET',
+          path: `${base(tenantId, brandId)}/performance`,
+          query: { limit: String(limit) },
+        },
+        performanceViewSchema,
       ),
 
     listReviews: (token, tenantId, brandId, query) =>

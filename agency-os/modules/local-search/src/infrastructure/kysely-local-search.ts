@@ -25,15 +25,24 @@ import type {
   BrandId,
   GeoFactCheckId,
   LocationId,
+  PerformancePeriodId,
   RatingSnapshotId,
   ReviewId,
   ReviewReplyId,
   ReviewRequestId,
+  SearchTermId,
 } from '../domain/ids.js';
 import { DAYS, type Location, type OpeningHours } from '../domain/location.js';
+import {
+  COUNT_KEYS,
+  PERFORMANCE_SOURCES,
+  type PerformanceCounts,
+  type PerformancePeriod,
+} from '../domain/performance.js';
 import { RATING_SOURCES, type RatingSnapshot } from '../domain/rating.js';
 import { REPLY_STATUSES, type ReviewReply } from '../domain/reply.js';
 import { ESCALATIONS, type Review } from '../domain/review.js';
+import type { SearchTerm } from '../domain/search-term.js';
 import {
   CONTACT_KINDS,
   REQUEST_CHANNELS,
@@ -73,6 +82,8 @@ function pgError(error: unknown): { code?: string; constraint?: string } {
 
 const DUPLICATE_REASONS: Readonly<Record<string, string>> = {
   locations_brand_place_key: 'location_exists',
+  locations_brand_store_code_key: 'store_code_exists',
+  search_terms_one_per_term: 'term_exists',
   rating_snapshots_one_per_day: 'snapshot_exists',
   review_replies_one_live_per_review: 'reply_exists',
   area_pages_one_per_area: 'area_page_exists',
@@ -102,6 +113,18 @@ async function guarded<T>(
     }
     /* v8 ignore start -- every unique index a write can hit is in DUPLICATE_REASONS, and the
        domain checks the CHECKs first; anything else is a bug and propagates. */
+    if (code === '23P01') {
+      // The exclusion on performance_periods: another period of the listing shares a day.
+      return err(
+        new AppError(
+          'CONFLICT',
+          'Another period of this listing already covers some of these days',
+          {
+            details: { reason: 'period_overlap' },
+          },
+        ),
+      );
+    }
     if (code === '23505') {
       return err(
         new AppError('CONFLICT', 'The record already exists', {
@@ -126,6 +149,7 @@ const LOCATION_COLUMNS = [
   'id',
   'brand_id',
   'place_id',
+  'store_code',
   'maps_url',
   'review_url',
   'name',
@@ -144,6 +168,7 @@ interface LocationRow {
   id: string;
   brand_id: string;
   place_id: string | null;
+  store_code: string | null;
   maps_url: string | null;
   review_url: string | null;
   name: string;
@@ -180,6 +205,7 @@ function toLocation(row: LocationRow): Location {
     id: row.id as LocationId,
     brandId: row.brand_id as BrandId,
     placeId: row.place_id,
+    storeCode: row.store_code,
     mapsUrl: row.maps_url,
     reviewUrl: row.review_url,
     name: row.name,
@@ -233,6 +259,144 @@ function toSnapshot(row: SnapshotRow): RatingSnapshot {
     source: narrow(RATING_SOURCES, row.source, 'rating source'),
     recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
     createdAt: row.created_at,
+  };
+}
+
+// ---- performance periods and search terms ------------------------------------------------------
+
+const PERIOD_COLUMNS = [
+  'id',
+  'brand_id',
+  'location_id',
+  'search_mobile',
+  'search_desktop',
+  'maps_mobile',
+  'maps_desktop',
+  'calls',
+  'messages',
+  'bookings',
+  'directions',
+  'website_clicks',
+  'source',
+  'file_sha256',
+  'recorded_by_type',
+  'recorded_by_id',
+  'created_at',
+  'updated_at',
+] as const;
+const periodStartText = sql<string>`period_start::text`.as('period_start');
+const periodEndText = sql<string>`period_end::text`.as('period_end');
+
+interface PeriodRow {
+  id: string;
+  brand_id: string;
+  location_id: string;
+  period_start: string;
+  period_end: string;
+  search_mobile: string;
+  search_desktop: string;
+  maps_mobile: string;
+  maps_desktop: string;
+  calls: string;
+  messages: string;
+  bookings: string;
+  directions: string;
+  website_clicks: string;
+  source: string;
+  file_sha256: string | null;
+  recorded_by_type: string;
+  recorded_by_id: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+function toCounts(row: PeriodRow): PerformanceCounts {
+  const columns: Readonly<Record<(typeof COUNT_KEYS)[number], string>> = {
+    searchMobile: row.search_mobile,
+    searchDesktop: row.search_desktop,
+    mapsMobile: row.maps_mobile,
+    mapsDesktop: row.maps_desktop,
+    calls: row.calls,
+    messages: row.messages,
+    bookings: row.bookings,
+    directions: row.directions,
+    websiteClicks: row.website_clicks,
+  };
+  return Object.fromEntries(COUNT_KEYS.map((key) => [key, int(columns[key])])) as Record<
+    (typeof COUNT_KEYS)[number],
+    number
+  >;
+}
+
+function toPeriod(row: PeriodRow): PerformancePeriod {
+  return {
+    id: row.id as PerformancePeriodId,
+    brandId: row.brand_id as BrandId,
+    locationId: row.location_id as LocationId,
+    periodStart: row.period_start,
+    periodEnd: row.period_end,
+    counts: toCounts(row),
+    source: narrow(PERFORMANCE_SOURCES, row.source, 'performance source'),
+    fileSha256: row.file_sha256,
+    recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+const countColumns = (counts: PerformanceCounts) => ({
+  search_mobile: counts.searchMobile,
+  search_desktop: counts.searchDesktop,
+  maps_mobile: counts.mapsMobile,
+  maps_desktop: counts.mapsDesktop,
+  calls: counts.calls,
+  messages: counts.messages,
+  bookings: counts.bookings,
+  directions: counts.directions,
+  website_clicks: counts.websiteClicks,
+});
+
+const TERM_COLUMNS = [
+  'id',
+  'brand_id',
+  'location_id',
+  'term',
+  'impressions',
+  'impressions_is_upper_bound',
+  'recorded_by_type',
+  'recorded_by_id',
+  'created_at',
+  'updated_at',
+] as const;
+
+interface TermRow {
+  id: string;
+  brand_id: string;
+  location_id: string;
+  period_start: string;
+  period_end: string;
+  term: string;
+  impressions: string;
+  impressions_is_upper_bound: boolean;
+  recorded_by_type: string;
+  recorded_by_id: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+function toTerm(row: TermRow): SearchTerm {
+  return {
+    id: row.id as SearchTermId,
+    brandId: row.brand_id as BrandId,
+    locationId: row.location_id as LocationId,
+    periodStart: row.period_start,
+    periodEnd: row.period_end,
+    term: row.term,
+    impressions: int(row.impressions),
+    isUpperBound: row.impressions_is_upper_bound,
+    recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -565,6 +729,7 @@ function store(trx: ScopedTransaction, scope: LocalSearchScope): LocalSearchStor
               tenant_id: tenantId,
               brand_id: location.brandId,
               place_id: location.placeId,
+              store_code: location.storeCode,
               maps_url: location.mapsUrl,
               review_url: location.reviewUrl,
               name: location.name,
@@ -600,6 +765,7 @@ function store(trx: ScopedTransaction, scope: LocalSearchScope): LocalSearchStor
             .updateTable('local_search.locations')
             .set({
               place_id: location.placeId,
+              store_code: location.storeCode,
               maps_url: location.mapsUrl,
               review_url: location.reviewUrl,
               name: location.name,
@@ -693,6 +859,175 @@ function store(trx: ScopedTransaction, scope: LocalSearchScope): LocalSearchStor
         .orderBy('captured_on', 'desc')
         .execute();
       return rows.map(toSnapshot);
+    },
+
+    async lockLocationsByStoreCode(brandId, storeCodes) {
+      /* v8 ignore next -- an import always has at least one store code. */
+      if (storeCodes.length === 0) return [];
+      const rows = await trx
+        .selectFrom('local_search.locations')
+        .select(LOCATION_COLUMNS)
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('store_code', 'in', [...storeCodes])
+        .orderBy('id')
+        .forUpdate()
+        .execute();
+      return rows.map(toLocation);
+    },
+
+    async periodsOverlapping(brandId, locationIds, periodStart, periodEnd) {
+      /* v8 ignore next -- callers pass at least one listing. */
+      if (locationIds.length === 0) return [];
+      const rows = await trx
+        .selectFrom('local_search.performance_periods')
+        .select([...PERIOD_COLUMNS, periodStartText, periodEndText])
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('location_id', 'in', [...locationIds])
+        .where(
+          sql<boolean>`daterange(period_start, period_end, '[]') && daterange(${periodStart}::date, ${periodEnd}::date, '[]')`,
+        )
+        .execute();
+      return rows.map(toPeriod);
+    },
+
+    insertPeriod: (period) =>
+      guarded(trx, async () =>
+        toPeriod(
+          await trx
+            .insertInto('local_search.performance_periods')
+            .values({
+              id: period.id,
+              tenant_id: tenantId,
+              brand_id: period.brandId,
+              location_id: period.locationId,
+              period_start: period.periodStart,
+              period_end: period.periodEnd,
+              ...countColumns(period.counts),
+              source: period.source,
+              file_sha256: period.fileSha256,
+              recorded_by_type: period.recordedBy.type,
+              recorded_by_id: period.recordedBy.id,
+            })
+            .returning([...PERIOD_COLUMNS, periodStartText, periodEndText])
+            .executeTakeFirstOrThrow(),
+        ),
+      ),
+
+    async updatePeriod(id, change) {
+      const row = await trx
+        .updateTable('local_search.performance_periods')
+        .set({
+          ...countColumns(change.counts),
+          source: change.source,
+          file_sha256: change.fileSha256,
+          recorded_by_type: change.recordedBy.type,
+          recorded_by_id: change.recordedBy.id,
+        })
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .returning([...PERIOD_COLUMNS, periodStartText, periodEndText])
+        .executeTakeFirstOrThrow();
+      return toPeriod(row);
+    },
+
+    async listPeriods(brandId, limit) {
+      const rows = await trx
+        .selectFrom('local_search.performance_periods')
+        .select([...PERIOD_COLUMNS, periodStartText, periodEndText])
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .orderBy('period_end', 'desc')
+        .orderBy('id', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map(toPeriod);
+    },
+
+    async listTerms(brandId, locationId, periodStart, periodEnd) {
+      const rows = await trx
+        .selectFrom('local_search.search_terms')
+        .select([...TERM_COLUMNS, periodStartText, periodEndText])
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('location_id', '=', locationId)
+        .where('period_start', '=', sql<Date>`${periodStart}::date`)
+        .where('period_end', '=', sql<Date>`${periodEnd}::date`)
+        .orderBy('impressions', 'desc')
+        .orderBy('term')
+        .execute();
+      return rows.map(toTerm);
+    },
+
+    upsertTerms: (terms) =>
+      guarded(trx, async () => {
+        /* v8 ignore next -- callers send at least one term. */
+        if (terms.length === 0) return [];
+        const rows = await trx
+          .insertInto('local_search.search_terms')
+          .values(
+            terms.map((term) => ({
+              id: term.id,
+              tenant_id: tenantId,
+              brand_id: term.brandId,
+              location_id: term.locationId,
+              period_start: term.periodStart,
+              period_end: term.periodEnd,
+              term: term.term,
+              impressions: term.impressions,
+              impressions_is_upper_bound: term.isUpperBound,
+              recorded_by_type: term.recordedBy.type,
+              recorded_by_id: term.recordedBy.id,
+            })),
+          )
+          .onConflict((conflict) =>
+            conflict
+              .columns([
+                'tenant_id',
+                'brand_id',
+                'location_id',
+                'period_start',
+                'period_end',
+                'term',
+              ])
+              .doUpdateSet((eb) => ({
+                impressions: eb.ref('excluded.impressions'),
+                impressions_is_upper_bound: eb.ref('excluded.impressions_is_upper_bound'),
+                recorded_by_type: eb.ref('excluded.recorded_by_type'),
+                recorded_by_id: eb.ref('excluded.recorded_by_id'),
+              })),
+          )
+          .returning([...TERM_COLUMNS, periodStartText, periodEndText])
+          .execute();
+        return rows.map(toTerm);
+      }),
+
+    async topTermsOfLatestPeriods(brandId, perPeriod) {
+      const { rows } = await sql<TermRow>`
+        WITH latest AS (
+          SELECT DISTINCT ON (location_id) location_id, period_start, period_end
+            FROM local_search.performance_periods
+           WHERE tenant_id = ${tenantId} AND brand_id = ${brandId}
+           ORDER BY location_id, period_end DESC
+        ), ranked AS (
+          SELECT t.id, t.brand_id, t.location_id, t.period_start::text AS period_start,
+                 t.period_end::text AS period_end, t.term, t.impressions,
+                 t.impressions_is_upper_bound, t.recorded_by_type, t.recorded_by_id,
+                 t.created_at, t.updated_at,
+                 row_number() OVER (PARTITION BY t.location_id ORDER BY t.impressions DESC, t.term) AS rank
+            FROM local_search.search_terms t
+            JOIN latest l ON l.location_id = t.location_id
+                         AND l.period_start = t.period_start AND l.period_end = t.period_end
+           WHERE t.tenant_id = ${tenantId} AND t.brand_id = ${brandId}
+        )
+        SELECT id, brand_id, location_id, period_start, period_end, term, impressions,
+               impressions_is_upper_bound, recorded_by_type, recorded_by_id, created_at, updated_at
+          FROM ranked
+         WHERE rank <= ${perPeriod}
+         ORDER BY location_id, impressions DESC, term
+      `.execute(trx);
+      return rows.map(toTerm);
     },
 
     async insertReviews(rows) {

@@ -50,6 +50,7 @@ describe('location form', () => {
       form({
         name: ' โซลาร์ลำปาง ',
         placeId: 'ChIJ_fictional_123',
+        storeCode: ' 14102936934552325159 ',
         mapsUrl: '',
         reviewUrl: 'https://g.page/r/fictional/review',
         address: '',
@@ -63,6 +64,7 @@ describe('location form', () => {
       data: {
         name: 'โซลาร์ลำปาง',
         placeId: 'ChIJ_fictional_123',
+        storeCode: '14102936934552325159',
         reviewUrl: 'https://g.page/r/fictional/review',
         categories: ['ผู้ติดตั้งโซลาร์', 'ร้านไฟฟ้า', 'ช่างไฟ'],
         hours: [
@@ -73,6 +75,21 @@ describe('location form', () => {
         managerAccess: false,
       },
     });
+  });
+
+  it.each(['12-34', 'abc', '1'.repeat(41)])('refuses the store code %j', (storeCode) => {
+    const result = parseLocationForm(
+      form({ name: 'ร้าน', placeId: 'ChIJ_fictional_123', storeCode }),
+    );
+    expect(result.success).toBe(false);
+    expect(errorsOf(result)).toMatchObject({ storeCode: 'รหัสร้านต้องเป็นตัวเลขไม่เกิน 40 หลัก' });
+  });
+
+  it('treats a blank store code as none', () => {
+    const result = parseLocationForm(
+      form({ name: 'ร้าน', placeId: 'ChIJ_fictional_123', storeCode: '  ' }),
+    );
+    expect(result.success && 'storeCode' in result.data).toBe(false);
   });
 
   it('accepts a Maps link instead of a place id', () => {

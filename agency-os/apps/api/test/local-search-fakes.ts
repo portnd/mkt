@@ -5,6 +5,7 @@ import type {
   LocalReviewDto,
   LocalSearchPort,
   LocationDto,
+  PerformancePeriodDto,
   RatingSnapshotDto,
   ReviewReplyDto,
   ReviewRequestDto,
@@ -43,6 +44,32 @@ export const snapshotDto = (): RatingSnapshotDto => ({
   reviewCount: 32,
   source: 'manual',
   createdAt: AT,
+});
+
+export const PERIOD_1 = '00000000-0000-7000-8000-0000000000c9';
+
+export const periodDto = (overrides: Partial<PerformancePeriodDto> = {}): PerformancePeriodDto => ({
+  id: PERIOD_1,
+  locationId: LOCATION_1,
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  counts: {
+    searchMobile: 1276,
+    searchDesktop: 204,
+    mapsMobile: 786,
+    mapsDesktop: 52,
+    calls: 179,
+    messages: 0,
+    bookings: 0,
+    directions: 218,
+    websiteClicks: 60,
+  },
+  profileViews: 2318,
+  source: 'csv',
+  fileSha256: 'a'.repeat(64),
+  createdAt: AT,
+  updatedAt: AT,
+  ...overrides,
 });
 
 export const reviewDto = (): LocalReviewDto => ({
@@ -149,6 +176,94 @@ export function fakeLocalSearch(): LocalSearchPort & {
         duplicates: 0,
         escalated: 1,
         reviews: [reviewDto()],
+      }),
+    importInsights: (...args) =>
+      answer('importInsights', args, {
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        fileSha256: 'a'.repeat(64),
+        received: 2,
+        created: 1,
+        corrected: 0,
+        unchanged: 0,
+        unmatched: 1,
+        rows: [
+          {
+            row: 3,
+            storeCode: '14102936934552325159',
+            businessName: 'Example Nails',
+            status: 'created' as const,
+            locationId: LOCATION_1,
+            periodId: PERIOD_1,
+            ignored: [],
+          },
+          {
+            row: 4,
+            storeCode: '999',
+            businessName: 'Other',
+            status: 'no_listing' as const,
+            ignored: [{ column: 'food orders', value: 4 }],
+          },
+        ],
+      }),
+    recordPerformance: (...args) =>
+      answer('recordPerformance', args, { outcome: 'created' as const, period: periodDto() }),
+    recordSearchTerms: (...args) =>
+      answer('recordSearchTerms', args, {
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        recorded: 1,
+        redacted: 0,
+        terms: [
+          {
+            locationId: LOCATION_1,
+            periodStart: '2026-11-01',
+            periodEnd: '2026-11-30',
+            term: 'ร้านเล็บ ลำปาง',
+            impressions: 15,
+            isUpperBound: true,
+          },
+        ],
+      }),
+    listPerformance: (...args) =>
+      answer('listPerformance', args, {
+        periods: [
+          periodDto(),
+          periodDto({
+            id: '00000000-0000-7000-8000-0000000000ca',
+            periodStart: '2026-10-01',
+            periodEnd: '2026-10-31',
+            profileViews: 2000,
+          }),
+        ],
+        comparisons: [
+          {
+            locationId: LOCATION_1,
+            currentPeriodId: PERIOD_1,
+            previousPeriodId: '00000000-0000-7000-8000-0000000000ca',
+            figures: {
+              profileViews: { current: 2318, previous: 2000, change: 318, changePercent: 16 },
+              calls: { current: 179, previous: 0, change: 179, changePercent: null },
+              directions: { current: 218, previous: 200, change: 18, changePercent: 9 },
+              websiteClicks: { current: 60, previous: 60, change: 0, changePercent: 0 },
+              bookings: { current: 0, previous: 0, change: 0, changePercent: null },
+            },
+          },
+        ],
+        topTerms: [
+          {
+            locationId: LOCATION_1,
+            periodStart: '2026-11-01',
+            periodEnd: '2026-11-30',
+            term: 'ร้านเล็บ ลำปาง',
+            impressions: 15,
+            isUpperBound: true,
+          },
+        ],
+        newestPeriodEnd: '2026-11-30',
+        lastUpdatedAt: AT,
+        stale: false,
+        staleAfterDays: 40,
       }),
     // The connector always refuses until GBP API access (C5).
     syncFromGbp: (...args) => {

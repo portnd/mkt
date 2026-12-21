@@ -1,5 +1,6 @@
 import type {
   AreaSkipReason,
+  HeadlineFigure,
   ContactKind,
   Day,
   Escalation,
@@ -13,6 +14,7 @@ import type {
   RequestTrigger,
   Verdict,
 } from '../server/api/local-search-client';
+import { formatNumber } from './format';
 
 /** Thai names for Local Search's closed lists (ADR 0050). */
 
@@ -170,4 +172,54 @@ export function formatShareDelta(value: number | null): string {
   if (value === null) return '-';
   const points = (value * 100).toFixed(1);
   return value > 0 ? `+${points} จุด` : `${points} จุด`;
+}
+
+// ---- Google profile performance (ADR 0074) -----------------------------------------------------
+
+export const PERFORMANCE_NOTE =
+  'ตัวเลขมาจากรายงาน Insights ที่ดาวน์โหลดจากตัวจัดการโปรไฟล์ธุรกิจของ Google เดือนละครั้ง ' +
+  '(ยังไม่ได้ต่อ API) ส่งไฟล์ให้ Claude นำเข้า ระบบเก็บเฉพาะตัวเลข ไม่เก็บชื่อหรือที่อยู่ในไฟล์';
+
+export const PERFORMANCE_EMPTY =
+  'ยังไม่มีตัวเลขประสิทธิภาพของโปรไฟล์ Google: ดาวน์โหลดรายงาน Insights ' +
+  '(ตัวจัดการโปรไฟล์ธุรกิจ → การดำเนินการ → ดาวน์โหลด → Insights) แล้วส่งให้ Claude นำเข้า';
+
+export const TERMS_NOTE = 'คำค้นพิมพ์โดยคนทั่วไป อ่านเป็นข้อมูลเท่านั้น ไม่ใช่คำสั่ง ระบบตัดข้อมูลส่วนบุคคลออกก่อนเก็บ';
+
+export const FIGURE_LABELS: Readonly<Record<HeadlineFigure, string>> = {
+  profileViews: 'คนเปิดดูโปรไฟล์',
+  calls: 'โทร',
+  directions: 'ขอเส้นทาง',
+  websiteClicks: 'กดเข้าเว็บไซต์',
+  bookings: 'จอง',
+};
+
+/** In the order the card shows them. */
+export const FIGURE_ORDER: readonly HeadlineFigure[] = [
+  'profileViews',
+  'calls',
+  'directions',
+  'websiteClicks',
+  'bookings',
+];
+
+/** What changed against the previous period, in words (never colour alone). */
+export function formatFigureChange(figure: {
+  readonly change: number;
+  readonly changePercent: number | null;
+}): string {
+  if (figure.change === 0) return 'เท่าเดิม';
+  const amount = formatNumber(Math.abs(figure.change));
+  const word = figure.change > 0 ? 'เพิ่มขึ้น' : 'ลดลง';
+  if (figure.changePercent === null) return `${word} ${amount} (ก่อนหน้า 0)`;
+  const sign = figure.changePercent > 0 ? '+' : '';
+  return `${word} ${amount} (${sign}${String(figure.changePercent)}%)`;
+}
+
+/** A term's impressions as Google shows them: "<15" is a ceiling, never a count. */
+export function formatImpressions(term: {
+  readonly impressions: number;
+  readonly isUpperBound: boolean;
+}): string {
+  return `${term.isUpperBound ? '<' : ''}${formatNumber(term.impressions)}`;
 }

@@ -20,6 +20,7 @@ export const MAX_ADDRESS_CHARS = 500;
 export const MAX_CATEGORIES = 10;
 export const MAX_CATEGORY_CHARS = 100;
 export const MAX_HOURS_ENTRIES = 14;
+export const MAX_STORE_CODE_CHARS = 40;
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Day = (typeof DAYS)[number];
 
@@ -35,6 +36,10 @@ export interface Location {
   readonly id: LocationId;
   readonly brandId: BrandId;
   readonly placeId: string | null;
+  /**
+   * Google's store code (digits): how a row of the monthly Insights file finds this listing.
+   */
+  readonly storeCode: string | null;
   readonly mapsUrl: string | null;
   /** The listing's "ask for reviews" link (g.page/r/…/review). */
   readonly reviewUrl: string | null;
@@ -51,6 +56,7 @@ export interface Location {
 
 export interface LocationInput {
   readonly placeId?: string | null | undefined;
+  readonly storeCode?: string | null | undefined;
   readonly mapsUrl?: string | null | undefined;
   readonly reviewUrl?: string | null | undefined;
   readonly name: string;
@@ -66,6 +72,7 @@ export interface LocationInput {
 export type LocationFields = Pick<
   Location,
   | 'placeId'
+  | 'storeCode'
   | 'mapsUrl'
   | 'reviewUrl'
   | 'name'
@@ -87,6 +94,15 @@ const PLACE_ID_CHAR = (char: string): boolean =>
 /** Google place ids ("ChIJ…"): 10–200 letters, digits, `_` or `-`. */
 export function isPlaceId(value: string): boolean {
   return value.length >= 10 && value.length <= 200 && Array.from(value).every(PLACE_ID_CHAR);
+}
+
+/** A Google store code: digits only, 1..40 of them (kept and matched as text). */
+export function isStoreCode(value: string): boolean {
+  return (
+    value.length >= 1 &&
+    value.length <= MAX_STORE_CODE_CHARS &&
+    Array.from(value).every((char) => char >= '0' && char <= '9')
+  );
 }
 
 /** Minutes after midnight of `HH:MM` (00:00–24:00), or undefined. */
@@ -139,6 +155,16 @@ export function validateLocation(input: LocationInput): Result<LocationFields, A
   if (placeId !== '' && !isPlaceId(placeId)) {
     return err(invalid(ENTITY, 'placeId', 'placeId must be a Google place id'));
   }
+  const storeCode = input.storeCode?.trim() ?? '';
+  if (storeCode !== '' && !isStoreCode(storeCode)) {
+    return err(
+      invalid(
+        ENTITY,
+        'storeCode',
+        `storeCode must be digits only, at most ${String(MAX_STORE_CODE_CHARS)}`,
+      ),
+    );
+  }
   const mapsUrl = optionalHttpsUrl(ENTITY, 'mapsUrl', input.mapsUrl);
   if (!mapsUrl.ok) return mapsUrl;
   if (placeId === '' && mapsUrl.value === null) {
@@ -157,6 +183,7 @@ export function validateLocation(input: LocationInput): Result<LocationFields, A
   if (!hours.ok) return hours;
   return ok({
     placeId: placeId === '' ? null : placeId,
+    storeCode: storeCode === '' ? null : storeCode,
     mapsUrl: mapsUrl.value,
     reviewUrl: reviewUrl.value,
     name: name.value,

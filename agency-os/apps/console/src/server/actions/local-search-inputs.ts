@@ -178,8 +178,18 @@ const optionalHttps = z
   .refine((value) => value.length <= 2_048, { error: 'ลิงก์ยาวเกินไป' })
   .transform((value) => (value === '' ? undefined : value));
 
+/** Google's store code: digits only, as the monthly Insights file lists it. */
+const optionalStoreCode = z
+  .string()
+  .trim()
+  .refine((value) => value === '' || /^[0-9]{1,40}$/u.test(value), {
+    error: 'รหัสร้านต้องเป็นตัวเลขไม่เกิน 40 หลัก',
+  })
+  .transform((value) => (value === '' ? undefined : value));
+
 export interface LocationFormInput {
   readonly placeId?: string;
+  readonly storeCode?: string;
   readonly mapsUrl?: string;
   readonly reviewUrl?: string;
   readonly name: string;
@@ -198,6 +208,7 @@ const locationForm = z
       .min(1, 'กรุณากรอกชื่อโปรไฟล์ธุรกิจ')
       .max(MAX_LOCATION_NAME_CHARS, 'ชื่อยาวได้ไม่เกิน 200 ตัวอักษร'),
     placeId: optionalText(200, 'Place ID ยาวเกินไป'),
+    storeCode: optionalStoreCode,
     mapsUrl: optionalHttps,
     reviewUrl: optionalHttps,
     address: optionalText(MAX_ADDRESS_CHARS, 'ที่อยู่ยาวได้ไม่เกิน 500 ตัวอักษร'),
@@ -232,6 +243,7 @@ const locationForm = z
     const input: LocationFormInput = {
       name: value.name,
       ...(value.placeId !== undefined && { placeId: value.placeId }),
+      ...(value.storeCode !== undefined && { storeCode: value.storeCode }),
       ...(value.mapsUrl !== undefined && { mapsUrl: value.mapsUrl }),
       ...(value.reviewUrl !== undefined && { reviewUrl: value.reviewUrl }),
       ...(value.address !== undefined && { address: value.address }),
@@ -248,6 +260,7 @@ export function parseLocationForm(form: FormData): Parsed<LocationFormInput> {
   return locationForm.safeParse({
     name: field(form, 'name'),
     placeId: field(form, 'placeId'),
+    storeCode: field(form, 'storeCode'),
     mapsUrl: field(form, 'mapsUrl'),
     reviewUrl: field(form, 'reviewUrl'),
     address: field(form, 'address'),

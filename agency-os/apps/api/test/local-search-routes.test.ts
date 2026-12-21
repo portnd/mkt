@@ -38,6 +38,31 @@ const LOCATION_BODY = {
   managerAccess: true,
 };
 const CSV = 'rating,date,text\n2,2026-12-01,ช่างมาช้า\n';
+const INSIGHTS_BODY = {
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  csv: 'Store code,Calls\n1,2\n',
+};
+const PERFORMANCE_BODY = {
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  counts: {
+    searchMobile: 1,
+    searchDesktop: 2,
+    mapsMobile: 3,
+    mapsDesktop: 4,
+    calls: 5,
+    messages: 6,
+    bookings: 7,
+    directions: 8,
+    websiteClicks: 9,
+  },
+};
+const TERMS_BODY = {
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  terms: [{ term: 'ร้านเล็บ ลำปาง', impressions: 15, isUpperBound: true }],
+};
 const FACT_CHECK = {
   assistant: 'chatgpt',
   observedOn: '2026-12-02',
@@ -92,6 +117,33 @@ const ROUTES: readonly RouteCase[] = [
     url: `${LOCATION}/reviews/import`,
     permission: 'local_search.write',
     payload: { csv: CSV },
+  },
+  {
+    name: 'import insights',
+    method: 'POST',
+    url: `${BASE}/performance/import`,
+    permission: 'local_search.write',
+    payload: INSIGHTS_BODY,
+  },
+  {
+    name: 'list performance',
+    method: 'GET',
+    url: `${BASE}/performance`,
+    permission: 'local_search.read',
+  },
+  {
+    name: 'record performance',
+    method: 'POST',
+    url: `${LOCATION}/performance`,
+    permission: 'local_search.write',
+    payload: PERFORMANCE_BODY,
+  },
+  {
+    name: 'record search terms',
+    method: 'POST',
+    url: `${LOCATION}/search-terms`,
+    permission: 'local_search.write',
+    payload: TERMS_BODY,
   },
   {
     name: 'gbp sync',
@@ -334,6 +386,77 @@ describe('local search routes', () => {
       `${LOCATION}/ratings`,
       { capturedOn: '2026-12-03', rating: 4.5, reviewCount: 1, source: 'gbp_api' },
     ],
+    ['an Insights file without dates', 'POST', `${BASE}/performance/import`, { csv: 'x' }],
+    [
+      'an Insights file with a bad date',
+      'POST',
+      `${BASE}/performance/import`,
+      { ...INSIGHTS_BODY, periodStart: '2026-9-20' },
+    ],
+    [
+      'an Insights file over the size limit',
+      'POST',
+      `${BASE}/performance/import`,
+      { ...INSIGHTS_BODY, csv: 'a'.repeat(MAX_CSV_BYTES + 1) },
+    ],
+    [
+      'a negative performance figure',
+      'POST',
+      `${LOCATION}/performance`,
+      { ...PERFORMANCE_BODY, counts: { ...PERFORMANCE_BODY.counts, calls: -1 } },
+    ],
+    [
+      'a performance figure over a billion',
+      'POST',
+      `${LOCATION}/performance`,
+      { ...PERFORMANCE_BODY, counts: { ...PERFORMANCE_BODY.counts, calls: 1_000_000_001 } },
+    ],
+    [
+      'a performance period with a missing figure',
+      'POST',
+      `${LOCATION}/performance`,
+      { ...PERFORMANCE_BODY, counts: { searchMobile: 1 } },
+    ],
+    [
+      'a performance period with an unknown figure',
+      'POST',
+      `${LOCATION}/performance`,
+      { ...PERFORMANCE_BODY, counts: { ...PERFORMANCE_BODY.counts, food_orders: 1 } },
+    ],
+    [
+      'performance with a source the caller picks',
+      'POST',
+      `${LOCATION}/performance`,
+      { ...PERFORMANCE_BODY, source: 'gbp_api' },
+    ],
+    ['no search terms', 'POST', `${LOCATION}/search-terms`, { ...TERMS_BODY, terms: [] }],
+    [
+      'more than 100 search terms',
+      'POST',
+      `${LOCATION}/search-terms`,
+      {
+        ...TERMS_BODY,
+        terms: Array.from({ length: 101 }, (_, i) => ({ term: `t${String(i)}`, impressions: 1 })),
+      },
+    ],
+    [
+      'a search term over 200 characters',
+      'POST',
+      `${LOCATION}/search-terms`,
+      { ...TERMS_BODY, terms: [{ term: 'x'.repeat(201), impressions: 1 }] },
+    ],
+    [
+      'a search term with a negative figure',
+      'POST',
+      `${LOCATION}/search-terms`,
+      { ...TERMS_BODY, terms: [{ term: 'x', impressions: -1 }] },
+    ],
+    [
+      'a store code that is not digits',
+      'POST',
+      `${BASE}/locations`,
+      { ...LOCATION_BODY, storeCode: 'ab' },
+    ],
     ['an empty CSV', 'POST', `${LOCATION}/reviews/import`, { csv: '' }],
     [
       'a CSV over the size limit',
@@ -380,6 +503,8 @@ describe('local search routes', () => {
     `${BASE}/replies?status=sent`,
     `${BASE}/review-requests?status=posted`,
     `${BASE}/review-requests?limit=101`,
+    `${BASE}/performance?limit=0`,
+    `${BASE}/performance?limit=105`,
   ])('refuses the query %s', async (url) => {
     expect((await send({ method: 'GET', url })).statusCode).toBe(400);
     expect(calls()).toHaveLength(0);
@@ -415,6 +540,47 @@ describe('local search routes', () => {
       ],
       ['importReviews', [SCOPE, LOCAL_BRAND, LOCATION_1, CSV]],
     ]);
+  });
+
+  it('passes the Insights file, performance and search terms through to the module', async () => {
+    const imported = await send({
+      method: 'POST',
+      url: `${BASE}/performance/import`,
+      payload: INSIGHTS_BODY,
+    });
+    expect(imported.statusCode).toBe(200);
+    expect(imported.json()).toMatchObject({
+      created: 1,
+      unmatched: 1,
+      rows: [{ status: 'created' }, { status: 'no_listing', ignored: [{ column: 'food orders' }] }],
+    });
+    expect(
+      (
+        await send({ method: 'POST', url: `${LOCATION}/performance`, payload: PERFORMANCE_BODY })
+      ).json(),
+    ).toMatchObject({ outcome: 'created', period: { profileViews: 2318, source: 'csv' } });
+    expect(
+      (await send({ method: 'POST', url: `${LOCATION}/search-terms`, payload: TERMS_BODY })).json(),
+    ).toMatchObject({ recorded: 1, terms: [{ isUpperBound: true }] });
+    const view = await send({ method: 'GET', url: `${BASE}/performance?limit=12` });
+    expect(view.json()).toMatchObject({
+      periods: [{ periodEnd: '2026-11-30' }, { periodEnd: '2026-10-31' }],
+      comparisons: [
+        { figures: { profileViews: { changePercent: 16 }, calls: { changePercent: null } } },
+      ],
+      topTerms: [{ term: 'ร้านเล็บ ลำปาง' }],
+      stale: false,
+      staleAfterDays: 40,
+    });
+    expect(calls().map((call) => [call.method, call.args])).toEqual([
+      ['importInsights', [SCOPE, LOCAL_BRAND, INSIGHTS_BODY]],
+      ['recordPerformance', [SCOPE, LOCAL_BRAND, LOCATION_1, PERFORMANCE_BODY]],
+      ['recordSearchTerms', [SCOPE, LOCAL_BRAND, LOCATION_1, TERMS_BODY]],
+      ['listPerformance', [SCOPE, LOCAL_BRAND, 12]],
+    ]);
+    // The default is two years of months.
+    await send({ method: 'GET', url: `${BASE}/performance` });
+    expect(calls().at(-1)?.args).toEqual([SCOPE, LOCAL_BRAND, 24]);
   });
 
   it('shows the overview with the GBP connector state', async () => {
