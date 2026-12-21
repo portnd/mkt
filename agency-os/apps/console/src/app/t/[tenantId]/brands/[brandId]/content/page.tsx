@@ -49,6 +49,8 @@ export default async function ContentPage({
   const archived = query['status'] === 'archived';
   const stage = parseStage(query['stage']);
   const base = `/t/${tenantId}/brands/${brandId}/content`;
+  // The inspiration board lives beside the content, not under it (ADR 0076).
+  const inspiration = `/t/${tenantId}/brands/${brandId}/inspiration`;
   const [api, { permissions }] = await Promise.all([requireApi(base), membershipOf(tenantId)]);
   const [items, channels, jobs, presence] = await load(base, () =>
     Promise.all([
@@ -100,6 +102,12 @@ export default async function ContentPage({
             <Icon path={ICON.template} className="size-4" />
             แม่แบบ
           </Link>
+          {permissions.includes('growth.read') ? (
+            <Link href={inspiration} className={`${buttonClass('ghost')} max-lg:hidden`}>
+              <Icon path={ICON.bookmark} className="size-4" />
+              แรงบันดาลใจ
+            </Link>
+          ) : null}
           {permissions.includes('content.write') ? (
             <Link href={`${base}/new`} className={buttonClass('secondary')}>
               สั่งผลิตชิ้นใหม่
@@ -159,6 +167,12 @@ export default async function ContentPage({
           <Icon path={ICON.template} className="size-4" />
           แม่แบบ
         </Link>
+        {permissions.includes('growth.read') ? (
+          <Link href={inspiration} className={`${CHIP_CLASS} lg:hidden`}>
+            <Icon path={ICON.bookmark} className="size-4" />
+            แรงบันดาลใจ
+          </Link>
+        ) : null}
         <Link href={`${base}?status=archived`} className={CHIP_CLASS}>
           ดูงานที่เก็บเข้าคลัง
           <Icon path={ICON.forward} className="size-4" />
