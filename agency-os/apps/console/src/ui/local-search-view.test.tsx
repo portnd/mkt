@@ -190,6 +190,15 @@ describe('approval links', () => {
   });
 });
 
+describe('touch targets', () => {
+  it('gives the Maps and review links a 44px target', () => {
+    render(<LocationList locations={[location()]} />);
+    for (const name of ['เปิดใน Google Maps', 'ลิงก์ขอรีวิว']) {
+      expect(screen.getByRole('link', { name }).className).toContain('min-h-11');
+    }
+  });
+});
+
 describe('views', () => {
   it('shows manual mode until the GBP API is ready', () => {
     render(<GbpBanner gbp={{ state: 'not_configured', reason: 'gbp_not_configured' }} />);

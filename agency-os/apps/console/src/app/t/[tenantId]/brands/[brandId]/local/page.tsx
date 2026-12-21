@@ -97,7 +97,9 @@ export default async function LocalSearchPage({
           {...(access.write && {
             actions: (location) => (
               <details className="text-sm">
-                <summary className="cursor-pointer text-muted">แก้ไขโปรไฟล์</summary>
+                <summary className="flex min-h-11 cursor-pointer items-center text-muted">
+                  แก้ไขโปรไฟล์
+                </summary>
                 <div className="mt-2">
                   <LocationForm
                     action={updateLocalLocationAction.bind(null, tenantId, brandId, location.id)}

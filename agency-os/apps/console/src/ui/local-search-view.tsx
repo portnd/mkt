@@ -101,13 +101,13 @@ export function LocationList({
               {`เวลาทำการ: ${location.hours.map((entry) => `${DAY_LABELS[entry.day]} ${entry.opens}–${entry.closes}`).join(' · ')}`}
             </p>
           )}
-          <p className="flex flex-wrap gap-3 text-xs">
+          <p className="flex flex-wrap items-center gap-x-4 text-xs">
             {!isHttps(location.mapsUrl) ? null : (
               <a
                 href={location.mapsUrl}
                 rel="noopener noreferrer"
                 target="_blank"
-                className="underline"
+                className="inline-flex min-h-11 items-center underline"
               >
                 เปิดใน Google Maps
               </a>
@@ -117,7 +117,7 @@ export function LocationList({
                 href={location.reviewUrl}
                 rel="noopener noreferrer"
                 target="_blank"
-                className="underline"
+                className="inline-flex min-h-11 items-center underline"
               >
                 ลิงก์ขอรีวิว
               </a>
