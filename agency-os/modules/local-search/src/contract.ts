@@ -41,8 +41,25 @@ export {
   MAX_CATEGORY_CHARS,
   MAX_HOURS_ENTRIES,
   MAX_LOCATION_NAME_CHARS,
+  MAX_STORE_CODE_CHARS,
   type Day,
 } from './domain/location.js';
+export { MAX_INSIGHTS_ROWS, type IgnoredFigure } from './domain/insights-report.js';
+export {
+  COUNT_KEYS,
+  HEADLINE_FIGURES,
+  MAX_PERFORMANCE_AGE_DAYS,
+  MAX_PERFORMANCE_COUNT,
+  MAX_PERIOD_DAYS,
+  PERFORMANCE_SOURCES,
+  RECORDABLE_PERFORMANCE_SOURCES,
+  STALE_AFTER_DAYS,
+  type CountKey,
+  type FigureChange,
+  type HeadlineFigure,
+  type PerformanceSource,
+} from './domain/performance.js';
+export { MAX_TERM_CHARS, MAX_TERMS_PER_PERIOD } from './domain/search-term.js';
 export {
   MAX_REVIEW_COUNT,
   MAX_SNAPSHOT_AGE_DAYS,
