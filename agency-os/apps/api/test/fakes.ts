@@ -49,6 +49,7 @@ import type {
   ReadinessDto,
   ReadinessRequirementDto,
   TenantView,
+  InspirationKeyDto,
   InspirationLinkDto,
   TrendSignalDto,
   UserRecord,
@@ -922,6 +923,18 @@ export const SIGNAL_1 = '00000000-0000-7000-8000-0000000000d2';
 export const LESSON_1 = '00000000-0000-7000-8000-0000000000d3';
 
 export const LINK_1 = '00000000-0000-7000-8000-0000000000d4';
+export const KEY_1 = '00000000-0000-7000-8000-0000000000d5';
+export const INBOX_KEY = `ik_${'A'.repeat(43)}`;
+
+export function inspirationKeyDto(overrides: Partial<InspirationKeyDto> = {}): InspirationKeyDto {
+  return {
+    id: KEY_1,
+    brandId: BRAND_ID,
+    label: 'Grok Bot ของแกม',
+    createdAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
 
 export function inspirationDto(overrides: Partial<InspirationLinkDto> = {}): InspirationLinkDto {
   return {
@@ -1162,6 +1175,17 @@ export function fakeGrowth(): GrowthPort & {
         duplicates: [],
         restored: [],
         rejected: [],
+      }),
+    listInspirationKeys: (...args) => answer('listInspirationKeys', args, [inspirationKeyDto()]),
+    createInspirationKey: (...args) =>
+      answer('createInspirationKey', args, { key: inspirationKeyDto(), secret: INBOX_KEY }),
+    revokeInspirationKey: (...args) => answer('revokeInspirationKey', args, undefined),
+    addFromInspirationKey: (...args) =>
+      answer('addFromInspirationKey', args, {
+        added: 2,
+        duplicates: 1,
+        restored: 0,
+        rejected: [{ input: 'x', reason: 'invalid' }],
       }),
     learnInspiration: (...args) =>
       answer(

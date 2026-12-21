@@ -35,6 +35,8 @@ export type InspirationLink = Json<`${typeof G}/inspiration`, 'get', 200>['items
 export type InspirationStatus = InspirationLink['status'];
 export type InspirationPlatform = InspirationLink['platform'];
 export type InspirationAdded = Json<`${typeof G}/inspiration`, 'post', 200>;
+export type InspirationKey = Json<`${typeof G}/inspiration/keys`, 'get', 200>['items'][number];
+export type MadeInspirationKey = Json<`${typeof G}/inspiration/keys`, 'post', 201>;
 export type Lesson = Json<`${typeof G}/lessons`, 'get', 200>['items'][number];
 export type LessonStatus = Lesson['status'];
 export type GrowthSettings = Json<`${typeof G}/settings`, 'get', 200>;
@@ -87,6 +89,22 @@ export interface GrowthClient {
     linkId: string,
     status: 'new' | 'dismissed',
   ) => Promise<InspirationLink>;
+  /** The brand's send-only keys, never the keys themselves (ADR 0077). */
+  readonly listInspirationKeys: (
+    tenantId: string,
+    brandId: string,
+  ) => Promise<readonly InspirationKey[]>;
+  /** Makes a key; its secret is in this answer only. */
+  readonly createInspirationKey: (
+    tenantId: string,
+    brandId: string,
+    label: string,
+  ) => Promise<MadeInspirationKey>;
+  readonly revokeInspirationKey: (
+    tenantId: string,
+    brandId: string,
+    keyId: string,
+  ) => Promise<void>;
   readonly scorecard: (
     tenantId: string,
     brandId: string,
@@ -166,6 +184,26 @@ export function createGrowthClient(client: Client<paths>): GrowthClient {
           body: { status },
         }),
       );
+    },
+    async listInspirationKeys(tenantId, brandId) {
+      const page = unwrap(
+        await client.GET(`${G}/inspiration/keys`, { params: brand(tenantId, brandId) }),
+      );
+      return page.items;
+    },
+    async createInspirationKey(tenantId, brandId, label) {
+      return unwrap(
+        await client.POST(`${G}/inspiration/keys`, {
+          params: brand(tenantId, brandId),
+          body: { label },
+        }),
+      );
+    },
+    async revokeInspirationKey(tenantId, brandId, keyId) {
+      const outcome = await client.POST(`${G}/inspiration/keys/{keyId}/revoke`, {
+        params: { path: { tenantId, brandId, keyId } },
+      });
+      if (!outcome.response.ok) throw ApiProblem.from(outcome.response, outcome.error);
     },
     async scorecard(tenantId, brandId, weeks) {
       return unwrap(

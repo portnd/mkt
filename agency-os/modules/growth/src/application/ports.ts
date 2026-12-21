@@ -7,6 +7,7 @@ import type {
   InspirationLinkId,
   InspirationStatus,
 } from '../domain/inspiration.js';
+import type { InspirationKey, InspirationKeyId } from '../domain/inbox-key.js';
 import type { Lesson, LessonId, LessonStatus } from '../domain/lesson.js';
 import type { RoundFacts } from '../domain/scorecard.js';
 import type { GrowthSettings } from '../domain/settings.js';
@@ -99,6 +100,41 @@ export interface InspirationStore {
   countWaiting(brandId: BrandId): Promise<number>;
 }
 
+/** Send-only keys of the transaction's tenant (RLS); every method stays inside one brand. */
+export interface InspirationKeyStore {
+  /** Stores a key: its hash, never the key. */
+  insert(key: InspirationKey, tokenSha256: string): Promise<void>;
+  find(
+    brandId: BrandId,
+    id: InspirationKeyId,
+    forUpdate: boolean,
+  ): Promise<InspirationKey | undefined>;
+  /** Newest first, revoked ones included. */
+  list(brandId: BrandId, limit: number): Promise<InspirationKey[]>;
+  countActive(brandId: BrandId): Promise<number>;
+  revoke(id: InspirationKeyId, at: Date): Promise<void>;
+  touch(id: InspirationKeyId, at: Date): Promise<void>;
+}
+
+/** Which key a presented key is, looked up before the tenant is known (its own transaction). */
+export interface InspirationKeyLookup {
+  /** The key whose hash is `tokenSha256` (lower-case hex), revoked or not. */
+  find(tokenSha256: string): Promise<
+    | {
+        readonly id: InspirationKeyId;
+        readonly tenantId: TenantId;
+        readonly brandId: BrandId;
+        readonly revoked: boolean;
+      }
+    | undefined
+  >;
+}
+
+/** Cryptographically secure random bytes (node:crypto in production, fixed bytes in tests). */
+export interface SecureRandom {
+  bytes(length: number): Uint8Array;
+}
+
 export interface LessonStore {
   insert(lesson: Lesson): Promise<void>;
   update(lesson: Lesson): Promise<Lesson>;
@@ -142,6 +178,7 @@ export interface GrowthEffects {
 export interface GrowthTransaction {
   readonly signals: TrendSignalStore;
   readonly inspiration: InspirationStore;
+  readonly inspirationKeys: InspirationKeyStore;
   readonly lessons: LessonStore;
   readonly settings: SettingsStore;
   readonly gate: LessonGate;

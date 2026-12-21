@@ -616,6 +616,28 @@ export async function addInspirationAction(
   return finish(await growth.addInspiration(await requireApi('/'), tenantId, brandId, form));
 }
 
+/** Makes a send-only key for a bot; the key comes back in the state, only this once (ADR 0077). */
+export async function createInboxKeyAction(
+  tenantId: string,
+  brandId: string,
+  _previous: growth.InboxKeyState,
+  form: FormData,
+): Promise<growth.InboxKeyState> {
+  const outcome = await growth.createInboxKey(await requireApi('/'), tenantId, brandId, form);
+  if (outcome.revalidate !== undefined) revalidatePath(outcome.revalidate);
+  return outcome.state;
+}
+
+export async function revokeInboxKeyAction(
+  tenantId: string,
+  brandId: string,
+  keyId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await growth.revokeInboxKey(await requireApi('/'), tenantId, brandId, keyId));
+}
+
 export async function setInspirationStatusAction(
   tenantId: string,
   brandId: string,

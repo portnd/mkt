@@ -4,10 +4,12 @@ import { ApiProblem } from '../api/problem';
 import {
   addedMessage,
   addInspiration,
+  createInboxKey,
   inspirationPath,
+  revokeInboxKey,
   setInspirationStatus,
 } from './growth-handlers';
-import { parseInspirationForm } from './growth-inputs';
+import { parseInboxKeyForm, parseInspirationForm } from './growth-inputs';
 
 const T = '01938f3e-0000-7000-8000-000000000001';
 const B = '01938f3e-0000-7000-8000-000000000002';
@@ -131,5 +133,69 @@ describe('inspiration handlers', () => {
     expect(growth.setInspirationStatus).toHaveBeenLastCalledWith(T, B, X, 'new');
     expect(await setInspirationStatus(api, T, B, X, 'learned')).toEqual(BAD_REFERENCE);
     expect(await setInspirationStatus(api, T, B, 'nope', 'new')).toEqual(BAD_REFERENCE);
+  });
+});
+
+describe('inbox keys', () => {
+  const MADE = { key: { id: X, label: 'Grok Bot ของแกม' }, secret: `ik_${'A'.repeat(43)}` };
+
+  function keyApi(create: () => Promise<unknown> = () => Promise.resolve(MADE)) {
+    const growth = {
+      createInspirationKey: vi.fn(create),
+      revokeInspirationKey: vi.fn(() => Promise.resolve(undefined)),
+    };
+    return { api: { growth } as unknown as ApiClient, growth };
+  }
+
+  it('names a key, with a default when the box is empty, and refuses a long name', () => {
+    expect(parseInboxKeyForm(form({ label: ' Grok Bot ของแกม ' }))).toMatchObject({
+      success: true,
+      data: { label: 'Grok Bot ของแกม' },
+    });
+    expect(parseInboxKeyForm(form({ label: '' }))).toMatchObject({
+      success: true,
+      data: { label: 'Grok Bot' },
+    });
+    expect(parseInboxKeyForm(form({ label: 'ก'.repeat(61) })).success).toBe(false);
+  });
+
+  it('makes a key and hands its secret back in the state, only this once', async () => {
+    const { api, growth } = keyApi();
+    const outcome = await createInboxKey(api, T, B, form({ label: 'Grok Bot ของแกม' }));
+    expect(outcome).toEqual({
+      state: {
+        status: 'made',
+        message: 'สร้างกุญแจ "Grok Bot ของแกม" แล้ว',
+        label: 'Grok Bot ของแกม',
+        secret: MADE.secret,
+      },
+      revalidate: PAGE,
+    });
+    expect(growth.createInspirationKey).toHaveBeenCalledWith(T, B, 'Grok Bot ของแกม');
+  });
+
+  it('refuses a bad id or name before the API is called, and reports an API refusal', async () => {
+    const { api, growth } = keyApi();
+    expect(await createInboxKey(api, 'x', B, form({ label: 'a' }))).toEqual(BAD_REFERENCE);
+    const longName = await createInboxKey(api, T, B, form({ label: 'ก'.repeat(61) }));
+    expect(longName.state.status).toBe('error');
+    expect(longName.state).toHaveProperty('fieldErrors.label');
+    expect(growth.createInspirationKey).not.toHaveBeenCalled();
+    const failing = keyApi(() =>
+      Promise.reject(new ApiProblem(409, 'CONFLICT', 'req-1', 'too_many_keys')),
+    );
+    const refused = await createInboxKey(failing.api, T, B, form({ label: 'a' }));
+    expect(refused.state.status).toBe('error');
+    expect(JSON.stringify(refused)).not.toContain('ik_');
+  });
+
+  it('revokes a key, and refuses a bad id', async () => {
+    const { api, growth } = keyApi();
+    expect(await revokeInboxKey(api, T, B, X)).toEqual({
+      state: { status: 'success', message: 'เพิกถอนกุญแจแล้ว ใช้ส่งลิงก์ไม่ได้อีก' },
+      revalidate: PAGE,
+    });
+    expect(growth.revokeInspirationKey).toHaveBeenCalledWith(T, B, X);
+    expect(await revokeInboxKey(api, T, B, 'nope')).toEqual(BAD_REFERENCE);
   });
 });

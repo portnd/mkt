@@ -3,7 +3,14 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '../../server/actions/form-state';
-import { AddInspirationForm } from './inspiration-forms';
+import type { InboxKeyState } from '../../server/actions/growth-handlers';
+import {
+  AddInspirationForm,
+  CreateInboxKeyForm,
+  INBOX_URL,
+  inboxExample,
+  InboxKeyNotice,
+} from './inspiration-forms';
 
 afterEach(cleanup);
 
@@ -36,5 +43,58 @@ describe('AddInspirationForm', () => {
     render(<AddInspirationForm action={action} />);
     await user.click(screen.getByRole('button', { name: 'เพิ่มลิงก์' }));
     expect(await screen.findByText('วางลิงก์อย่างน้อย 1 ลิงก์')).toBeTruthy();
+  });
+});
+
+describe('inbox keys', () => {
+  const SECRET = `ik_${'A'.repeat(43)}`;
+
+  it('builds an example a person can run: the address, the key as a bearer and a JSON body', () => {
+    const example = inboxExample(SECRET);
+    expect(example).toContain(`curl -X POST ${INBOX_URL}`);
+    expect(example).toContain(`Authorization: Bearer ${SECRET}`);
+    expect(example).toContain('Content-Type: application/json');
+    expect(example).toContain('"text"');
+  });
+
+  it('shows the new key once, with a copy button and the example', async () => {
+    const user = userEvent.setup();
+    const made: InboxKeyState = {
+      status: 'made',
+      message: 'สร้างกุญแจ "Grok Bot" แล้ว',
+      label: 'Grok Bot',
+      secret: SECRET,
+    };
+    render(<InboxKeyNotice state={made} />);
+    expect(screen.getByLabelText('กุญแจ')).toHaveProperty('value', SECRET);
+    expect(screen.getByText(/เห็นครั้งเดียว/)).toBeTruthy();
+    expect(document.querySelector('pre')?.textContent).toContain(`Bearer ${SECRET}`);
+    await user.click(screen.getByRole('button', { name: 'คัดลอกกุญแจ' }));
+  });
+
+  it('shows an ordinary notice for any other state', () => {
+    render(<InboxKeyNotice state={{ status: 'error', message: 'มีกุญแจมากเกินไป' }} />);
+    expect(screen.getByText('มีกุญแจมากเกินไป')).toBeTruthy();
+    expect(screen.queryByLabelText('กุญแจ')).toBeNull();
+  });
+
+  it('sends the name and shows the key the action returns', async () => {
+    const user = userEvent.setup();
+    const seen: Record<string, FormDataEntryValue>[] = [];
+    const action = vi.fn((_previous: InboxKeyState, form: FormData) => {
+      seen.push(Object.fromEntries(form.entries()));
+      return Promise.resolve<InboxKeyState>({
+        status: 'made',
+        message: 'สร้างแล้ว',
+        label: 'Grok Bot ของแกม',
+        secret: SECRET,
+      });
+    });
+    render(<CreateInboxKeyForm action={action} />);
+    expect(screen.getByRole('form', { name: 'สร้างกุญแจส่งลิงก์' })).toBeTruthy();
+    await user.type(screen.getByLabelText(/ชื่อกุญแจ/), 'Grok Bot ของแกม');
+    await user.click(screen.getByRole('button', { name: 'สร้างกุญแจ' }));
+    expect(await screen.findByLabelText('กุญแจ')).toHaveProperty('value', SECRET);
+    expect(seen[0]).toEqual({ label: 'Grok Bot ของแกม' });
   });
 });

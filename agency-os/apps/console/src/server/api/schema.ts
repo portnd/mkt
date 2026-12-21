@@ -512,6 +512,64 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/public/inspiration-inbox': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add links to a brand's inspiration board with a send-only key
+     * @description Send `Authorization: Bearer <key>` from POST …/growth/inspiration/keys. Give `text` (a list, or a summary a chat bot wrote: every https address in it is taken once) or `links`, and one short `note`. At most 30 links a call and 30 calls a minute from one address. Answers with counts only; any other, unknown, revoked or malformed key is 401 with nothing more. The key reaches nothing else.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            links?: {
+              note?: string;
+              url: string;
+            }[];
+            note?: string;
+            text?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              added: number;
+              duplicates: number;
+              rejected: {
+                input: string;
+                reason: string;
+              }[];
+              restored: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/public/production-helper/jobs/{jobId}/progress': {
     parameters: {
       query?: never;
@@ -11926,6 +11984,144 @@ export type paths = {
               url: string;
             };
           };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/keys': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The brand's send-only inspiration keys (never the keys themselves) */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                label: string;
+                /** Format: date-time */
+                lastUsedAt?: string;
+                /** Format: date-time */
+                revokedAt?: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Make a send-only key that lets a bot add links to this brand
+     * @description The key is returned once and only its hash is kept; it can do one thing: POST /v1/public/inspiration-inbox with `Authorization: Bearer <key>`, adding links to this brand. At most five keys at once (409 `too_many_keys`).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            label: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              key: {
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: uuid */
+                id: string;
+                label: string;
+                /** Format: date-time */
+                lastUsedAt?: string;
+                /** Format: date-time */
+                revokedAt?: string;
+              };
+              secret: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/keys/{keyId}/revoke': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revoke a send-only key (it stops working at once) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          keyId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
       };
     };

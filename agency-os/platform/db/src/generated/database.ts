@@ -992,6 +992,19 @@ export interface FeedbackQuestions {
   updated_at: Generated<Timestamp>;
 }
 
+export interface GrowthInspirationKeys {
+  brand_id: string;
+  created_at: Timestamp;
+  created_by: string;
+  id: string;
+  label: string;
+  last_used_at: Timestamp | null;
+  revoked_at: Timestamp | null;
+  tenant_id: string;
+  token_sha256: Buffer;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface GrowthInspirationLinks {
   added_by_id: string;
   added_by_type: string;
@@ -2092,6 +2105,7 @@ export interface DB {
   'feedback.gap_documents': FeedbackGapDocuments;
   'feedback.gap_topics': FeedbackGapTopics;
   'feedback.questions': FeedbackQuestions;
+  'growth.inspiration_keys': GrowthInspirationKeys;
   'growth.inspiration_links': GrowthInspirationLinks;
   'growth.lessons': GrowthLessons;
   'growth.settings': GrowthSettings;

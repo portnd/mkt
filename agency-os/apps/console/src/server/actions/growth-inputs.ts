@@ -105,3 +105,19 @@ export function parseInspirationForm(form: FormData): ReturnType<typeof inspirat
 
 export const INSPIRATION_SET_STATUSES = ['new', 'dismissed'] as const;
 export const inspirationStatus = z.enum(INSPIRATION_SET_STATUSES);
+
+/** The name of a send-only key (ADR 0077), as the API checks it. */
+export const INBOX_KEY_LABEL_MAX = 60;
+export const DEFAULT_INBOX_KEY_LABEL = 'Grok Bot';
+
+const inboxKeyForm = z.object({
+  label: z
+    .string()
+    .trim()
+    .max(INBOX_KEY_LABEL_MAX, `ชื่อยาวได้ไม่เกิน ${String(INBOX_KEY_LABEL_MAX)} ตัวอักษร`)
+    .transform((value) => (value === '' ? DEFAULT_INBOX_KEY_LABEL : value)),
+});
+
+export function parseInboxKeyForm(form: FormData): ReturnType<typeof inboxKeyForm.safeParse> {
+  return inboxKeyForm.safeParse({ label: field(form, 'label') });
+}

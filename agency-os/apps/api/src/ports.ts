@@ -2748,6 +2748,16 @@ export interface InspirationLinkDto {
   readonly updatedAt: string;
 }
 
+/** A send-only key of the inspiration board (ADR 0077); the key itself is never shown again. */
+export interface InspirationKeyDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly label: string;
+  readonly createdAt: string;
+  readonly lastUsedAt?: string;
+  readonly revokedAt?: string;
+}
+
 export interface AddInspirationResultDto {
   readonly added: InspirationLinkDto[];
   readonly duplicates: InspirationLinkDto[];
@@ -2793,6 +2803,40 @@ export interface GrowthPort {
       readonly source: 'page' | 'chat';
     },
   ): Promise<Result<AddInspirationResultDto, AppError>>;
+  listInspirationKeys(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<InspirationKeyDto[], AppError>>;
+  createInspirationKey(
+    scope: TenantAccessScope,
+    brandId: string,
+    label: string,
+  ): Promise<Result<{ readonly key: InspirationKeyDto; readonly secret: string }, AppError>>;
+  revokeInspirationKey(
+    scope: TenantAccessScope,
+    brandId: string,
+    keyId: string,
+  ): Promise<Result<void, AppError>>;
+  /** The public inbox: a bot's key adds links to its own brand and gets counts back, nothing else. */
+  addFromInspirationKey(
+    rawKey: string,
+    input: {
+      readonly links?:
+        readonly { readonly url: string; readonly note?: string | undefined }[] | undefined;
+      readonly text?: string | undefined;
+      readonly note?: string | undefined;
+    },
+  ): Promise<
+    Result<
+      {
+        readonly added: number;
+        readonly duplicates: number;
+        readonly restored: number;
+        readonly rejected: { readonly input: string; readonly reason: string }[];
+      },
+      AppError
+    >
+  >;
   learnInspiration(
     scope: TenantAccessScope,
     brandId: string,

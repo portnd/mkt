@@ -43,6 +43,7 @@ export const PERMISSIONS = [
   'feedback.approve',
   'growth.read',
   'growth.write',
+  'growth.inbox.manage',
   'insight.read',
   'insight.write',
   'media.read',
@@ -186,6 +187,9 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   retirement and sets the landing pages and freshness settings: the content authors
  *   (content.write), client_admin and performance, who read the results and propose what to learn
  *   from them.
+ * - growth.inbox.manage: makes and revokes the send-only keys of the inspiration board (ADR 0077),
+ *   which let a bot or script add links to one brand: whoever answers for what may reach the brand's
+ *   board without a person typing it. agency_owner for the agency, client_admin for the client.
  * - Approving a lesson (or its retirement) needs content.approve: a lesson steers every future
  *   post, so it is signed off by the people who sign the posts off. No new permission.
  *
@@ -288,6 +292,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'growth.inbox.manage',
     'insight.read',
     'insight.write',
     'media.read',
@@ -464,6 +469,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'feedback.approve',
     'growth.read',
     'growth.write',
+    'growth.inbox.manage',
     'insight.read',
     'media.read',
     'media.write',
