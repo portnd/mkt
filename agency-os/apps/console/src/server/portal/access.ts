@@ -40,6 +40,8 @@ export interface PortalAccess {
   /** An agency member looking at the portal as their own role, not a client. */
   readonly preview: boolean;
   readonly seeReports: boolean;
+  /** The brand's Google profile figures in the reports (local_search.read, every role has it). */
+  readonly seeProfile: boolean;
   readonly seeBookings: boolean;
   readonly manageBookings: boolean;
   readonly seePipeline: boolean;
@@ -63,6 +65,7 @@ export function portalAccess(membership: Pick<Membership, 'role' | 'permissions'
   return {
     preview: !isClientRole(membership.role),
     seeReports: has('analytics.read'),
+    seeProfile: has('local_search.read'),
     seeBookings: has('booking.read'),
     manageBookings: has('booking.read') && has('booking.write'),
     seePipeline: has('pipeline.read'),
