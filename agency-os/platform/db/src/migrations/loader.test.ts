@@ -131,6 +131,7 @@ describe('loadMigrations', () => {
       'content_platform_metrics',
       'content_platform_metrics_validate',
       'growth_inspiration_links',
+      'growth_inspiration_keys',
     ]);
   });
 });

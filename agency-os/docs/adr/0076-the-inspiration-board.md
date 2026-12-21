@@ -67,10 +67,8 @@ Claude's own short words are kept.
   No schedule reads it by itself, because the reading is done in the chat (ADR 0030).
 - The writing prompts do not yet use the learned taste automatically; the creator reads it with
   `list_inspiration_links` and the content prompts should be told to (a follow-up).
-- **Not built yet:** a send-only key per brand for a bot that can send web requests, with the
-  source `inbox`. The Grok Bot app is a consumer chat app that probably cannot call a web address;
-  until that is known, the paste box and the MCP tool are the ways in. The column `added_via`
-  already allows `inbox`.
+- A bot that can send web requests adds links by itself with a send-only key (ADR 0077); the paste
+  box and the MCP tool remain the other ways in.
 
 ## How it is enforced
 

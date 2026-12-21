@@ -67,6 +67,7 @@ import {
   createContentFacts,
   createGrowthService,
   createKyselyGrowthUnitOfWork,
+  createKyselyInspirationKeyLookup,
   createOwnedData,
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
@@ -356,6 +357,9 @@ const growth = createGrowthService({
   owned: createOwnedData(createGrowthDataStore({ db })),
   containsPersonalData: (text) =>
     Object.values(redactPersonalData(text).counts).some((count) => count > 0),
+  // Send-only keys of the inspiration board (ADR 0077).
+  inboxRandom: secureRandom,
+  inboxKeys: createKyselyInspirationKeyLookup(db),
   ids: uuidV7Generator,
   clock: systemClock,
 });

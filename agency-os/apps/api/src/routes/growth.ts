@@ -10,6 +10,7 @@ import {
   INSPIRATION_PLATFORMS,
   INSPIRATION_SOURCES,
   INSPIRATION_STATUSES,
+  MAX_KEY_LABEL_CHARS,
   MAX_LEARNED_SUMMARY_CHARS,
   MAX_LEARNED_TAKEAWAY_CHARS,
   MAX_LINKS_PER_ADD,
@@ -41,6 +42,7 @@ import {
   TREND_STATES,
   TREND_STATUSES,
 } from '@agency-os/growth/contract';
+import { normalizeIP } from '@fastify/rate-limit';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { access, HELPER, requireTenantScope } from '../http/access.js';
@@ -93,6 +95,20 @@ const inspirationView = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
+
+const inspirationKeyView = z.object({
+  id: z.uuid(),
+  brandId: z.uuid(),
+  label: z.string(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().optional(),
+  revokedAt: z.iso.datetime().optional(),
+});
+
+/** `Authorization: Bearer ik_…`; anything else reads as no key at all. */
+const BEARER = /^Bearer (\S+)$/;
+/** Pastes per minute from one address to the public inbox. */
+const INBOX_CALLS_PER_MINUTE = 30;
 
 const evaluationView = z.object({
   outcome: z.enum(['holds', 'does_not_hold', 'insufficient']),
@@ -476,6 +492,146 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
           request.params.brandId,
           request.params.signalId,
           request.body.status,
+        ),
+      ),
+  );
+
+  app.get(
+    `${base}/inspiration/keys`,
+    {
+      config: { access: access.tenant('growth.inbox.manage') },
+      schema: {
+        summary: "The brand's send-only inspiration keys (never the keys themselves)",
+        tags: ['growth'],
+        params: brandParams,
+        response: { 200: z.object({ items: z.array(inspirationKeyView) }) },
+      },
+    },
+    async (request) => ({
+      items: unwrap(
+        await growth.listInspirationKeys(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+        ),
+      ),
+    }),
+  );
+
+  app.post(
+    `${base}/inspiration/keys`,
+    {
+      config: { access: access.tenant('growth.inbox.manage') },
+      schema: {
+        summary: 'Make a send-only key that lets a bot add links to this brand',
+        description:
+          'The key is returned once and only its hash is kept; it can do one thing: ' +
+          'POST /v1/public/inspiration-inbox with `Authorization: Bearer <key>`, adding links ' +
+          'to this brand. At most five keys at once (409 `too_many_keys`).',
+        tags: ['growth'],
+        params: brandParams,
+        body: z.strictObject({
+          label: z
+            .string()
+            .min(1)
+            .max(MAX_KEY_LABEL_CHARS * 2),
+        }),
+        response: { 201: z.object({ key: inspirationKeyView, secret: z.string() }) },
+      },
+    },
+    async (request, reply) => {
+      const made = unwrap(
+        await growth.createInspirationKey(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body.label,
+        ),
+      );
+      return reply.code(201).send(made);
+    },
+  );
+
+  app.post(
+    `${base}/inspiration/keys/:keyId/revoke`,
+    {
+      config: { access: access.tenant('growth.inbox.manage') },
+      schema: {
+        summary: 'Revoke a send-only key (it stops working at once)',
+        tags: ['growth'],
+        params: brandParams.extend({ keyId: z.uuid() }),
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      unwrap(
+        await growth.revokeInspirationKey(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.keyId,
+        ),
+      );
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    '/v1/public/inspiration-inbox',
+    {
+      config: {
+        access: access.public(),
+        rateLimit: {
+          max: INBOX_CALLS_PER_MINUTE,
+          timeWindow: 60_000,
+          keyGenerator: (request) => `inspiration-inbox:${normalizeIP(request.ip)}`,
+        },
+      },
+      schema: {
+        summary: "Add links to a brand's inspiration board with a send-only key",
+        description:
+          'Send `Authorization: Bearer <key>` from POST …/growth/inspiration/keys. Give `text` ' +
+          '(a list, or a summary a chat bot wrote: every https address in it is taken once) or ' +
+          '`links`, and one short `note`. At most 30 links a call and 30 calls a minute from one ' +
+          'address. Answers with counts only; any other, unknown, revoked or malformed key is ' +
+          '401 with nothing more. The key reaches nothing else.',
+        tags: ['growth'],
+        security: [],
+        body: z
+          .strictObject({
+            links: z
+              .array(
+                z.strictObject({
+                  url: z.string().max(MAX_URL_LENGTH * 2),
+                  note: z
+                    .string()
+                    .max(MAX_INSPIRATION_NOTE_CHARS * 2)
+                    .optional(),
+                }),
+              )
+              .max(MAX_LINKS_PER_ADD * 2)
+              .optional(),
+            text: z.string().max(40_000).optional(),
+            note: z
+              .string()
+              .max(MAX_INSPIRATION_NOTE_CHARS * 2)
+              .optional(),
+          })
+          .refine((body) => (body.links?.length ?? 0) > 0 || (body.text ?? '').trim() !== '', {
+            error: 'Give links or a text with links in it',
+          }),
+        response: {
+          200: z.object({
+            added: z.number().int(),
+            duplicates: z.number().int(),
+            restored: z.number().int(),
+            rejected: z.array(z.object({ input: z.string(), reason: z.string() })),
+          }),
+        },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.addFromInspirationKey(
+          BEARER.exec(request.headers.authorization ?? '')?.[1] ?? '',
+          request.body,
         ),
       ),
   );

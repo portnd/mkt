@@ -493,6 +493,7 @@ describe('structural guarantees (every table)', () => {
       'feedback.gap_documents',
       'feedback.gap_topics',
       'feedback.questions',
+      'growth.inspiration_keys',
       'growth.inspiration_links',
       'growth.lessons',
       'growth.settings',
@@ -566,7 +567,8 @@ describe('structural guarantees (every table)', () => {
             AND NOT (roles @> ARRAY['agency_outbox_relay']::name[])
             AND schemaname || '.' || tablename <> 'analytics.agent_scopes'
             AND policyname NOT IN ('invitations_provisioner_token_lookup', 'tenant_budgets_provisioner_read',
-                                   'production_helpers_token_lookup', 'memberships_provisioner_probe')`,
+                                   'production_helpers_token_lookup', 'memberships_provisioner_probe',
+                                   'inspiration_keys_token_lookup')`,
         [tenantTables],
       );
       return result.rows.map((row) => row.table);
@@ -671,6 +673,13 @@ describe('structural guarantees (every table)', () => {
         table: 'analytics.connections',
         policy: 'connections_scheduler_read',
         roles: ['agency_outbox_relay'],
+      },
+      // The inspiration inbox (migration 0088): the one key whose hash the transaction presents,
+      // before its tenant is known; every write stays tenant-scoped.
+      {
+        table: 'growth.inspiration_keys',
+        policy: 'inspiration_keys_token_lookup',
+        roles: ['agency_app'],
       },
       // Provisioning (migration 0049, ADR 0048), here and below. Each is pinned to its columns by
       // the provisioner's privilege test; every provisioner write is tenant-scoped. The accept
@@ -1205,6 +1214,17 @@ describe('behavioural guarantees', () => {
           [tenant.tenantId, brandId],
         );
         await client.query(
+          `INSERT INTO growth.inspiration_keys (id, tenant_id, brand_id, label, token_sha256, created_by, created_at)
+           VALUES ($1, $2, $3, 'Grok Bot', sha256(convert_to($5, 'UTF8')), $4, now())`,
+          [
+            uuidV7Generator.next(),
+            tenant.tenantId,
+            brandId,
+            tenant.userId,
+            `inbox key of ${tenant.tenantId}`,
+          ],
+        );
+        await client.query(
           `INSERT INTO growth.inspiration_links (id, tenant_id, brand_id, url, url_key, host, platform, added_via, added_by_type, added_by_id)
            VALUES ($1, $2, $3, 'https://www.instagram.com/p/AAA/', 'instagram.com/p/aaa', 'www.instagram.com', 'instagram', 'page', 'system', 'seed')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId],
@@ -1345,6 +1365,7 @@ describe('behavioural guarantees', () => {
     'feedback.gap_documents',
     'feedback.gap_topics',
     'feedback.questions',
+    'growth.inspiration_keys',
     'growth.inspiration_links',
     'growth.lessons',
     'growth.settings',
@@ -1621,6 +1642,7 @@ describe('behavioural guarantees', () => {
     // Signals are dismissed and lessons retired, never deleted; history is append-only (0026).
     ['DELETE FROM growth.trend_signals'],
     ['DELETE FROM growth.inspiration_links'],
+    ['DELETE FROM growth.inspiration_keys'],
     ['DELETE FROM growth.trend_observations'],
     ['DELETE FROM growth.lessons'],
     ['DELETE FROM growth.settings'],

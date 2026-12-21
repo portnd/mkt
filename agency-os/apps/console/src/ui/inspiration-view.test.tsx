@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { InspirationLink } from '../server/api/growth-client';
+import type { InspirationKey, InspirationLink } from '../server/api/growth-client';
 import {
+  InboxKeyList,
   InspirationBoard,
   inspirationPlatformLabel,
   inspirationStatusLabel,
@@ -67,5 +68,50 @@ describe('InspirationBoard', () => {
     expect(inspirationPlatformLabel('tiktok')).toBe('TikTok');
     expect(inspirationStatusLabel('unreadable')).toBe('อ่านไม่ได้');
     expect(inspirationStatusLabel('dismissed')).toBe('ซ่อนไว้');
+  });
+});
+
+describe('InboxKeyList', () => {
+  const key = (over: Partial<InspirationKey> = {}): InspirationKey => ({
+    id: 'k1',
+    brandId: 'b1',
+    label: 'Grok Bot ของแกม',
+    createdAt: '2026-12-02T03:00:00.000Z',
+    ...over,
+  });
+
+  it('says when there are none', () => {
+    render(<InboxKeyList keys={[]} revoke={() => null} />);
+    expect(screen.getByText('ยังไม่มีกุญแจ')).toBeTruthy();
+  });
+
+  it('shows a working key with its revoke button and never a key', () => {
+    render(
+      <InboxKeyList
+        keys={[key()]}
+        revoke={(item) => <button type="button">เพิกถอน {item.id}</button>}
+      />,
+    );
+    expect(screen.getByText('Grok Bot ของแกม')).toBeTruthy();
+    expect(screen.getByText(/ยังไม่เคยใช้/)).toBeTruthy();
+    expect(screen.getByText('ใช้งานได้')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'เพิกถอน k1' })).toBeTruthy();
+    expect(document.body.textContent).not.toContain('ik_');
+  });
+
+  it('shows when a key was last used, and a revoked key without a button', () => {
+    render(
+      <InboxKeyList
+        keys={[
+          key({ lastUsedAt: '2026-12-05T03:00:00.000Z' }),
+          key({ id: 'k2', label: 'เก่า', revokedAt: '2026-12-06T03:00:00.000Z' }),
+        ]}
+        revoke={(item) => <button type="button">เพิกถอน {item.id}</button>}
+      />,
+    );
+    expect(screen.getByText(/ใช้ล่าสุด/)).toBeTruthy();
+    expect(screen.getByText(/เพิกถอนแล้ว/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'เพิกถอน k2' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'เพิกถอน k1' })).toBeTruthy();
   });
 });

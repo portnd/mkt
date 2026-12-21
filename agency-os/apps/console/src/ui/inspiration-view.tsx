@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type {
+  InspirationKey,
   InspirationLink,
   InspirationPlatform,
   InspirationStatus,
@@ -82,6 +83,43 @@ export function InspirationBoard({
             </div>
           )}
           <div className="flex gap-2 pt-1">{actions(link)}</div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The brand's send-only keys: name, when made, when last used and whether still working. */
+export function InboxKeyList({
+  keys,
+  revoke,
+}: {
+  readonly keys: readonly InspirationKey[];
+  readonly revoke: (key: InspirationKey) => ReactNode;
+}): ReactNode {
+  if (keys.length === 0) return <EmptyState>ยังไม่มีกุญแจ</EmptyState>;
+  return (
+    <ul className="space-y-3">
+      {keys.map((key) => (
+        <li
+          key={key.id}
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="font-semibold break-words">{key.label}</p>
+            <p className="text-xs text-muted">
+              สร้างเมื่อ {formatDate(key.createdAt)} ·{' '}
+              {key.lastUsedAt === undefined ? 'ยังไม่เคยใช้' : `ใช้ล่าสุด ${formatDate(key.lastUsedAt)}`}
+            </p>
+          </div>
+          {key.revokedAt === undefined ? (
+            <>
+              <Badge tone="success">ใช้งานได้</Badge>
+              {revoke(key)}
+            </>
+          ) : (
+            <Badge>เพิกถอนแล้ว {formatDate(key.revokedAt)}</Badge>
+          )}
         </li>
       ))}
     </ul>
