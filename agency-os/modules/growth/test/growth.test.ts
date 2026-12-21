@@ -14,10 +14,12 @@ import type { CampaignDay, ItemFacts } from '../src/domain/attribution.js';
 import type { LessonInput } from '../src/domain/lesson.js';
 import type { RoundFacts } from '../src/domain/scorecard.js';
 import { bangkokMidnight } from '../src/domain/time.js';
+import { hashInspirationKey } from '../src/domain/inbox-key.js';
 import { campaignCode } from '../src/domain/tracking-link.js';
 import type { BrandId, SignalInput } from '../src/domain/trend-signal.js';
 import {
   createKyselyGrowthUnitOfWork,
+  createKyselyInspirationKeyLookup,
   toEvaluation,
   toEvidence,
   toTrendSignal,
@@ -222,6 +224,8 @@ describe('growth (PostgreSQL)', () => {
       content: contentFacts,
       owned,
       containsPersonalData: (text) => text.includes('@') || /\d{9,}/.test(text.replaceAll('-', '')),
+      inboxRandom: { bytes: (length) => randomBytes(length) },
+      inboxKeys: createKyselyInspirationKeyLookup(db),
       tenants: createGrowthTenantDirectory({
         scheduler: relay,
         ownedDataTenants: (page) =>
@@ -1110,7 +1114,7 @@ describe('growth (PostgreSQL)', () => {
       expect(learned).toMatchObject({
         status: 'learned',
         learnedBy: CHAT,
-        learnedAt: new Date(NOW),
+        learnedAt: clock.now(),
       });
       expect(
         await service.learnInspiration(ref, link.id, { summary: 'a', takeaway: 'b' }, CHAT),
@@ -1192,6 +1196,175 @@ describe('growth (PostgreSQL)', () => {
       await reject(
         "UPDATE growth.inspiration_links SET note = '' WHERE tenant_id = $1 AND id = $2",
         'inspiration_links_note_length',
+      );
+    });
+  });
+
+  describe('the inspiration inbox keys (ADR 0077)', () => {
+    const GAM = ids.next<'UserId'>();
+    const gam = { type: 'user' as const, id: GAM };
+    const created = async (ref: Ref, label = 'Grok Bot ของแกม') => {
+      await admin(
+        `INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO NOTHING`,
+        [GAM, `idp|${GAM}`, `${GAM}@example.com`, 'Gam'],
+      );
+      return value(await service.createInspirationKey(ref, label, gam));
+    };
+
+    it('makes a key shown once, keeps only its hash, and lists and revokes it', async () => {
+      const ref = await brand(null);
+      const { key, secret } = await created(ref);
+      expect(secret).toMatch(/^ik_[A-Za-z0-9_-]{43}$/);
+      expect(key).toMatchObject({ label: 'Grok Bot ของแกม', lastUsedAt: null, revokedAt: null });
+      const stored = await admin<{ token_sha256: Buffer }>(
+        'SELECT token_sha256 FROM growth.inspiration_keys WHERE id = $1',
+        [key.id],
+      );
+      expect(stored[0]?.token_sha256.toString('hex')).toBe(hashInspirationKey(secret));
+      const dump = await admin(
+        `SELECT row_to_json(k)::text AS json FROM growth.inspiration_keys k WHERE id = $1`,
+        [key.id],
+      );
+      expect(JSON.stringify(dump)).not.toContain(secret);
+      const listed = value(await service.listInspirationKeys(ref));
+      expect(listed.map((row) => row.id)).toEqual([key.id]);
+      expect(JSON.stringify(listed)).not.toContain(secret);
+      value(await service.revokeInspirationKey(ref, key.id, gam));
+      value(await service.revokeInspirationKey(ref, key.id, gam));
+      expect(value(await service.listInspirationKeys(ref))[0]?.revokedAt).toEqual(clock.now());
+      const audit = await admin<{ action: string; metadata: Record<string, unknown> }>(
+        `SELECT action, metadata FROM core.audit_events
+          WHERE tenant_id = $1 AND action LIKE 'growth.inspiration_key_%' ORDER BY seq`,
+        [ref.tenantId],
+      );
+      expect(audit.map((event) => event.action)).toEqual([
+        'growth.inspiration_key_created',
+        'growth.inspiration_key_revoked',
+      ]);
+      expect(JSON.stringify(audit)).not.toContain(secret);
+      expect(JSON.stringify(audit)).not.toContain('Grok Bot');
+    });
+
+    it('refuses a bad name, a caller that is not a person, an unknown brand and a sixth key', async () => {
+      const ref = await brand(null);
+      expect(await service.createInspirationKey(ref, '  ', gam)).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED' },
+      });
+      expect(await service.createInspirationKey(ref, 'x', CHAT)).toMatchObject({
+        ok: false,
+        error: { code: 'FORBIDDEN' },
+      });
+      const stranger = { ...ref, brandId: ids.next<'BrandId'>() };
+      expect(await service.createInspirationKey(stranger, 'x', gam)).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+      expect(await service.listInspirationKeys(stranger)).toMatchObject({ ok: false });
+      for (let index = 0; index < 5; index += 1) await created(ref, `key ${String(index)}`);
+      expect(await service.createInspirationKey(ref, 'one too many', gam)).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'too_many_keys' } },
+      });
+      const [first] = value(await service.listInspirationKeys(ref));
+      value(await service.revokeInspirationKey(ref, first?.id ?? ('x' as never), gam));
+      value(await service.createInspirationKey(ref, 'room again', gam));
+      const ghost = ids.next<'InspirationKeyId'>();
+      expect(await service.revokeInspirationKey(ref, ghost, gam)).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+    });
+
+    it('adds links for the key to its own brand as the inbox, and notes when it was used', async () => {
+      const mine = await brand(null);
+      const other = await brand(null);
+      const { key, secret } = await created(mine);
+      clock.advance(5 * 60_000);
+      const done = value(
+        await service.acceptFromKey(secret, {
+          text: 'สรุป: https://www.instagram.com/p/AAA/ และ https://vm.tiktok.com/ZS1/',
+          note: 'ชอบโทนสี',
+        }),
+      );
+      expect(done.added.map((link) => [link.urlKey, link.addedVia, link.addedBy])).toEqual([
+        ['instagram.com/p/aaa', 'inbox', { type: 'agent', id: `inspiration-key:${key.id}` }],
+        ['vm.tiktok.com/zs1', 'inbox', { type: 'agent', id: `inspiration-key:${key.id}` }],
+      ]);
+      expect(value(await service.listInspiration(mine, { limit: 10 }))).toHaveLength(2);
+      expect(value(await service.listInspiration(other, { limit: 10 }))).toEqual([]);
+      expect(value(await service.listInspirationKeys(mine))[0]?.lastUsedAt).toEqual(clock.now());
+      // A paste with no link is refused, and the key still counts as used.
+      expect(await service.acceptFromKey(secret, { text: 'ไม่มีลิงก์' })).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED' },
+      });
+    });
+
+    it('treats an unknown, malformed, revoked or unconfigured key the same: unknown', async () => {
+      const ref = await brand(null);
+      const { key, secret } = await created(ref);
+      const unknown = {
+        ok: false,
+        error: { code: 'UNAUTHENTICATED', message: 'Unknown inspiration key' },
+      };
+      const input = { text: 'https://a.com/1' };
+      expect(await service.acceptFromKey('nope', input)).toMatchObject(unknown);
+      expect(await service.acceptFromKey(`ik_${'A'.repeat(43)}`, input)).toMatchObject(unknown);
+      value(await service.revokeInspirationKey(ref, key.id, gam));
+      expect(await service.acceptFromKey(secret, input)).toMatchObject(unknown);
+      expect(value(await service.listInspiration(ref, { limit: 10 }))).toEqual([]);
+      const bare = createGrowthService({
+        uow: createKyselyGrowthUnitOfWork({ db, ids, clock }),
+        brands,
+        content: contentFacts,
+        owned,
+        containsPersonalData: () => false,
+        ids,
+        clock,
+      });
+      expect(await bare.acceptFromKey(secret, input)).toMatchObject(unknown);
+      expect(await bare.createInspirationKey(ref, 'x', gam)).toMatchObject({
+        ok: false,
+        error: { code: 'CONFIG_INVALID' },
+      });
+    });
+
+    it('lets a key reach only its own row, and the schema keeps the invariants', async () => {
+      const mine = await brand(null);
+      const theirs = await brand(null);
+      const { key, secret } = await created(mine);
+      const lookup = createKyselyInspirationKeyLookup(db);
+      expect(await lookup.find(hashInspirationKey(secret))).toEqual({
+        id: key.id,
+        tenantId: mine.tenantId,
+        brandId: mine.brandId,
+        revoked: false,
+      });
+      expect(await lookup.find('0'.repeat(64))).toBeUndefined();
+      // Another tenant's scope sees no keys of this one.
+      expect(value(await service.listInspirationKeys(theirs))).toEqual([]);
+      expect(await service.revokeInspirationKey({ ...theirs }, key.id, gam)).toMatchObject({
+        ok: false,
+        error: { code: 'NOT_FOUND' },
+      });
+      const reject = (sql: string, params: unknown[], constraint: string) =>
+        expect(admin(sql, params)).rejects.toThrow(constraint);
+      await reject(
+        'UPDATE growth.inspiration_keys SET token_sha256 = $1 WHERE id = $2',
+        [Buffer.alloc(5), key.id],
+        'inspiration_keys_token_length',
+      );
+      await reject(
+        "UPDATE growth.inspiration_keys SET label = '' WHERE id = $1",
+        [key.id],
+        'inspiration_keys_label_valid',
+      );
+      await reject(
+        "UPDATE growth.inspiration_keys SET revoked_at = created_at - interval '1 day' WHERE id = $1",
+        [key.id],
+        'inspiration_keys_revoked_after_created',
       );
     });
   });

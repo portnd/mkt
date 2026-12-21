@@ -1,8 +1,9 @@
 import type { ApiClient } from '../api/client';
-import { attempt, invalidForm } from './form-state';
+import { attempt, invalidForm, type FormState } from './form-state';
 import {
   inspirationStatus,
   parseGrowthSettingsForm,
+  parseInboxKeyForm,
   parseInspirationForm,
   parseLessonDecisionForm,
   trendStatus,
@@ -183,5 +184,62 @@ export async function setInspirationStatus(
     },
     status.data === 'dismissed' ? 'ซ่อนลิงก์นี้แล้ว' : 'นำลิงก์กลับมาแล้ว',
   );
+  return { state, revalidate: inspirationPath(tenantId, brandId) };
+}
+
+/** A form state that can carry a new key, to show (and copy) only this once. */
+export type InboxKeyState =
+  | FormState
+  | {
+      readonly status: 'made';
+      readonly message: string;
+      readonly label: string;
+      readonly secret: string;
+    };
+
+export interface InboxKeyOutcome {
+  readonly state: InboxKeyState;
+  readonly revalidate?: string;
+}
+
+export async function createInboxKey(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<InboxKeyOutcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseInboxKeyForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  let made: InboxKeyState | undefined;
+  const attempted = await attempt(async () => {
+    const created = await api.growth.createInspirationKey(tenantId, brandId, input.data.label);
+    made = {
+      status: 'made',
+      message: `สร้างกุญแจ "${created.key.label}" แล้ว`,
+      label: created.key.label,
+      secret: created.secret,
+    };
+  }, '');
+  return {
+    state: attempted.status === 'success' && made !== undefined ? made : attempted,
+    revalidate: inspirationPath(tenantId, brandId),
+  };
+}
+
+export async function revokeInboxKey(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawKeyId: unknown,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId, rawKeyId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = '', keyId = ''] = checked;
+  const state = await attempt(async () => {
+    await api.growth.revokeInspirationKey(tenantId, brandId, keyId);
+  }, 'เพิกถอนกุญแจแล้ว ใช้ส่งลิงก์ไม่ได้อีก');
   return { state, revalidate: inspirationPath(tenantId, brandId) };
 }

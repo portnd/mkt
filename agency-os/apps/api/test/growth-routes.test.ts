@@ -4,6 +4,8 @@ import { ROLES, roleGrants, type Permission, type Role } from '../src/auth/permi
 import {
   ALICE,
   BRAND_ID,
+  INBOX_KEY,
+  KEY_1,
   LINK_1,
   createTestApi,
   nextTestsDto,
@@ -125,6 +127,27 @@ const ROUTES: readonly RouteCase[] = [
     payload: { text: 'https://www.instagram.com/p/AAA/', note: 'ชอบโทนสี' },
   },
   {
+    name: 'list inspiration keys',
+    method: 'GET',
+    url: `${BASE}/inspiration/keys`,
+    permission: 'growth.inbox.manage',
+  },
+  {
+    name: 'make an inspiration key',
+    method: 'POST',
+    url: `${BASE}/inspiration/keys`,
+    permission: 'growth.inbox.manage',
+    payload: { label: 'Grok Bot ของแกม' },
+    status: 201,
+  },
+  {
+    name: 'revoke an inspiration key',
+    method: 'POST',
+    url: `${BASE}/inspiration/keys/${KEY_1}/revoke`,
+    permission: 'growth.inbox.manage',
+    status: 204,
+  },
+  {
     name: 'learn inspiration',
     method: 'POST',
     url: `${BASE}/inspiration/${LINK_1}/learned`,
@@ -179,6 +202,94 @@ describe('growth routes', () => {
   const asRole = (role: Role) => {
     api.world.roles.set(`${ALICE}:${TENANT_A}`, role);
   };
+
+  describe('the send-only inbox (ADR 0077)', () => {
+    const INBOX = '/v1/public/inspiration-inbox';
+    const post = (payload: Record<string, unknown>, authorization?: string) =>
+      api.app.inject({
+        method: 'POST',
+        url: INBOX,
+        ...(authorization !== undefined && { headers: { authorization } }),
+        payload,
+      });
+
+    it('lets only the owner and the client admin manage keys', () => {
+      expect(ROLES.filter((role) => roleGrants(role, 'growth.inbox.manage'))).toEqual([
+        'agency_owner',
+        'client_admin',
+      ]);
+    });
+
+    it('shows the key once, in the answer that makes it', async () => {
+      const made = await send({
+        method: 'POST',
+        url: `${BASE}/inspiration/keys`,
+        payload: { label: 'Grok Bot ของแกม' },
+      });
+      expect(made.statusCode).toBe(201);
+      expect(made.json()).toMatchObject({ key: { id: KEY_1 }, secret: INBOX_KEY });
+      const listed = await send({ method: 'GET', url: `${BASE}/inspiration/keys` });
+      expect(JSON.stringify(listed.json())).not.toContain(INBOX_KEY);
+    });
+
+    it('takes links from a key alone, without a person signed in', async () => {
+      const response = await post(
+        { text: 'https://www.instagram.com/p/AAA/', note: 'สวย' },
+        `Bearer ${INBOX_KEY}`,
+      );
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        added: 2,
+        duplicates: 1,
+        restored: 0,
+        rejected: [{ input: 'x', reason: 'invalid' }],
+      });
+      expect(api.growthPort.calls).toEqual([
+        {
+          method: 'addFromInspirationKey',
+          args: [INBOX_KEY, { text: 'https://www.instagram.com/p/AAA/', note: 'สวย' }],
+        },
+      ]);
+    });
+
+    it('answers a missing, odd or refused key with 401 and nothing more', async () => {
+      for (const authorization of [undefined, 'Basic abc', 'Bearer', `Bearer ${INBOX_KEY} extra`]) {
+        api.growthPort.next = err(new AppError('UNAUTHENTICATED', 'Unknown inspiration key'));
+        const response = await post({ text: 'https://a.com/x' }, authorization);
+        expect(response.statusCode).toBe(401);
+        expect(JSON.stringify(response.json())).not.toContain('a.com');
+      }
+    });
+
+    it.each([
+      [{}, 'nothing given'],
+      [{ text: '  ' }, 'blank text'],
+      [{ text: 'https://a.com', source: 'page' }, 'a field the inbox does not take'],
+      [{ links: Array.from({ length: 61 }, () => ({ url: 'https://a.com' })) }, 'too many links'],
+    ])('refuses %j (%s) before the module is called', async (payload, _why) => {
+      const response = await post(payload, `Bearer ${INBOX_KEY}`);
+      expect(response.statusCode).toBe(400);
+      expect(api.growthPort.calls).toHaveLength(0);
+    });
+
+    it('limits one address to 30 calls a minute, and leaves another address alone', async () => {
+      // Its own address: the tests run in any order and share one limiter.
+      const from = (remoteAddress: string) =>
+        api.app.inject({
+          method: 'POST',
+          url: INBOX,
+          remoteAddress,
+          headers: { authorization: `Bearer ${INBOX_KEY}` },
+          payload: { text: 'https://a.com/x' },
+        });
+      const statuses: number[] = [];
+      for (let call = 0; call < 32; call += 1)
+        statuses.push((await from('203.0.113.9')).statusCode);
+      expect(statuses.filter((status) => status === 200)).toHaveLength(30);
+      expect(statuses.slice(30)).toEqual([429, 429]);
+      expect((await from('203.0.113.10')).statusCode).toBe(200);
+    });
+  });
 
   describe('inspiration board', () => {
     it('hands the pasted links to the module as the signed-in user, from the page by default', async () => {

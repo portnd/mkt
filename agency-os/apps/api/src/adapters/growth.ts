@@ -4,6 +4,8 @@ import type {
   GrowthScorecard,
   GrowthService,
   GrowthSettings,
+  InspirationKey,
+  InspirationKeyId,
   InspirationLink,
   InspirationLinkId,
   LandingPages,
@@ -23,6 +25,7 @@ import type {
   GrowthPort,
   GrowthScorecardDto,
   GrowthSettingsDto,
+  InspirationKeyDto,
   InspirationLinkDto,
   LessonDto,
   QualityDto,
@@ -58,6 +61,17 @@ export function toTrendSignalDto(signal: TrendSignal): TrendSignalDto {
     createdBy: signal.createdBy,
     createdAt: signal.createdAt.toISOString(),
     updatedAt: signal.updatedAt.toISOString(),
+  };
+}
+
+export function toInspirationKeyDto(key: InspirationKey): InspirationKeyDto {
+  return {
+    id: key.id,
+    brandId: key.brandId,
+    label: key.label,
+    createdAt: key.createdAt.toISOString(),
+    ...(key.lastUsedAt !== null && { lastUsedAt: key.lastUsedAt.toISOString() }),
+    ...(key.revokedAt !== null && { revokedAt: key.revokedAt.toISOString() }),
   };
 }
 
@@ -320,6 +334,39 @@ export function createGrowthAdapter(service: GrowthService): GrowthPort {
           added: outcome.added.map(toInspirationDto),
           duplicates: outcome.duplicates.map(toInspirationDto),
           restored: outcome.restored.map(toInspirationDto),
+          rejected: outcome.rejected.map((row) => ({ ...row })),
+        }),
+      );
+    },
+    async listInspirationKeys(scope, brandId) {
+      return map(await service.listInspirationKeys(brand(scope, brandId)), (keys) =>
+        keys.map(toInspirationKeyDto),
+      );
+    },
+    async createInspirationKey(scope, brandId, label) {
+      return map(
+        await service.createInspirationKey(brand(scope, brandId), label, user(scope)),
+        (made) => ({ key: toInspirationKeyDto(made.key), secret: made.secret }),
+      );
+    },
+    async revokeInspirationKey(scope, brandId, keyId) {
+      return service.revokeInspirationKey(
+        brand(scope, brandId),
+        keyId as InspirationKeyId,
+        user(scope),
+      );
+    },
+    async addFromInspirationKey(rawKey, input) {
+      return map(
+        await service.acceptFromKey(rawKey, {
+          ...(input.links !== undefined && { items: input.links }),
+          text: input.text,
+          note: input.note,
+        }),
+        (outcome) => ({
+          added: outcome.added.length,
+          duplicates: outcome.duplicates.length,
+          restored: outcome.restored.length,
           rejected: outcome.rejected.map((row) => ({ ...row })),
         }),
       );

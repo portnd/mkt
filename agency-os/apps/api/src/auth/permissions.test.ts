@@ -31,7 +31,7 @@ describe('roleGrants', () => {
   // content.read, content.draft.read, content.write, content.review, content.approve,
   // content.publish.manage,
   // feedback.read, feedback.write, feedback.approve,
-  // growth.read, growth.write,
+  // growth.read, growth.write, growth.inbox.manage,
   // insight.read, insight.write,
   // media.read, media.write, media.approve, media.kill,
   // web.launch.read, web.launch.manage,
@@ -39,6 +39,7 @@ describe('roleGrants', () => {
   // local_search.read, local_search.write, local_search.approve,
   // member.read, member.manage, budget.read
   type Row = [
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -134,6 +135,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
     ],
     strategist: [
       T,
@@ -165,6 +167,7 @@ describe('roleGrants', () => {
       F,
       T,
       T,
+      F,
       T,
       T,
       T,
@@ -213,6 +216,7 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      F,
       T,
       T,
       T,
@@ -260,6 +264,7 @@ describe('roleGrants', () => {
       F,
       F,
       T,
+      F,
       F,
       T,
       F,
@@ -309,6 +314,7 @@ describe('roleGrants', () => {
       F,
       T,
       T,
+      F,
       T,
       F,
       T,
@@ -357,6 +363,7 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      F,
       T,
       F,
       T,
@@ -398,6 +405,7 @@ describe('roleGrants', () => {
       F,
       F,
       F,
+      T,
       T,
       T,
       T,
@@ -453,6 +461,7 @@ describe('roleGrants', () => {
       T,
       T,
       F,
+      F,
       T,
       F,
       T,
@@ -501,6 +510,7 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      F,
       T,
       F,
       T,
@@ -522,7 +532,7 @@ describe('roleGrants', () => {
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(46);
+    expect(PERMISSIONS).toHaveLength(47);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [

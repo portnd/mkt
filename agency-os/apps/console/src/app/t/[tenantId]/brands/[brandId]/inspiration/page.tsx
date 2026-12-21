@@ -1,11 +1,19 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { addInspirationAction, setInspirationStatusAction } from '../../../../../actions';
-import { load, requireApi } from '../../../../../../server/request';
+import {
+  addInspirationAction,
+  createInboxKeyAction,
+  revokeInboxKeyAction,
+  setInspirationStatusAction,
+} from '../../../../../actions';
+import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import { Card } from '../../../../../../ui/components';
 import { ActionButton } from '../../../../../../ui/forms/action-button';
-import { AddInspirationForm } from '../../../../../../ui/forms/inspiration-forms';
-import { InspirationBoard } from '../../../../../../ui/inspiration-view';
+import {
+  AddInspirationForm,
+  CreateInboxKeyForm,
+} from '../../../../../../ui/forms/inspiration-forms';
+import { InboxKeyList, InspirationBoard } from '../../../../../../ui/inspiration-view';
 
 export const metadata: Metadata = { title: 'แรงบันดาลใจ' };
 
@@ -23,6 +31,11 @@ export default async function InspirationPage({
   const { tenantId, brandId } = await params;
   const here = `/t/${tenantId}/brands/${brandId}/inspiration`;
   const api = await requireApi(here);
+  const membership = await membershipOf(tenantId);
+  // Making keys for bots is the owner's and the client admin's (ADR 0077).
+  const keys = membership.permissions.includes('growth.inbox.manage')
+    ? await load(here, () => api.growth.listInspirationKeys(tenantId, brandId))
+    : null;
   const links = await load(here, () => api.growth.listInspiration(tenantId, brandId));
 
   return (
@@ -55,6 +68,28 @@ export default async function InspirationPage({
           }
         />
       </Card>
+      {keys === null ? null : (
+        <Card title="กุญแจสำหรับบอต (ส่งลิงก์เข้าระบบเอง)">
+          <div className="space-y-4">
+            <p className="max-w-3xl text-sm text-muted">
+              ถ้าบอตของคุณ (เช่น Grok Bot) ส่งคำขอออกเว็บได้ ให้มันส่งลิงก์เข้ามาที่นี่เองได้ด้วยกุญแจนี้
+              กุญแจทำได้อย่างเดียวคือเพิ่มลิงก์เข้าคลังของแบรนด์นี้ อ่านข้อมูลหรืออนุมัติอะไรไม่ได้ เพิกถอนได้ทุกเมื่อ
+              และเห็นตัวกุญแจได้ครั้งเดียวตอนสร้าง
+            </p>
+            <InboxKeyList
+              keys={keys}
+              revoke={(key) => (
+                <ActionButton
+                  action={revokeInboxKeyAction.bind(null, tenantId, brandId, key.id)}
+                  label="เพิกถอน"
+                  pendingLabel="กำลังเพิกถอน…"
+                />
+              )}
+            />
+            <CreateInboxKeyForm action={createInboxKeyAction.bind(null, tenantId, brandId)} />
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

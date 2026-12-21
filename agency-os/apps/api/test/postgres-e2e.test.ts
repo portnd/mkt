@@ -118,6 +118,7 @@ import {
   createContentFacts,
   createGrowthService,
   createKyselyGrowthUnitOfWork,
+  createKyselyInspirationKeyLookup,
   createOwnedData,
   LESSON_APPROVAL_KIND,
 } from '@agency-os/growth';
@@ -348,6 +349,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       content: createContentFacts(createContentInsightsReader({ db })),
       owned: createOwnedData(createGrowthDataStore({ db })),
       containsPersonalData: (text) => text.includes('@'),
+      inboxRandom: { bytes: (length) => new Uint8Array(randomBytes(length)) },
+      inboxKeys: createKyselyInspirationKeyLookup(db),
       ids: uuidV7Generator,
       clock: { now: () => NOW },
     });
@@ -2430,6 +2433,94 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         'content.approved',
         'content.published',
       ]);
+    });
+
+    it('lets a client admin make a send-only key that a bot uses to add links, until she revokes it (ADR 0077)', async () => {
+      const owner = await seed('agency_owner');
+      const base = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', base, { name: 'Inbox Brand' })).json<{
+        id: string;
+      }>().id;
+      const otherBrand = (await call(owner.subject, 'POST', base, { name: 'Another Brand' })).json<{
+        id: string;
+      }>().id;
+      const board = `${base}/${brandId}/growth/inspiration`;
+      const admin = await seedMember(owner.tenantId, 'client_admin');
+      const viewer = await seedMember(owner.tenantId, 'client_viewer');
+      const bot = (token: string | undefined, payload: Record<string, unknown>) =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/public/inspiration-inbox',
+          ...(token !== undefined && { headers: { authorization: `Bearer ${token}` } }),
+          payload,
+        });
+
+      expect((await call(viewer.subject, 'POST', `${board}/keys`, { label: 'x' })).statusCode).toBe(
+        403,
+      );
+      expect((await call(viewer.subject, 'GET', `${board}/keys`)).statusCode).toBe(403);
+      const made = await call(admin.subject, 'POST', `${board}/keys`, { label: 'Grok Bot ของแกม' });
+      expect(made.statusCode).toBe(201);
+      const { key, secret } = made.json<{ key: { id: string; label: string }; secret: string }>();
+      expect(secret).toMatch(/^ik_[A-Za-z0-9_-]{43}$/);
+      const listed = await call(admin.subject, 'GET', `${board}/keys`);
+      expect(listed.json()).toMatchObject({ items: [{ id: key.id, label: 'Grok Bot ของแกม' }] });
+      expect(listed.body).not.toContain(secret);
+
+      // The bot signs in with nothing but the key.
+      const sent = await bot(secret, {
+        text: 'สรุปจาก Grok\n1. https://www.instagram.com/p/AAA/\n2. https://vm.tiktok.com/ZS1/',
+        note: 'ชอบโทนสี',
+      });
+      expect(sent.statusCode).toBe(200);
+      expect(sent.json()).toEqual({ added: 2, duplicates: 0, restored: 0, rejected: [] });
+      const links = (await call(viewer.subject, 'GET', board)).json<{
+        items: { addedVia: string; addedBy: { type: string; id: string } }[];
+      }>().items;
+      expect(links.map((link) => [link.addedVia, link.addedBy.type])).toEqual([
+        ['inbox', 'agent'],
+        ['inbox', 'agent'],
+      ]);
+      expect(links[0]?.addedBy.id).toBe(`inspiration-key:${key.id}`);
+      // It goes to the key's own brand only.
+      const elsewhere = `${base}/${otherBrand}/growth/inspiration`;
+      expect(
+        (await call(owner.subject, 'GET', elsewhere)).json<{ items: unknown[] }>().items,
+      ).toEqual([]);
+      expect(
+        (await call(admin.subject, 'GET', `${board}/keys`)).json<{
+          items: { lastUsedAt?: string }[];
+        }>().items[0]?.lastUsedAt,
+      ).toBeDefined();
+
+      // The key opens nothing else: not the board, not a person's route.
+      for (const url of [board, `${base}/${brandId}/growth/trends`, base]) {
+        const refused = await app.inject({
+          method: 'GET',
+          url,
+          headers: { authorization: `Bearer ${secret}` },
+        });
+        expect(refused.statusCode).toBe(401);
+      }
+      expect((await bot(undefined, { text: 'https://a.com/x' })).statusCode).toBe(401);
+      expect((await bot(`ik_${'A'.repeat(43)}`, { text: 'https://a.com/x' })).statusCode).toBe(401);
+      expect((await bot(secret, { text: 'ไม่มีลิงก์' })).statusCode).toBe(400);
+
+      expect(
+        (await call(viewer.subject, 'POST', `${board}/keys/${key.id}/revoke`)).statusCode,
+      ).toBe(403);
+      expect((await call(admin.subject, 'POST', `${board}/keys/${key.id}/revoke`)).statusCode).toBe(
+        204,
+      );
+      expect((await call(admin.subject, 'POST', `${board}/keys/${key.id}/revoke`)).statusCode).toBe(
+        204,
+      );
+      const after = await bot(secret, { text: 'https://example.com/late' });
+      expect(after.statusCode).toBe(401);
+      expect(after.body).not.toContain('example.com');
+      expect(
+        (await call(viewer.subject, 'GET', board)).json<{ items: unknown[] }>().items,
+      ).toHaveLength(2);
     });
 
     it('keeps an inspiration board per brand: a client admin pastes links, Claude learns them, the viewer only reads (ADR 0076)', async () => {

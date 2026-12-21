@@ -107,3 +107,13 @@ export {
 } from './application/inspiration.js';
 export type { InspirationListQuery } from './application/ports.js';
 export type { InspirationLink, InspirationLinkId } from './domain/inspiration.js';
+export { MAX_LISTED_KEYS, type Inbox } from './application/inbox.js';
+export type { InspirationKeyLookup, SecureRandom } from './application/ports.js';
+export {
+  INSPIRATION_KEY_BYTES,
+  MAX_ACTIVE_KEYS,
+  MAX_KEY_LABEL_CHARS,
+  type InspirationKey,
+  type InspirationKeyId,
+} from './domain/inbox-key.js';
+export { createKyselyInspirationKeyLookup } from './infrastructure/kysely-growth.js';

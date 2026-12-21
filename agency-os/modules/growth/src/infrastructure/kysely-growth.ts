@@ -8,6 +8,7 @@ import { appendAuditEvent } from '@agency-os/audit';
 import {
   withAccessScope,
   type Database,
+  type GrowthInspirationKeys,
   type GrowthInspirationLinks,
   type GrowthLessons,
   type GrowthTrendSignals,
@@ -19,6 +20,8 @@ import { sql, type Selectable } from 'kysely';
 import type {
   GrowthTransaction,
   GrowthUnitOfWork,
+  InspirationKeyLookup,
+  InspirationKeyStore,
   InspirationStore,
   LessonGate,
   LessonStore,
@@ -26,6 +29,7 @@ import type {
   StoredObservation,
   TrendSignalStore,
 } from '../application/ports.js';
+import type { InspirationKey, InspirationKeyId } from '../domain/inbox-key.js';
 import {
   INSPIRATION_PLATFORMS,
   INSPIRATION_SOURCES,
@@ -807,6 +811,126 @@ function inspirationStore(trx: ScopedTransaction, tenantId: TenantId): Inspirati
   };
 }
 
+const keyColumns = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'label',
+  'created_by',
+  'created_at',
+  'last_used_at',
+  'revoked_at',
+] as const;
+
+function toInspirationKey(
+  row: Pick<Selectable<GrowthInspirationKeys>, (typeof keyColumns)[number]>,
+): InspirationKey {
+  return {
+    id: row.id as InspirationKeyId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    label: row.label,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    lastUsedAt: row.last_used_at,
+    revokedAt: row.revoked_at,
+  };
+}
+
+function inspirationKeyStore(trx: ScopedTransaction, tenantId: TenantId): InspirationKeyStore {
+  const scoped = (brandId: BrandId) =>
+    trx
+      .selectFrom('growth.inspiration_keys')
+      .select(keyColumns)
+      .where('tenant_id', '=', tenantId)
+      .where('brand_id', '=', brandId);
+  return {
+    async insert(key, tokenSha256) {
+      await trx
+        .insertInto('growth.inspiration_keys')
+        .values({
+          id: key.id,
+          tenant_id: tenantId,
+          brand_id: key.brandId,
+          label: key.label,
+          token_sha256: Buffer.from(tokenSha256, 'hex'),
+          created_by: key.createdBy,
+          created_at: key.createdAt,
+          updated_at: key.createdAt,
+        })
+        .execute();
+    },
+    async find(brandId, id, forUpdate) {
+      const query = scoped(brandId).where('id', '=', id);
+      const row = await (forUpdate ? query.forUpdate() : query).executeTakeFirst();
+      return row === undefined ? undefined : toInspirationKey(row);
+    },
+    async list(brandId, limit) {
+      const rows = await scoped(brandId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map(toInspirationKey);
+    },
+    async countActive(brandId) {
+      const row = await trx
+        .selectFrom('growth.inspiration_keys')
+        .select(sql<number>`count(*)::int`.as('active'))
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('revoked_at', 'is', null)
+        .executeTakeFirstOrThrow();
+      return row.active;
+    },
+    async revoke(id, at) {
+      await trx
+        .updateTable('growth.inspiration_keys')
+        .set({ revoked_at: at, updated_at: at })
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .where('revoked_at', 'is', null)
+        .execute();
+    },
+    async touch(id, at) {
+      await trx
+        .updateTable('growth.inspiration_keys')
+        .set({ last_used_at: at, updated_at: at })
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', id)
+        .execute();
+    },
+  };
+}
+
+/**
+ * Finds a key outside any tenant: the transaction presents the key's hash and RLS
+ * (inspiration_keys_token_lookup, 0088) shows exactly that row, nothing else.
+ */
+export function createKyselyInspirationKeyLookup(db: Database): InspirationKeyLookup {
+  return {
+    find: (tokenSha256) =>
+      withAccessScope(db, {}, async (trx) => {
+        await sql`SELECT set_config('app.inspiration_key_sha256', ${tokenSha256}, true)`.execute(
+          trx,
+        );
+        const row = await trx
+          .selectFrom('growth.inspiration_keys')
+          .select(['id', 'tenant_id', 'brand_id', 'revoked_at'])
+          .where('token_sha256', '=', Buffer.from(tokenSha256, 'hex'))
+          .executeTakeFirst();
+        return row === undefined
+          ? undefined
+          : {
+              id: row.id as InspirationKeyId,
+              tenantId: row.tenant_id as TenantId,
+              brandId: row.brand_id as BrandId,
+              revoked: row.revoked_at !== null,
+            };
+      }),
+  };
+}
+
 /** One transaction per unit of work: signals, lessons, approvals, audit and outbox together. */
 export function createKyselyGrowthUnitOfWork(deps: {
   readonly db: Database;
@@ -819,6 +943,7 @@ export function createKyselyGrowthUnitOfWork(deps: {
         const tx: GrowthTransaction = {
           signals: signalStore(trx, scope.tenantId, deps.ids),
           inspiration: inspirationStore(trx, scope.tenantId),
+          inspirationKeys: inspirationKeyStore(trx, scope.tenantId),
           lessons: lessonStore(trx, scope.tenantId),
           settings: settingsStore(trx, scope.tenantId),
           gate: lessonGate(trx, scope, deps.ids, deps.clock),

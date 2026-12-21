@@ -1,5 +1,6 @@
 import type { Embedder } from '@agency-os/agent-runtime';
 import type { Clock, IdGenerator, TenantId } from '@agency-os/kernel';
+import { createInbox, type Inbox } from './inbox.js';
 import { createInspiration, type Inspiration } from './inspiration.js';
 import { createLearning, type Learning } from './learning.js';
 import { createPlaybook, type Playbook } from './playbook.js';
@@ -8,7 +9,9 @@ import type {
   ContentFacts,
   GrowthTenantDirectory,
   GrowthUnitOfWork,
+  InspirationKeyLookup,
   OwnedData,
+  SecureRandom,
 } from './ports.js';
 import { createScorecard, type GrowthScorecard } from './scorecard.js';
 import { createTrendOperations, type TrendOperations } from './trends.js';
@@ -32,6 +35,12 @@ export interface GrowthServiceDependencies {
   readonly embedder?: Embedder;
   /** The scheduler's cross-tenant lists; only the worker has them. */
   readonly tenants?: GrowthTenantDirectory;
+  /**
+   * The send-only keys of the inspiration board (ADR 0077). Without them no key can be made and
+   * every key reads as unknown.
+   */
+  readonly inboxRandom?: SecureRandom;
+  readonly inboxKeys?: InspirationKeyLookup;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -43,6 +52,7 @@ export interface TenantPage {
 
 export type GrowthService = TrendOperations &
   Inspiration &
+  Inbox &
   Playbook &
   Learning & {
     scorecard(ref: BrandRef, weeks: number): Promise<Result<GrowthScorecard, AppError>>;
@@ -76,9 +86,21 @@ export function createGrowthService(deps: GrowthServiceDependencies): GrowthServ
     ...(after !== undefined && { after }),
     limit: GROWTH_TENANT_PAGE,
   });
+  const inspiration = createInspiration(deps);
   return {
     ...createTrendOperations(deps),
-    ...createInspiration(deps),
+    ...inspiration,
+    ...createInbox(
+      {
+        uow: deps.uow,
+        brands: deps.brands,
+        ids: deps.ids,
+        clock: deps.clock,
+        ...(deps.inboxRandom !== undefined && { random: deps.inboxRandom }),
+        ...(deps.inboxKeys !== undefined && { keys: deps.inboxKeys }),
+      },
+      inspiration,
+    ),
     ...createPlaybook(deps),
     ...createLearning(deps),
     scorecard: createScorecard(deps),

@@ -67,3 +67,4 @@ export {
   type InspirationSource,
   type InspirationStatus,
 } from './domain/inspiration.js';
+export { MAX_ACTIVE_KEYS, MAX_KEY_LABEL_CHARS } from './domain/inbox-key.js';
