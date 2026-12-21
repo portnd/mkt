@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
   addInspirationAction,
@@ -7,7 +8,7 @@ import {
   setInspirationStatusAction,
 } from '../../../../../actions';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
-import { Card } from '../../../../../../ui/components';
+import { Card, GO_CLASS, Icon, ICON } from '../../../../../../ui/components';
 import { ActionButton } from '../../../../../../ui/forms/action-button';
 import {
   AddInspirationForm,
@@ -40,6 +41,13 @@ export default async function InspirationPage({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-3xl font-semibold text-ink">แรงบันดาลใจ</h2>
+        <Link href={`/t/${tenantId}/brands/${brandId}/content`} className={GO_CLASS}>
+          <Icon path={ICON.back} className="size-4" />
+          กลับไปงานที่ทำอยู่
+        </Link>
+      </div>
       <p className="max-w-3xl text-sm text-muted">
         วางลิงก์โพสต์ที่ชอบจาก Instagram, TikTok, Facebook, YouTube หรือเว็บไหนก็ได้ Claude
         จะเปิดอ่านหน้าสาธารณะ แล้วสรุปว่าแบบไหนที่แบรนด์ชอบ เพื่อใช้ตอนคิดคอนเทนต์ ไม่ต้องให้รหัสผ่านบัญชีใดๆ
