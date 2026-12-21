@@ -49,6 +49,7 @@ import type {
   ReadinessDto,
   ReadinessRequirementDto,
   TenantView,
+  InspirationLinkDto,
   TrendSignalDto,
   UserRecord,
   WeeklySummaryDto,
@@ -920,6 +921,25 @@ export function fakeContent(): ContentPort & {
 export const SIGNAL_1 = '00000000-0000-7000-8000-0000000000d2';
 export const LESSON_1 = '00000000-0000-7000-8000-0000000000d3';
 
+export const LINK_1 = '00000000-0000-7000-8000-0000000000d4';
+
+export function inspirationDto(overrides: Partial<InspirationLinkDto> = {}): InspirationLinkDto {
+  return {
+    id: LINK_1,
+    brandId: BRAND_ID,
+    url: 'https://www.instagram.com/p/AAA/',
+    host: 'www.instagram.com',
+    platform: 'instagram',
+    note: 'ชอบโทนสี',
+    status: 'new',
+    addedVia: 'page',
+    addedBy: { type: 'user', id: ALICE },
+    createdAt: '2026-12-02T03:00:00.000Z',
+    updatedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
 export function trendSignalDto(overrides: Partial<TrendSignalDto> = {}): TrendSignalDto {
   return {
     id: SIGNAL_1,
@@ -1135,6 +1155,26 @@ export function fakeGrowth(): GrowthPort & {
       answer('recordSignal', args, { signal: trendSignalDto(), created: port.created }),
     setSignalStatus: (...args) =>
       answer('setSignalStatus', args, trendSignalDto({ status: 'dismissed' })),
+    listInspiration: (...args) => answer('listInspiration', args, [inspirationDto()]),
+    addInspiration: (...args) =>
+      answer('addInspiration', args, {
+        added: [inspirationDto()],
+        duplicates: [],
+        restored: [],
+        rejected: [],
+      }),
+    learnInspiration: (...args) =>
+      answer(
+        'learnInspiration',
+        args,
+        inspirationDto({
+          status: 'learned',
+          learnedSummary: 'รีลเล็บมินิมอล',
+          learnedTakeaway: 'ใช้โทนนู้ด',
+        }),
+      ),
+    setInspirationStatus: (...args) =>
+      answer('setInspirationStatus', args, inspirationDto({ status: 'dismissed' })),
     scorecard: (...args) => answer('scorecard', args, scorecardDto()),
     listLessons: (...args) => answer('listLessons', args, [lessonDto()]),
     proposeLesson: (...args) => answer('proposeLesson', args, lessonDto()),

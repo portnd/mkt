@@ -49,6 +49,14 @@ describe('brandMenus', () => {
   it('opens a menu at the first page the member may see', () => {
     const results = brandMenus(BASE, [], ['growth.read']);
     expect(results).toEqual([
+      // The inspiration board needs only growth.read, so the content menu opens on it (ADR 0076).
+      {
+        id: 'content',
+        label: 'คอนเทนต์',
+        href: `${BASE}/inspiration`,
+        pages: [{ href: `${BASE}/inspiration`, label: 'แรงบันดาลใจ' }],
+        alsoUnder: [],
+      },
       {
         id: 'results',
         label: 'ผลลัพธ์',

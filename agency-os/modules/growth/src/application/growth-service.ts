@@ -1,5 +1,6 @@
 import type { Embedder } from '@agency-os/agent-runtime';
 import type { Clock, IdGenerator, TenantId } from '@agency-os/kernel';
+import { createInspiration, type Inspiration } from './inspiration.js';
 import { createLearning, type Learning } from './learning.js';
 import { createPlaybook, type Playbook } from './playbook.js';
 import type {
@@ -41,6 +42,7 @@ export interface TenantPage {
 }
 
 export type GrowthService = TrendOperations &
+  Inspiration &
   Playbook &
   Learning & {
     scorecard(ref: BrandRef, weeks: number): Promise<Result<GrowthScorecard, AppError>>;
@@ -76,6 +78,7 @@ export function createGrowthService(deps: GrowthServiceDependencies): GrowthServ
   });
   return {
     ...createTrendOperations(deps),
+    ...createInspiration(deps),
     ...createPlaybook(deps),
     ...createLearning(deps),
     scorecard: createScorecard(deps),

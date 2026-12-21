@@ -607,6 +607,28 @@ export async function setTrendStatusAction(
   );
 }
 
+export async function addInspirationAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await growth.addInspiration(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function setInspirationStatusAction(
+  tenantId: string,
+  brandId: string,
+  linkId: string,
+  status: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.setInspirationStatus(await requireApi('/'), tenantId, brandId, linkId, status),
+  );
+}
+
 export async function decideLessonAction(
   tenantId: string,
   brandId: string,

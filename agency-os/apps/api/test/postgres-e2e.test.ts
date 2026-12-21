@@ -2432,6 +2432,81 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       ]);
     });
 
+    it('keeps an inspiration board per brand: a client admin pastes links, Claude learns them, the viewer only reads (ADR 0076)', async () => {
+      const owner = await seed('agency_owner');
+      const base = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', base, { name: 'Inspo Brand' })).json<{
+        id: string;
+      }>().id;
+      const board = `${base}/${brandId}/growth/inspiration`;
+      const admin = await seedMember(owner.tenantId, 'client_admin');
+      const viewer = await seedMember(owner.tenantId, 'client_viewer');
+
+      const added = await call(admin.subject, 'POST', board, {
+        text: 'สรุปจาก Grok\n1. https://www.instagram.com/p/AAA/?igsh=1\n2) https://vm.tiktok.com/ZS1/ ซ้ำ https://instagram.com/p/AAA',
+        note: 'ชอบโทนสี',
+      });
+      expect(added.statusCode).toBe(200);
+      const first = added.json<{
+        added: { id: string; platform: string; addedVia: string; note: string }[];
+        duplicates: unknown[];
+      }>();
+      expect(first.added.map((link) => [link.platform, link.addedVia, link.note])).toEqual([
+        ['instagram', 'page', 'ชอบโทนสี'],
+        ['tiktok', 'page', 'ชอบโทนสี'],
+      ]);
+      const again = await call(admin.subject, 'POST', board, {
+        text: 'https://instagram.com/p/AAA/',
+      });
+      expect(again.json<{ duplicates: unknown[] }>().duplicates).toHaveLength(1);
+
+      expect(
+        (await call(viewer.subject, 'POST', board, { text: 'https://a.com/x' })).statusCode,
+      ).toBe(403);
+      expect(
+        (await call(viewer.subject, 'GET', board)).json<{ items: unknown[] }>().items,
+      ).toHaveLength(2);
+      expect((await call(admin.subject, 'POST', board, { text: 'no links here' })).statusCode).toBe(
+        400,
+      );
+      const leaking = await call(admin.subject, 'POST', board, {
+        text: 'https://example.com/leak',
+        note: 'ติดต่อ someone@example.com',
+      });
+      expect(leaking.json()).toMatchObject({ rejected: [{ reason: 'personal_data' }] });
+
+      const [link] = first.added;
+      const learned = await call(owner.subject, 'POST', `${board}/${link?.id ?? ''}/learned`, {
+        summary: 'รีลเล็บมินิมอลโทนนู้ด',
+        takeaway: 'ใช้โทนนู้ดกับมุมถ่ายใกล้',
+      });
+      expect(learned.json()).toMatchObject({ status: 'learned', learnedBy: { type: 'user' } });
+      const dismissed = await call(admin.subject, 'POST', `${board}/${link?.id ?? ''}/status`, {
+        status: 'dismissed',
+      });
+      expect(dismissed.json()).toMatchObject({
+        status: 'dismissed',
+        learnedSummary: 'รีลเล็บมินิมอลโทนนู้ด',
+      });
+      expect(
+        (await call(viewer.subject, 'GET', board)).json<{ items: unknown[] }>().items,
+      ).toHaveLength(1);
+
+      // Another tenant's brand never sees these links.
+      const other = await seed('agency_owner');
+      const otherBrand = (
+        await call(other.subject, 'POST', `/v1/tenants/${other.tenantId}/brands`, { name: 'Other' })
+      ).json<{ id: string }>().id;
+      const otherBoard = `/v1/tenants/${other.tenantId}/brands/${otherBrand}/growth/inspiration`;
+      expect(
+        (await call(other.subject, 'GET', otherBoard)).json<{ items: unknown[] }>().items,
+      ).toEqual([]);
+      // Through the owner's tenant the outsider is not a member, so the tenant itself is hidden.
+      expect((await call(other.subject, 'GET', board)).statusCode).toBe(404);
+      const viaOwnTenant = `/v1/tenants/${other.tenantId}/brands/${brandId}/growth/inspiration`;
+      expect((await call(other.subject, 'GET', viaOwnTenant)).statusCode).toBe(404);
+    });
+
     it('runs the growth loop: landing pages, a cited trend, a briefed item with its link, the scorecard and an unsupported lesson', async () => {
       const owner = await seed('agency_owner');
       const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;

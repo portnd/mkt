@@ -130,6 +130,7 @@ describe('loadMigrations', () => {
       'local_search_performance',
       'content_platform_metrics',
       'content_platform_metrics_validate',
+      'growth_inspiration_links',
     ]);
   });
 });

@@ -31,6 +31,10 @@ export type TrendRef = GrowthScorecard['stoppedWorking']['fadingTrends'][number]
 export type AbTest = GrowthScorecard['abTests'][number];
 export type FlaggedItem = GrowthScorecard['itemsOnFadingTrends'][number];
 export type Quality = GrowthScorecard['quality'];
+export type InspirationLink = Json<`${typeof G}/inspiration`, 'get', 200>['items'][number];
+export type InspirationStatus = InspirationLink['status'];
+export type InspirationPlatform = InspirationLink['platform'];
+export type InspirationAdded = Json<`${typeof G}/inspiration`, 'post', 200>;
 export type Lesson = Json<`${typeof G}/lessons`, 'get', 200>['items'][number];
 export type LessonStatus = Lesson['status'];
 export type GrowthSettings = Json<`${typeof G}/settings`, 'get', 200>;
@@ -65,6 +69,24 @@ export interface GrowthClient {
     signalId: string,
     status: TrendStatus,
   ) => Promise<TrendSignal>;
+  /** The inspiration board, newest first, dismissed links left out (ADR 0076). */
+  readonly listInspiration: (
+    tenantId: string,
+    brandId: string,
+  ) => Promise<readonly InspirationLink[]>;
+  /** Adds the addresses found in `text`, each with the one `note` when there is one. */
+  readonly addInspiration: (
+    tenantId: string,
+    brandId: string,
+    text: string,
+    note: string | undefined,
+  ) => Promise<InspirationAdded>;
+  readonly setInspirationStatus: (
+    tenantId: string,
+    brandId: string,
+    linkId: string,
+    status: 'new' | 'dismissed',
+  ) => Promise<InspirationLink>;
   readonly scorecard: (
     tenantId: string,
     brandId: string,
@@ -117,6 +139,30 @@ export function createGrowthClient(client: Client<paths>): GrowthClient {
       return unwrap(
         await client.POST(`${G}/trends/{signalId}/status`, {
           params: { path: { tenantId, brandId, signalId } },
+          body: { status },
+        }),
+      );
+    },
+    async listInspiration(tenantId, brandId) {
+      const page = unwrap(
+        await client.GET(`${G}/inspiration`, {
+          params: { ...brand(tenantId, brandId), query: { limit: PAGE_SIZE } },
+        }),
+      );
+      return page.items;
+    },
+    async addInspiration(tenantId, brandId, text, note) {
+      return unwrap(
+        await client.POST(`${G}/inspiration`, {
+          params: brand(tenantId, brandId),
+          body: { text, source: 'page', ...(note !== undefined && { note }) },
+        }),
+      );
+    },
+    async setInspirationStatus(tenantId, brandId, linkId, status) {
+      return unwrap(
+        await client.POST(`${G}/inspiration/{linkId}/status`, {
+          params: { path: { tenantId, brandId, linkId } },
           body: { status },
         }),
       );

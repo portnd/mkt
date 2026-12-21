@@ -2,6 +2,11 @@ import type { AuditEventInput, RecordedAuditEvent } from '@agency-os/audit';
 import type { AppError, JsonObject, Result, TenantId, UserId } from '@agency-os/kernel';
 import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
 import type { CampaignDay, ItemFacts, MetaDay } from '../domain/attribution.js';
+import type {
+  InspirationLink,
+  InspirationLinkId,
+  InspirationStatus,
+} from '../domain/inspiration.js';
 import type { Lesson, LessonId, LessonStatus } from '../domain/lesson.js';
 import type { RoundFacts } from '../domain/scorecard.js';
 import type { GrowthSettings } from '../domain/settings.js';
@@ -68,6 +73,32 @@ export interface TrendSignalStore {
   stateChanges(signalId: TrendSignalId, limit: number): Promise<TrendStateChange[]>;
 }
 
+export interface InspirationListQuery {
+  readonly status?: InspirationStatus | undefined;
+  readonly limit: number;
+}
+
+/** Inspiration links of the transaction's tenant (RLS); every method stays inside one brand. */
+export interface InspirationStore {
+  insert(link: InspirationLink): Promise<void>;
+  /** Replaces the status and what was learned; returns the row as stored. */
+  update(link: InspirationLink): Promise<InspirationLink>;
+  find(
+    brandId: BrandId,
+    id: InspirationLinkId,
+    forUpdate: boolean,
+  ): Promise<InspirationLink | undefined>;
+  findByKey(
+    brandId: BrandId,
+    urlKey: string,
+    forUpdate: boolean,
+  ): Promise<InspirationLink | undefined>;
+  /** Newest first; dismissed only when asked for by status. */
+  list(brandId: BrandId, query: InspirationListQuery): Promise<InspirationLink[]>;
+  /** Links waiting for Claude (status new). */
+  countWaiting(brandId: BrandId): Promise<number>;
+}
+
 export interface LessonStore {
   insert(lesson: Lesson): Promise<void>;
   update(lesson: Lesson): Promise<Lesson>;
@@ -110,6 +141,7 @@ export interface GrowthEffects {
 
 export interface GrowthTransaction {
   readonly signals: TrendSignalStore;
+  readonly inspiration: InspirationStore;
   readonly lessons: LessonStore;
   readonly settings: SettingsStore;
   readonly gate: LessonGate;

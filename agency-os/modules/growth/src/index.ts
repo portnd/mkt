@@ -98,3 +98,12 @@ export {
   createOwnedData,
   type BrandBrainReader,
 } from './infrastructure/sources.js';
+export {
+  MAX_INSPIRATION_PAGE,
+  type AddLinksInput,
+  type AddLinksOutcome,
+  type Inspiration,
+  type RejectedReason,
+} from './application/inspiration.js';
+export type { InspirationListQuery } from './application/ports.js';
+export type { InspirationLink, InspirationLinkId } from './domain/inspiration.js';

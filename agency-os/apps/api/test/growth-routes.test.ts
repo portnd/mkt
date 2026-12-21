@@ -4,6 +4,7 @@ import { ROLES, roleGrants, type Permission, type Role } from '../src/auth/permi
 import {
   ALICE,
   BRAND_ID,
+  LINK_1,
   createTestApi,
   nextTestsDto,
   winningExamplesDto,
@@ -110,6 +111,33 @@ const ROUTES: readonly RouteCase[] = [
     url: `${BASE}/lessons/${LESSON_1}/propose-retirement`,
     permission: 'growth.write',
   },
+  {
+    name: 'list inspiration',
+    method: 'GET',
+    url: `${BASE}/inspiration`,
+    permission: 'growth.read',
+  },
+  {
+    name: 'add inspiration',
+    method: 'POST',
+    url: `${BASE}/inspiration`,
+    permission: 'growth.write',
+    payload: { text: 'https://www.instagram.com/p/AAA/', note: 'ชอบโทนสี' },
+  },
+  {
+    name: 'learn inspiration',
+    method: 'POST',
+    url: `${BASE}/inspiration/${LINK_1}/learned`,
+    permission: 'growth.write',
+    payload: { summary: 'รีลเล็บมินิมอล', takeaway: 'ใช้โทนนู้ด' },
+  },
+  {
+    name: 'set inspiration status',
+    method: 'POST',
+    url: `${BASE}/inspiration/${LINK_1}/status`,
+    permission: 'growth.write',
+    payload: { status: 'dismissed' },
+  },
   { name: 'get settings', method: 'GET', url: `${BASE}/settings`, permission: 'growth.read' },
   {
     name: 'update settings',
@@ -151,6 +179,80 @@ describe('growth routes', () => {
   const asRole = (role: Role) => {
     api.world.roles.set(`${ALICE}:${TENANT_A}`, role);
   };
+
+  describe('inspiration board', () => {
+    it('hands the pasted links to the module as the signed-in user, from the page by default', async () => {
+      const response = await send({
+        method: 'POST',
+        url: `${BASE}/inspiration`,
+        payload: {
+          links: [{ url: 'https://vm.tiktok.com/ZS1/', note: 'สวย' }],
+          text: 'x https://a.com/1',
+        },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ added: [{ platform: 'instagram' }], rejected: [] });
+      expect(api.growthPort.calls).toEqual([
+        {
+          method: 'addInspiration',
+          args: [
+            SCOPE,
+            BRAND_ID,
+            {
+              links: [{ url: 'https://vm.tiktok.com/ZS1/', note: 'สวย' }],
+              text: 'x https://a.com/1',
+              source: 'page',
+            },
+          ],
+        },
+      ]);
+    });
+
+    it.each([
+      [{}, 'nothing given'],
+      [{ links: [] }, 'an empty list'],
+      [{ text: '   ' }, 'blank text'],
+      [{ text: 'https://a.com', source: 'inbox' }, 'a source the caller may not claim'],
+      [{ text: 'https://a.com', extra: 1 }, 'an unknown field'],
+      [{ links: Array.from({ length: 61 }, () => ({ url: 'https://a.com' })) }, 'too many links'],
+    ])('refuses %j (%s)', async (payload, _why) => {
+      const response = await send({ method: 'POST', url: `${BASE}/inspiration`, payload });
+      expect(response.statusCode).toBe(400);
+      expect(api.growthPort.calls).toHaveLength(0);
+    });
+
+    it('lists with a status filter and passes the module its errors', async () => {
+      const listed = await send({
+        method: 'GET',
+        url: `${BASE}/inspiration?status=learned&limit=5`,
+      });
+      expect(listed.json()).toMatchObject({ items: [{ id: LINK_1 }] });
+      expect(api.growthPort.calls[0]?.args).toEqual([
+        SCOPE,
+        BRAND_ID,
+        { status: 'learned', limit: 5 },
+      ]);
+      expect(
+        (await send({ method: 'GET', url: `${BASE}/inspiration?status=bogus` })).statusCode,
+      ).toBe(400);
+      api.growthPort.next = err(new AppError('NOT_FOUND', 'Inspiration link not found'));
+      const missing = await send({
+        method: 'POST',
+        url: `${BASE}/inspiration/${LINK_1}/status`,
+        payload: { status: 'dismissed' },
+      });
+      expect(missing.statusCode).toBe(404);
+    });
+
+    it('does not let the status route say a link was learned', async () => {
+      const response = await send({
+        method: 'POST',
+        url: `${BASE}/inspiration/${LINK_1}/status`,
+        payload: { status: 'learned' },
+      });
+      expect(response.statusCode).toBe(400);
+    });
+  });
 
   describe('authorization matrix (every role × every route)', () => {
     const cases = ROUTES.flatMap((route) =>

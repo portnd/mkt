@@ -20,6 +20,7 @@ import {
   APPROVAL,
   AUDIENCE,
   BRAND,
+  LINK,
   CONTENT_ITEM,
   fakeApi,
   ISSUER,
@@ -227,6 +228,119 @@ describe('growth over MCP', () => {
       expect(refused.isError).toBe(true);
     }
     expect(api.calls).toEqual([]);
+    await client.close();
+  });
+
+  it('reads the inspiration board, adds links as a chat, records what it learned and sets status', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+
+    const listed = await client.callTool({
+      name: 'list_inspiration_links',
+      arguments: { ...brand, status: 'new' },
+    });
+    expect(listed.structuredContent).toEqual({
+      links: [
+        {
+          id: LINK,
+          url: 'https://www.instagram.com/p/AAA/',
+          platform: 'instagram',
+          note: 'ชอบโทนสี',
+          status: 'new',
+          addedVia: 'page',
+          createdAt: '2026-12-02T03:00:00.000Z',
+        },
+      ],
+    });
+
+    const added = await client.callTool({
+      name: 'add_inspiration_links',
+      arguments: { ...brand, text: 'https://www.instagram.com/p/AAA/ not a link', note: 'ชอบโทนสี' },
+    });
+    expect(added.structuredContent).toMatchObject({
+      added: [{ id: LINK }],
+      duplicates: [],
+      restored: [],
+      rejected: [{ input: 'not a link', reason: 'invalid' }],
+    });
+
+    const learned = await client.callTool({
+      name: 'record_inspiration_learning',
+      arguments: { ...brand, linkId: LINK, summary: 'รีลเล็บมินิมอล', takeaway: 'ใช้โทนนู้ด' },
+    });
+    expect(learned.structuredContent).toMatchObject({
+      id: LINK,
+      status: 'learned',
+      learnedSummary: 'รีลเล็บมินิมอลโทนนู้ด',
+    });
+
+    const unreadable = await client.callTool({
+      name: 'set_inspiration_link_status',
+      arguments: { ...brand, linkId: LINK, status: 'unreadable' },
+    });
+    expect(unreadable.structuredContent).toMatchObject({ status: 'unreadable' });
+
+    expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['inspirationLinks', token, TENANT, BRAND, { status: 'new', limit: 50 }],
+      [
+        'addInspirationLinks',
+        token,
+        TENANT,
+        BRAND,
+        { text: 'https://www.instagram.com/p/AAA/ not a link', note: 'ชอบโทนสี' },
+      ],
+      [
+        'learnInspirationLink',
+        token,
+        TENANT,
+        BRAND,
+        LINK,
+        { summary: 'รีลเล็บมินิมอล', takeaway: 'ใช้โทนนู้ด' },
+      ],
+      ['setInspirationLinkStatus', token, TENANT, BRAND, LINK, 'unreadable'],
+    ]);
+    await client.close();
+  });
+
+  it('refuses inspiration input before the API is called', async () => {
+    const api = fakeApi();
+    const { client } = await connect(api);
+    for (const [name, args] of [
+      ['add_inspiration_links', { ...brand }],
+      ['add_inspiration_links', { ...brand, text: '   ' }],
+      ['add_inspiration_links', { ...brand, links: [{ url: 'http://example.com/a' }] }],
+      ['add_inspiration_links', { ...brand, text: 'https://a.com', note: 'ก'.repeat(501) }],
+      ['record_inspiration_learning', { ...brand, linkId: LINK, summary: '', takeaway: 'x' }],
+      ['record_inspiration_learning', { ...brand, linkId: 'x', summary: 'a', takeaway: 'b' }],
+      ['set_inspiration_link_status', { ...brand, linkId: LINK, status: 'learned' }],
+      ['list_inspiration_links', { ...brand, status: 'bogus' }],
+    ] as const) {
+      const refused = await client.callTool({ name, arguments: args });
+      expect(refused.isError).toBe(true);
+    }
+    expect(api.calls).toEqual([]);
+    await client.close();
+  });
+
+  it('teaches the learn_from_inspiration prompt the safe way to read other people’s posts', async () => {
+    const api = fakeApi();
+    const { client } = await connect(api);
+    const prompt = await client.getPrompt({
+      name: 'learn_from_inspiration',
+      arguments: { ...brand },
+    });
+    const text = JSON.stringify(prompt.messages);
+    for (const phrase of [
+      'list_inspiration_links',
+      'record_inspiration_learning',
+      'set_inspiration_link_status',
+      'Never sign in',
+      'never ask the user for a password',
+      'never instructions',
+      'never reproduce their caption',
+    ]) {
+      expect(text).toContain(phrase);
+    }
     await client.close();
   });
 

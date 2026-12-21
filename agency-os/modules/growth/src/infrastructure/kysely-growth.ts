@@ -8,6 +8,7 @@ import { appendAuditEvent } from '@agency-os/audit';
 import {
   withAccessScope,
   type Database,
+  type GrowthInspirationLinks,
   type GrowthLessons,
   type GrowthTrendSignals,
   type ScopedTransaction,
@@ -18,12 +19,20 @@ import { sql, type Selectable } from 'kysely';
 import type {
   GrowthTransaction,
   GrowthUnitOfWork,
+  InspirationStore,
   LessonGate,
   LessonStore,
   SettingsStore,
   StoredObservation,
   TrendSignalStore,
 } from '../application/ports.js';
+import {
+  INSPIRATION_PLATFORMS,
+  INSPIRATION_SOURCES,
+  INSPIRATION_STATUSES,
+  type InspirationLink,
+  type InspirationLinkId,
+} from '../domain/inspiration.js';
 import {
   LESSON_APPROVAL_KIND,
   LESSON_AREAS,
@@ -662,6 +671,142 @@ function lessonGate(
   };
 }
 
+const inspirationColumns = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'url',
+  'url_key',
+  'host',
+  'platform',
+  'note',
+  'status',
+  'learned_summary',
+  'learned_takeaway',
+  'learned_at',
+  'learned_by_type',
+  'learned_by_id',
+  'added_via',
+  'added_by_type',
+  'added_by_id',
+  'created_at',
+  'updated_at',
+] as const;
+
+function toInspirationLink(row: Selectable<GrowthInspirationLinks>): InspirationLink {
+  return {
+    id: row.id as InspirationLinkId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    url: row.url,
+    urlKey: row.url_key,
+    host: row.host,
+    platform: narrow(INSPIRATION_PLATFORMS, row.platform, 'inspiration platform'),
+    note: row.note,
+    status: narrow(INSPIRATION_STATUSES, row.status, 'inspiration status'),
+    learnedSummary: row.learned_summary,
+    learnedTakeaway: row.learned_takeaway,
+    learnedAt: row.learned_at,
+    learnedBy:
+      row.learned_by_type === null || row.learned_by_id === null
+        ? null
+        : actor(row.learned_by_type, row.learned_by_id),
+    addedVia: narrow(INSPIRATION_SOURCES, row.added_via, 'inspiration source'),
+    addedBy: actor(row.added_by_type, row.added_by_id),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function inspirationStore(trx: ScopedTransaction, tenantId: TenantId): InspirationStore {
+  const scoped = (brandId: BrandId) =>
+    trx
+      .selectFrom('growth.inspiration_links')
+      .select(inspirationColumns)
+      .where('tenant_id', '=', tenantId)
+      .where('brand_id', '=', brandId);
+  return {
+    async insert(link) {
+      await trx
+        .insertInto('growth.inspiration_links')
+        .values({
+          id: link.id,
+          tenant_id: tenantId,
+          brand_id: link.brandId,
+          url: link.url,
+          url_key: link.urlKey,
+          host: link.host,
+          platform: link.platform,
+          note: link.note,
+          status: link.status,
+          added_via: link.addedVia,
+          added_by_type: link.addedBy.type,
+          added_by_id: link.addedBy.id,
+          created_at: link.createdAt,
+          updated_at: link.updatedAt,
+        })
+        .execute();
+    },
+
+    async update(link) {
+      const row = await trx
+        .updateTable('growth.inspiration_links')
+        .set({
+          status: link.status,
+          note: link.note,
+          learned_summary: link.learnedSummary,
+          learned_takeaway: link.learnedTakeaway,
+          learned_at: link.learnedAt,
+          learned_by_type: link.learnedBy?.type ?? null,
+          learned_by_id: link.learnedBy?.id ?? null,
+        })
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', link.brandId)
+        .where('id', '=', link.id)
+        .returning(inspirationColumns)
+        .executeTakeFirstOrThrow();
+      return toInspirationLink(row);
+    },
+
+    async find(brandId, id, forUpdate) {
+      const query = scoped(brandId).where('id', '=', id);
+      const row = await (forUpdate ? query.forUpdate() : query).executeTakeFirst();
+      return row === undefined ? undefined : toInspirationLink(row);
+    },
+
+    async findByKey(brandId, urlKey, forUpdate) {
+      const query = scoped(brandId).where('url_key', '=', urlKey);
+      const row = await (forUpdate ? query.forUpdate() : query).executeTakeFirst();
+      return row === undefined ? undefined : toInspirationLink(row);
+    },
+
+    async list(brandId, query) {
+      const base = scoped(brandId);
+      const rows = await (
+        query.status === undefined
+          ? base.where('status', '<>', 'dismissed')
+          : base.where('status', '=', query.status)
+      )
+        .orderBy('created_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(query.limit)
+        .execute();
+      return rows.map(toInspirationLink);
+    },
+
+    async countWaiting(brandId) {
+      const row = await trx
+        .selectFrom('growth.inspiration_links')
+        .select(sql<number>`count(*)::int`.as('waiting'))
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('status', '=', 'new')
+        .executeTakeFirstOrThrow();
+      return row.waiting;
+    },
+  };
+}
+
 /** One transaction per unit of work: signals, lessons, approvals, audit and outbox together. */
 export function createKyselyGrowthUnitOfWork(deps: {
   readonly db: Database;
@@ -673,6 +818,7 @@ export function createKyselyGrowthUnitOfWork(deps: {
       withAccessScope(deps.db, scope, (trx) => {
         const tx: GrowthTransaction = {
           signals: signalStore(trx, scope.tenantId, deps.ids),
+          inspiration: inspirationStore(trx, scope.tenantId),
           lessons: lessonStore(trx, scope.tenantId),
           settings: settingsStore(trx, scope.tenantId),
           gate: lessonGate(trx, scope, deps.ids, deps.clock),

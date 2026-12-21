@@ -11540,6 +11540,401 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The brand's inspiration board: links people pasted for Claude to learn from
+     * @description Newest first. Without `status`, links put aside (dismissed) are left out. `new` links wait for Claude to read them; `learned` ones carry what Claude took from the page.
+     */
+    get: {
+      parameters: {
+        query?: {
+          limit?: number;
+          status?: 'new' | 'learned' | 'unreadable' | 'dismissed';
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                addedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                addedVia: 'page' | 'chat' | 'inbox';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                host: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                learnedAt?: string;
+                learnedBy?: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                learnedSummary?: string;
+                learnedTakeaway?: string;
+                note?: string;
+                /** @enum {string} */
+                platform:
+                  'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'pinterest' | 'lemon8' | 'web';
+                /** @enum {string} */
+                status: 'new' | 'learned' | 'unreadable' | 'dismissed';
+                /** Format: date-time */
+                updatedAt: string;
+                url: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Add public links to the inspiration board
+     * @description Paste a list, a summary a chat bot wrote, or give the links one by one: every https address is taken once (the same post shared twice is one link), at most 30 per request. A note is one short line of the person's words; text holding an email, phone, ID or LINE ID is refused for that link. Links already on the board are reported as duplicates, and ones put aside before come back. Nothing is fetched by the server: Claude opens the public page later.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            links?: {
+              note?: string;
+              url: string;
+            }[];
+            note?: string;
+            /**
+             * @default page
+             * @enum {string}
+             */
+            source?: 'page' | 'chat';
+            text?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              added: {
+                addedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                addedVia: 'page' | 'chat' | 'inbox';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                host: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                learnedAt?: string;
+                learnedBy?: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                learnedSummary?: string;
+                learnedTakeaway?: string;
+                note?: string;
+                /** @enum {string} */
+                platform:
+                  'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'pinterest' | 'lemon8' | 'web';
+                /** @enum {string} */
+                status: 'new' | 'learned' | 'unreadable' | 'dismissed';
+                /** Format: date-time */
+                updatedAt: string;
+                url: string;
+              }[];
+              duplicates: {
+                addedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                addedVia: 'page' | 'chat' | 'inbox';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                host: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                learnedAt?: string;
+                learnedBy?: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                learnedSummary?: string;
+                learnedTakeaway?: string;
+                note?: string;
+                /** @enum {string} */
+                platform:
+                  'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'pinterest' | 'lemon8' | 'web';
+                /** @enum {string} */
+                status: 'new' | 'learned' | 'unreadable' | 'dismissed';
+                /** Format: date-time */
+                updatedAt: string;
+                url: string;
+              }[];
+              rejected: {
+                input: string;
+                reason: string;
+              }[];
+              restored: {
+                addedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** @enum {string} */
+                addedVia: 'page' | 'chat' | 'inbox';
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                createdAt: string;
+                host: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                learnedAt?: string;
+                learnedBy?: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                learnedSummary?: string;
+                learnedTakeaway?: string;
+                note?: string;
+                /** @enum {string} */
+                platform:
+                  'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'pinterest' | 'lemon8' | 'web';
+                /** @enum {string} */
+                status: 'new' | 'learned' | 'unreadable' | 'dismissed';
+                /** Format: date-time */
+                updatedAt: string;
+                url: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/{linkId}/learned': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record what Claude learned from a link
+     * @description Claude opened the public page: `summary` says what it is, `takeaway` how the brand can use it. Text only; text holding personal data is refused. 409 when the link is already learned or put aside.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          linkId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            summary: string;
+            takeaway: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              addedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** @enum {string} */
+              addedVia: 'page' | 'chat' | 'inbox';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              host: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              learnedAt?: string;
+              learnedBy?: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              learnedSummary?: string;
+              learnedTakeaway?: string;
+              note?: string;
+              /** @enum {string} */
+              platform:
+                'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'pinterest' | 'lemon8' | 'web';
+              /** @enum {string} */
+              status: 'new' | 'learned' | 'unreadable' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+              url: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/{linkId}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Put a link aside, mark it unreadable, or bring it back
+     * @description `unreadable` says the page could not be opened without signing in. A link that was learned and is brought back is learned again, never lost.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          linkId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            /** @enum {string} */
+            status: 'new' | 'unreadable' | 'dismissed';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              addedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** @enum {string} */
+              addedVia: 'page' | 'chat' | 'inbox';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              createdAt: string;
+              host: string;
+              /** Format: uuid */
+              id: string;
+              /** Format: date-time */
+              learnedAt?: string;
+              learnedBy?: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              learnedSummary?: string;
+              learnedTakeaway?: string;
+              note?: string;
+              /** @enum {string} */
+              platform:
+                'instagram' | 'tiktok' | 'facebook' | 'youtube' | 'pinterest' | 'lemon8' | 'web';
+              /** @enum {string} */
+              status: 'new' | 'learned' | 'unreadable' | 'dismissed';
+              /** Format: date-time */
+              updatedAt: string;
+              url: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/growth/lessons': {
     parameters: {
       query?: never;

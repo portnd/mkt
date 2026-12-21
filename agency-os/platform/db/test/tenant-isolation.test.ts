@@ -493,6 +493,7 @@ describe('structural guarantees (every table)', () => {
       'feedback.gap_documents',
       'feedback.gap_topics',
       'feedback.questions',
+      'growth.inspiration_links',
       'growth.lessons',
       'growth.settings',
       'growth.trend_observations',
@@ -1203,6 +1204,11 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, 'system', 'seed')`,
           [tenant.tenantId, brandId],
         );
+        await client.query(
+          `INSERT INTO growth.inspiration_links (id, tenant_id, brand_id, url, url_key, host, platform, added_via, added_by_type, added_by_id)
+           VALUES ($1, $2, $3, 'https://www.instagram.com/p/AAA/', 'instagram.com/p/aaa', 'www.instagram.com', 'instagram', 'page', 'system', 'seed')`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
         const signalId = uuidV7Generator.next();
         await client.query(
           `INSERT INTO growth.trend_signals (id, tenant_id, brand_id, source_type, topic, topic_key, summary, state, momentum, peak_momentum, state_changed_at, first_observed_on, last_observed_on, created_by_type, created_by_id)
@@ -1339,6 +1345,7 @@ describe('behavioural guarantees', () => {
     'feedback.gap_documents',
     'feedback.gap_topics',
     'feedback.questions',
+    'growth.inspiration_links',
     'growth.lessons',
     'growth.settings',
     'growth.trend_observations',
@@ -1613,6 +1620,7 @@ describe('behavioural guarantees', () => {
     ['UPDATE content.publications SET item_id = item_id'],
     // Signals are dismissed and lessons retired, never deleted; history is append-only (0026).
     ['DELETE FROM growth.trend_signals'],
+    ['DELETE FROM growth.inspiration_links'],
     ['DELETE FROM growth.trend_observations'],
     ['DELETE FROM growth.lessons'],
     ['DELETE FROM growth.settings'],

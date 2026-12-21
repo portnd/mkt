@@ -194,6 +194,23 @@ export const TREND_SIGNAL = {
   updatedAt: '2026-12-02T03:00:00.000Z',
 };
 
+export const LINK = '01938f3e-0000-7000-8000-0000000000b9';
+
+/** An inspiration link as the API returns it: pasted from the page, waiting for Claude. */
+export const INSPIRATION_LINK = {
+  id: LINK,
+  brandId: BRAND,
+  url: 'https://www.instagram.com/p/AAA/',
+  host: 'www.instagram.com',
+  platform: 'instagram',
+  note: 'ชอบโทนสี',
+  status: 'new',
+  addedVia: 'page',
+  addedBy: { type: 'user', id: 'user-1' },
+  createdAt: '2026-12-02T03:00:00.000Z',
+  updatedAt: '2026-12-02T03:00:00.000Z',
+};
+
 const EVALUATION = {
   outcome: 'holds',
   from: '2026-11-01',
@@ -1431,6 +1448,23 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     trends: (...args) => record('trends', args, [TREND_SIGNAL]),
     recordTrendSignal: (...args) =>
       record('recordTrendSignal', args, { signal: TREND_SIGNAL, created: true }),
+    inspirationLinks: (...args) => record('inspirationLinks', args, [INSPIRATION_LINK]),
+    addInspirationLinks: (...args) =>
+      record('addInspirationLinks', args, {
+        added: [INSPIRATION_LINK],
+        duplicates: [],
+        restored: [],
+        rejected: [{ input: 'not a link', reason: 'invalid' }],
+      }),
+    learnInspirationLink: (...args) =>
+      record('learnInspirationLink', args, {
+        ...INSPIRATION_LINK,
+        status: 'learned',
+        learnedSummary: 'รีลเล็บมินิมอลโทนนู้ด',
+        learnedTakeaway: 'ใช้โทนนู้ดกับมุมถ่ายใกล้',
+      }),
+    setInspirationLinkStatus: (...args) =>
+      record('setInspirationLinkStatus', args, { ...INSPIRATION_LINK, status: 'unreadable' }),
     growthScorecard: (...args) => record('growthScorecard', args, SCORECARD),
     lessons: (...args) =>
       record('lessons', args, [
