@@ -1,12 +1,14 @@
 import type { Secret } from '@agency-os/config';
 import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import type { Actor, BrandId, ContentItemId } from '../domain/content-item.js';
+import type { PlatformMetrics } from '../domain/post-insights.js';
 import type {
   ChannelAccount,
   ChannelAccountId,
   PostingChannel,
   PostingError,
   PostingFailure,
+  PostKind,
   PostPlan,
   PreparedPost,
   Publication,
@@ -68,6 +70,11 @@ export interface PublishingStore {
   due(now: Date, limit: number): Promise<{ brandId: BrandId; itemId: ContentItemId }[]>;
   /** Posts of the brand that wait for a person, newest first. */
   problems(brandId: BrandId, limit: number): Promise<PublicationProblem[]>;
+  /**
+   * Posts that went out between `from` and `to`, on accounts that are active, oldest first: the
+   * ones the worker reads numbers for (ADR 0075).
+   */
+  publishedBetween(from: Date, to: Date, limit: number): Promise<PublishedPost[]>;
 }
 
 /** Opens an account's token; only the worker can (ADR 0028 §4). */
@@ -107,6 +114,38 @@ export interface ChannelPublisher {
 /** Tenants with auto-posting on (the worker's scheduler role), by id. */
 export interface PostingTenantDirectory {
   withAutoPosting(page: {
+    readonly after?: TenantId | undefined;
+    readonly limit: number;
+  }): Promise<TenantId[]>;
+}
+
+/** A post that is out and that the worker reads the platform's numbers for (ADR 0075). */
+export interface PublishedPost {
+  readonly brandId: BrandId;
+  readonly itemId: ContentItemId;
+  readonly account: StoredChannelAccount;
+  readonly kind: PostKind;
+  readonly externalId: string;
+  readonly sentAt: Date;
+  /** When the numbers were last read; null when never. */
+  readonly collectedAt: Date | null;
+}
+
+/** Reads what the platform reports for a post that is out. */
+export interface PostInsightsReader {
+  /**
+   * The post's numbers, or why they cannot be read: `retry` for a refusal a person may fix (a
+   * token or a permission) or a platform that did not answer, `stop` for a post that has none.
+   */
+  read(
+    target: PostTarget,
+    post: { readonly kind: PostKind; readonly externalId: string },
+  ): Promise<Result<PlatformMetrics, PostingFailure>>;
+}
+
+/** Tenants with a post out lately (the worker's scheduler role), by id. */
+export interface InsightsTenantDirectory {
+  withRecentPosts(page: {
     readonly after?: TenantId | undefined;
     readonly limit: number;
   }): Promise<TenantId[]>;

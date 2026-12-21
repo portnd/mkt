@@ -20,6 +20,7 @@ import {
 import type {
   ChannelCredentials,
   ChannelTokenReader,
+  InsightsTenantDirectory,
   PostingTenantDirectory,
   PublishingStore,
   StoredChannelAccount,
@@ -262,6 +263,51 @@ export function publishingStore(trx: ScopedTransaction, tenantId: TenantId): Pub
         .execute();
     },
 
+    async publishedBetween(from, to, limit) {
+      const rows = await trx
+        .selectFrom('content.publications as p')
+        .innerJoin('content.channel_accounts as a', (join) =>
+          join.onRef('a.tenant_id', '=', 'p.tenant_id').onRef('a.id', '=', 'p.account_id'),
+        )
+        .leftJoin('content.item_metrics as m', (join) =>
+          join.onRef('m.tenant_id', '=', 'p.tenant_id').onRef('m.item_id', '=', 'p.item_id'),
+        )
+        .select([
+          'p.brand_id as brand_id',
+          'p.item_id as item_id',
+          'p.prepared as prepared',
+          'p.external_id as post_external_id',
+          'p.sent_at as sent_at',
+          'm.collected_at as collected_at',
+          ...ACCOUNT_COLUMNS.map((column) => `a.${column}` as const),
+        ])
+        .where('p.tenant_id', '=', tenantId)
+        .where('p.status', '=', 'published')
+        .where('p.sent_at', '>=', from)
+        .where('p.sent_at', '<=', to)
+        .where('p.external_id', 'is not', null)
+        .where('a.status', '=', 'active')
+        .orderBy('p.sent_at')
+        .orderBy('p.id')
+        .limit(limit)
+        .execute();
+      return rows.flatMap((row) => {
+        const prepared = toPrepared(row.prepared);
+        if (row.post_external_id === null || row.sent_at === null || prepared === null) return [];
+        return [
+          {
+            brandId: row.brand_id as BrandId,
+            itemId: row.item_id as ContentItemId,
+            account: toAccount(row),
+            kind: prepared.kind,
+            externalId: row.post_external_id,
+            sentAt: row.sent_at,
+            collectedAt: row.collected_at,
+          },
+        ];
+      });
+    },
+
     async due(now, limit) {
       const rows = await trx
         .selectFrom('content.items as i')
@@ -408,6 +454,28 @@ export function createChannelTokenReader(deps: {
           (credential) => credential.secret,
         ),
       );
+    },
+  };
+}
+
+/** Tenants with a post out in the last 15 days, as the scheduler role sees them (ADR 0075). */
+export function createInsightsTenantDirectory(
+  scheduler: Database,
+  clock: Clock,
+): InsightsTenantDirectory {
+  return {
+    async withRecentPosts(page) {
+      const since = new Date(clock.now().getTime() - 15 * 24 * 3_600_000);
+      let query = scheduler
+        .selectFrom('content.publications')
+        .select('tenant_id')
+        .distinct()
+        .where('status', '=', 'published')
+        .where('sent_at', '>=', since)
+        .orderBy('tenant_id')
+        .limit(page.limit);
+      if (page.after !== undefined) query = query.where('tenant_id', '>', page.after);
+      return (await query.execute()).map((row) => row.tenant_id as TenantId);
     },
   };
 }

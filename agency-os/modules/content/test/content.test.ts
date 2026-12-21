@@ -730,6 +730,8 @@ describe('content (PostgreSQL)', () => {
         engagements: 20,
         linkClicks: 4,
         bookings: 1,
+        saves: 0,
+        shares: 0,
       },
       {
         format: 'reel_script',
@@ -740,6 +742,8 @@ describe('content (PostgreSQL)', () => {
         engagements: 400,
         linkClicks: 30,
         bookings: 3,
+        saves: 0,
+        shares: 0,
       },
     ]);
     expect(

@@ -243,6 +243,8 @@ describe('ContentSummaryTable', () => {
             engagements: 400,
             linkClicks: 30,
             bookings: 3,
+            saves: 55,
+            shares: 8,
           },
         ]}
       />,
@@ -250,6 +252,7 @@ describe('ContentSummaryTable', () => {
     const row = screen.getAllByRole('row')[1];
     expect(row?.textContent).toContain('สคริปต์ Reel / คลิปสั้น');
     expect(row?.textContent).toContain('TikTok');
+    expect(row?.textContent).toContain('55');
     expect(row?.textContent).toContain('8.0%');
   });
 

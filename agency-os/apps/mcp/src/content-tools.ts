@@ -521,7 +521,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Record content results',
       description:
-        "Records a published item's results as read off the platform's own insights, credited to you; it replaces what was recorded. Whole numbers: reach, engagements (likes, comments, shares, saves), link clicks and bookings the team attributes to the item. Only for published items.",
+        "Records a published item's results as read off the platform's own insights, credited to you; it replaces what was recorded. The server also reads reach, engagements, saves and shares itself for posts it published, so use this for posts made by hand and for link clicks and bookings. Whole numbers: reach, engagements (likes, comments, shares, saves), link clicks and bookings the team attributes to the item. Only for published items.",
       inputSchema: {
         tenantId,
         brandId,
@@ -536,6 +536,8 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
         engagements: z.number(),
         linkClicks: z.number(),
         bookings: z.number(),
+        saves: z.number(),
+        shares: z.number(),
         recordedAt: z.string(),
       },
       annotations: ADDS_IDEMPOTENT,
@@ -549,7 +551,7 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
     {
       title: 'Get content results',
       description:
-        'Results per format and channel for items published between two Bangkok dates (both included, at most 366 days): items published, items with recorded results, and the summed reach, engagements, link clicks and attributed bookings. Use it to plan what to make more of.',
+        'Results per format and channel for items published between two Bangkok dates (both included, at most 366 days): items published, items with recorded results, and the summed reach, engagements, saves, shares, link clicks and attributed bookings. Saves and shares are read from Facebook and Instagram by the server once a day for two weeks after a post goes out, so they say best which posts landed; weigh them over reach. Use it to plan what to make more of.',
       inputSchema: {
         tenantId,
         brandId,
@@ -567,6 +569,8 @@ export function registerContentTools(server: McpServer, api: AgencyApi, token: s
             engagements: z.number(),
             linkClicks: z.number(),
             bookings: z.number(),
+            saves: z.number(),
+            shares: z.number(),
           }),
         ),
       },

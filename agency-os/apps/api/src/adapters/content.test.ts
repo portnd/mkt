@@ -71,6 +71,10 @@ const METRICS: RecordedMetrics = {
   engagements: 2,
   linkClicks: 1,
   bookings: 0,
+  saves: 4,
+  shares: 1,
+  source: 'platform',
+  collectedAt: AT,
   recordedAt: AT,
   recordedBy: { type: 'user', id: MEMBER_ID },
 };

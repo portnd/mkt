@@ -1379,6 +1379,12 @@ export interface ContentMetricsDto {
 }
 
 export interface RecordedMetricsDto extends ContentMetricsDto {
+  /** Read from the platform by the worker (ADR 0075); 0 until it has read the post. */
+  readonly saves: number;
+  readonly shares: number;
+  /** Who last wrote reach and engagements. */
+  readonly source: 'manual' | 'platform';
+  readonly collectedAt: string | null;
   readonly recordedAt: string;
   readonly recordedBy: ActorDto;
 }
@@ -1399,6 +1405,8 @@ export interface ContentSummaryRowDto extends ContentMetricsDto {
   readonly channel: ContentChannel;
   readonly published: number;
   readonly measured: number;
+  readonly saves: number;
+  readonly shares: number;
 }
 
 /** Fields of a content item as the HTTP body carries them (already schema-checked). */

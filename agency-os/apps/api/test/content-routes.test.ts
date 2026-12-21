@@ -423,6 +423,8 @@ describe('content routes', () => {
           engagements: 80,
           linkClicks: 9,
           bookings: 1,
+          saves: 40,
+          shares: 5,
         },
       ],
     });

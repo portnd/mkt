@@ -427,6 +427,8 @@ export function ContentSummaryTable({
               <th className="py-2 pr-4 text-right">การเข้าถึง</th>
               <th className="py-2 pr-4 text-right">การมีส่วนร่วม</th>
               <th className="py-2 pr-4 text-right">อัตรามีส่วนร่วม</th>
+              <th className="py-2 pr-4 text-right">เซฟ</th>
+              <th className="py-2 pr-4 text-right">แชร์</th>
               <th className="py-2 pr-4 text-right">คลิกลิงก์</th>
               <th className="py-2 text-right">การจอง</th>
             </tr>
@@ -441,6 +443,8 @@ export function ContentSummaryTable({
                 <td className="py-2 pr-4 text-right">{formatNumber(row.reach)}</td>
                 <td className="py-2 pr-4 text-right">{formatNumber(row.engagements)}</td>
                 <td className="py-2 pr-4 text-right">{engagementRate(row)}</td>
+                <td className="py-2 pr-4 text-right">{formatNumber(row.saves)}</td>
+                <td className="py-2 pr-4 text-right">{formatNumber(row.shares)}</td>
                 <td className="py-2 pr-4 text-right">{formatNumber(row.linkClicks)}</td>
                 <td className="py-2 text-right">{formatNumber(row.bookings)}</td>
               </tr>

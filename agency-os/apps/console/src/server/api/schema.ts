@@ -4809,6 +4809,7 @@ export type paths = {
               mediaNotes?: string;
               metrics?: {
                 bookings: number;
+                collectedAt: string | null;
                 engagements: number;
                 linkClicks: number;
                 reach: number;
@@ -4819,6 +4820,10 @@ export type paths = {
                   /** @enum {string} */
                   type: 'user' | 'agent' | 'system';
                 };
+                saves: number;
+                shares: number;
+                /** @enum {string} */
+                source: 'manual' | 'platform';
               };
               /** Format: uuid */
               personaId?: string;
@@ -6147,6 +6152,7 @@ export type paths = {
           content: {
             'application/json': {
               bookings: number;
+              collectedAt: string | null;
               engagements: number;
               linkClicks: number;
               reach: number;
@@ -6157,6 +6163,10 @@ export type paths = {
                 /** @enum {string} */
                 type: 'user' | 'agent' | 'system';
               };
+              saves: number;
+              shares: number;
+              /** @enum {string} */
+              source: 'manual' | 'platform';
             };
           };
         };
@@ -8841,6 +8851,8 @@ export type paths = {
                 measured: number;
                 published: number;
                 reach: number;
+                saves: number;
+                shares: number;
               }[];
             };
           };

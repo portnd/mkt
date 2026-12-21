@@ -383,6 +383,8 @@ const contentMetricsSchema = z.object({
   engagements: count,
   linkClicks: count,
   bookings: count,
+  saves: count,
+  shares: count,
   recordedAt: z.string(),
 });
 const contentSummarySchema = z.object({
@@ -396,6 +398,8 @@ const contentSummarySchema = z.object({
       engagements: count,
       linkClicks: count,
       bookings: count,
+      saves: count,
+      shares: count,
     }),
   ),
 });

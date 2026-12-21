@@ -49,6 +49,9 @@ export interface MetricsSummaryRow extends ContentMetrics {
   readonly published: number;
   /** Of those, items with recorded results (the totals cover these). */
   readonly measured: number;
+  /** Saves and shares the platform reported (ADR 0075); 0 for posts it was never read for. */
+  readonly saves: number;
+  readonly shares: number;
 }
 
 export interface SummaryWindow {

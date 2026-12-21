@@ -22,6 +22,7 @@ import type { WorkshopFileStore } from './workshop-ports.js';
 import type { BrandModelFacts } from '@agency-os/onboarding/contract';
 import type { GuardrailRules } from '../domain/guardrails.js';
 import type { ContentMetrics, MetricsSummaryRow, SummaryWindow } from '../domain/metrics.js';
+import type { MetricSource, PlatformMetrics } from '../domain/post-insights.js';
 
 export interface BrandRef {
   readonly tenantId: TenantId;
@@ -41,6 +42,13 @@ export interface ItemListQuery {
 }
 
 export interface RecordedMetrics extends ContentMetrics {
+  /** Saves and shares, read from the platform; 0 until the worker has read the post. */
+  readonly saves: number;
+  readonly shares: number;
+  /** Who last wrote reach and engagements. */
+  readonly source: MetricSource;
+  /** When the worker last read the platform's numbers; null when it never has. */
+  readonly collectedAt: Date | null;
   readonly recordedAt: Date;
   readonly recordedBy: Actor;
 }
@@ -73,6 +81,17 @@ export interface MetricsStore {
     brandId: BrandId,
     itemId: ContentItemId,
     metrics: ContentMetrics,
+    by: Actor,
+  ): Promise<RecordedMetrics>;
+  /**
+   * Writes the numbers the platform reported for the item's post and when they were read (ADR
+   * 0075). Link clicks and bookings, which the platform does not report, are left as recorded.
+   */
+  recordPlatform(
+    brandId: BrandId,
+    itemId: ContentItemId,
+    metrics: PlatformMetrics,
+    collectedAt: Date,
     by: Actor,
   ): Promise<RecordedMetrics>;
   find(brandId: BrandId, itemId: ContentItemId): Promise<RecordedMetrics | undefined>;

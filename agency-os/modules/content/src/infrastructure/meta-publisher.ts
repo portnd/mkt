@@ -9,15 +9,23 @@ import type {
   ReachablePage,
 } from '../application/publishing-ports.js';
 import type { MediaAsset } from '../domain/media.js';
-import type { PostingError, PostingFailure, PostPlan } from '../domain/publishing.js';
+import type { PostingFailure, PostPlan } from '../domain/publishing.js';
+import {
+  bearer,
+  failure,
+  GRAPH,
+  graphClient,
+  noAnswer,
+  PUBLISHING_GRAPH_VERSION,
+  type Answer,
+  type Phase,
+} from './meta-graph.js';
 
-/** The Graph API version the calls below were checked against on 2026-12-17 (ADR 0053). */
-export const PUBLISHING_GRAPH_VERSION = 'v27.0';
-const GRAPH = 'https://graph.facebook.com';
+export { PUBLISHING_GRAPH_VERSION } from './meta-graph.js';
+
 const UPLOAD = 'https://rupload.facebook.com';
 const MAX_PAGE_LISTS = 5;
 
-const errorBody = z.object({ error: z.object({ code: z.number() }) });
 const idBody = z.object({ id: z.string().regex(/^[0-9_]{1,200}$/) });
 const pagesBody = z.object({
   data: z.array(
@@ -34,67 +42,6 @@ const pagesBody = z.object({
     .object({ next: z.string().optional(), cursors: z.object({ after: z.string() }).optional() })
     .optional(),
 });
-
-/** Meta's codes for too many calls, per app, user, account or Page. */
-const THROTTLED = new Set([4, 17, 32, 341, 613, 80_001, 80_002]);
-/** Meta's own "something went wrong, try again": the call may have gone through. */
-const UNCERTAIN = new Set([1, 2]);
-
-/** Whether a call that fails without a clear answer may already have made the post public. */
-type Phase = 'before' | 'publishing';
-
-function failure(outcome: PostingFailure['outcome'], error: PostingError): PostingFailure {
-  return { outcome, error };
-}
-
-const noAnswer = (phase: Phase): PostingFailure =>
-  phase === 'publishing' ? failure('unknown', 'unknown_outcome') : failure('retry', 'unreachable');
-
-function refusal(status: number, code: number | undefined, phase: Phase): PostingFailure {
-  if (code === 190 || status === 401) return failure('retry', 'token_refused');
-  if (code !== undefined && (code === 10 || (code >= 200 && code < 300))) {
-    return failure('retry', 'permission_missing');
-  }
-  if (status === 429 || (code !== undefined && THROTTLED.has(code))) {
-    return failure('retry', 'rate_limited');
-  }
-  // "Duplicate post": an earlier try may be the one that is out.
-  if (code === 506) return failure('unknown', 'possible_duplicate');
-  if (status >= 500 || (code !== undefined && UNCERTAIN.has(code))) return noAnswer(phase);
-  return failure('stop', 'rejected');
-}
-
-type Answer = Result<unknown, PostingFailure>;
-
-/** The tokens travel in a header, never in an address, so no access log can hold one. */
-function graphClient(options: { readonly fetch?: typeof fetch | undefined }) {
-  const send = options.fetch ?? fetch;
-  return async (
-    url: string,
-    init: RequestInit & { readonly timeoutMs?: number },
-    phase: Phase,
-  ): Promise<Answer> => {
-    const { timeoutMs = 60_000, ...request } = init;
-    let response: Response;
-    let body: unknown;
-    try {
-      response = await send(url, {
-        ...request,
-        redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      body = await response.json().catch(() => undefined);
-    } catch {
-      return err(noAnswer(phase));
-    }
-    if (response.ok) return body === undefined ? err(noAnswer(phase)) : ok(body);
-    const parsed = errorBody.safeParse(body);
-    const code = parsed.success ? parsed.data.error.code : undefined;
-    return err(refusal(response.status, code, phase));
-  };
-}
-
-const bearer = (token: Secret) => ({ authorization: `Bearer ${token.reveal()}` });
 
 /**
  * The Pages a token reaches, through `/me/accounts`: the documented way to a Page's own token.

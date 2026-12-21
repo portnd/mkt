@@ -57,6 +57,7 @@ import {
   type GuardrailFinding,
 } from '../domain/guardrails.js';
 import type { MediaAssetId } from '../domain/media.js';
+import { METRIC_SOURCES } from '../domain/post-insights.js';
 
 type Row = Selectable<ContentItems>;
 
@@ -344,6 +345,10 @@ const METRIC_COLUMNS = [
   'engagements',
   'link_clicks',
   'bookings',
+  'saves',
+  'shares',
+  'source',
+  'collected_at',
   'recorded_by_type',
   'recorded_by_id',
   'updated_at',
@@ -357,6 +362,10 @@ function toRecordedMetrics(row: {
   engagements: string;
   link_clicks: string;
   bookings: string;
+  saves: string;
+  shares: string;
+  source: string;
+  collected_at: Date | null;
   recorded_by_type: string;
   recorded_by_id: string;
   updated_at: Date;
@@ -366,6 +375,10 @@ function toRecordedMetrics(row: {
     engagements: count(row.engagements),
     linkClicks: count(row.link_clicks),
     bookings: count(row.bookings),
+    saves: count(row.saves),
+    shares: count(row.shares),
+    source: narrow(METRIC_SOURCES, row.source, 'metric source'),
+    collectedAt: row.collected_at,
     recordedAt: row.updated_at,
     recordedBy: actor(row.recorded_by_type, row.recorded_by_id),
   };
@@ -379,12 +392,39 @@ function metricsStore(trx: ScopedTransaction, tenantId: TenantId): MetricsStore 
         engagements: metrics.engagements,
         link_clicks: metrics.linkClicks,
         bookings: metrics.bookings,
+        source: 'manual',
         recorded_by_type: by.type,
         recorded_by_id: by.id,
       };
       const row = await trx
         .insertInto('content.item_metrics')
         .values({ tenant_id: tenantId, item_id: itemId, ...values })
+        .onConflict((conflict) => conflict.columns(['tenant_id', 'item_id']).doUpdateSet(values))
+        .returning(METRIC_COLUMNS)
+        .executeTakeFirstOrThrow();
+      return toRecordedMetrics(row);
+    },
+
+    async recordPlatform(_brandId, itemId, metrics, collectedAt, by) {
+      const values = {
+        reach: metrics.reach,
+        engagements: metrics.engagements,
+        saves: metrics.saves,
+        shares: metrics.shares,
+        source: 'platform',
+        collected_at: collectedAt,
+        recorded_by_type: by.type,
+        recorded_by_id: by.id,
+      };
+      const row = await trx
+        .insertInto('content.item_metrics')
+        .values({
+          tenant_id: tenantId,
+          item_id: itemId,
+          link_clicks: 0,
+          bookings: 0,
+          ...values,
+        })
         .onConflict((conflict) => conflict.columns(['tenant_id', 'item_id']).doUpdateSet(values))
         .returning(METRIC_COLUMNS)
         .executeTakeFirstOrThrow();
@@ -420,6 +460,8 @@ function metricsStore(trx: ScopedTransaction, tenantId: TenantId): MetricsStore 
           sql<string>`coalesce(sum(m.engagements), 0)`.as('engagements'),
           sql<string>`coalesce(sum(m.link_clicks), 0)`.as('link_clicks'),
           sql<string>`coalesce(sum(m.bookings), 0)`.as('bookings'),
+          sql<string>`coalesce(sum(m.saves), 0)`.as('saves'),
+          sql<string>`coalesce(sum(m.shares), 0)`.as('shares'),
         ])
         .where('i.tenant_id', '=', tenantId)
         .where('i.brand_id', '=', brandId)
@@ -438,6 +480,8 @@ function metricsStore(trx: ScopedTransaction, tenantId: TenantId): MetricsStore 
         engagements: count(row.engagements),
         linkClicks: count(row.link_clicks),
         bookings: count(row.bookings),
+        saves: count(row.saves),
+        shares: count(row.shares),
       }));
     },
   };

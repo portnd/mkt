@@ -13,9 +13,11 @@ import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import { createContentService, type ContentService } from '../src/application/content-service.js';
 import { createPostingRunner, type PostingRunner } from '../src/application/posting-runner.js';
+import { createInsightsRunner, type InsightsRunner } from '../src/application/insights-runner.js';
 import type {
   ChannelDirectory,
   ChannelPublisher,
+  PostInsightsReader,
   ReachablePage,
 } from '../src/application/publishing-ports.js';
 import {
@@ -28,6 +30,7 @@ import type { PostingFailure } from '../src/domain/publishing.js';
 import { createKyselyContentUnitOfWork } from '../src/infrastructure/kysely-content.js';
 import {
   createChannelTokenReader,
+  createInsightsTenantDirectory,
   createPostingTenantDirectory,
   toPrepared,
 } from '../src/infrastructure/kysely-publishing.js';
@@ -65,6 +68,8 @@ describe('posting (PostgreSQL)', () => {
     link: vi.fn<ChannelPublisher['link']>(),
   };
   const sleep = vi.fn(() => Promise.resolve());
+  const insights = { read: vi.fn<PostInsightsReader['read']>() };
+  let collector: InsightsRunner;
   const brands: BrandSource = {
     brandExists: (ref) => Promise.resolve(known.has(ref.brandId)),
     approvedGuardrails: () =>
@@ -105,6 +110,12 @@ describe('posting (PostgreSQL)', () => {
       ...run,
       tokens: createChannelTokenReader({ db, keys, ids, clock }),
     });
+    collector = createInsightsRunner({
+      uow,
+      reader: insights,
+      clock,
+      tokens: createChannelTokenReader({ db, keys, ids, clock }),
+    });
     keyless = createPostingRunner({
       ...run,
       tokens: createChannelTokenReader({ db, keys: undefined, ids, clock }),
@@ -123,6 +134,8 @@ describe('posting (PostgreSQL)', () => {
     platform.isReady.mockResolvedValue(ok(true));
     platform.send.mockResolvedValue(ok('100_9'));
     platform.link.mockResolvedValue(ok(LINK));
+    insights.read.mockReset();
+    insights.read.mockResolvedValue(ok({ reach: 400, engagements: 52, saves: 21, shares: 6 }));
   });
 
   async function brand(): Promise<BrandRef> {
@@ -558,6 +571,151 @@ describe('posting (PostgreSQL)', () => {
       const [account] = value(await publishing.listChannels(target)).accounts;
       expect(account?.lastError).toBe('token_refused');
       expect(platform.prepare).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reading the numbers of a post (ADR 0075)', () => {
+    const metrics = (ref: ItemRef) =>
+      query<{
+        reach: string;
+        engagements: string;
+        saves: string;
+        shares: string;
+        link_clicks: string;
+        bookings: string;
+        source: string;
+        collected_at: Date | null;
+      }>(
+        `SELECT reach, engagements, saves, shares, link_clicks, bookings, source, collected_at
+           FROM content.item_metrics WHERE tenant_id = $1 AND item_id = $2`,
+        [ref.tenantId, ref.itemId],
+      );
+    /** A post that is out, one hour old. */
+    async function postedHourAgo(): Promise<ItemRef> {
+      const ref = await dueItem();
+      expect(await runner.advance(ref)).toBe('published');
+      clock.advance(60 * MINUTE);
+      return ref;
+    }
+
+    it('saves what the platform reports, keeping link clicks and bookings', async () => {
+      const ref = await postedHourAgo();
+      value(
+        await content.recordMetrics({
+          ...ref,
+          actor: USER,
+          metrics: { reach: 1, engagements: 1, linkClicks: 9, bookings: 3 },
+        }),
+      );
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 1, unread: 0, refused: 0 });
+      expect(insights.read).toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'facebook', externalId: '100' }),
+        { kind: 'text', externalId: '100_9' },
+      );
+      expect(await metrics(ref)).toMatchObject([
+        {
+          reach: '400',
+          engagements: '52',
+          saves: '21',
+          shares: '6',
+          link_clicks: '9',
+          bookings: '3',
+          source: 'platform',
+          collected_at: clock.now(),
+        },
+      ]);
+      const audit = await query<{ action: string }>(
+        `SELECT action FROM core.audit_events WHERE tenant_id = $1 AND action = 'content.metrics_collected'`,
+        [ref.tenantId],
+      );
+      expect(audit).toHaveLength(1);
+    });
+
+    it('reads a post once a day for two weeks, then stops', async () => {
+      const ref = await postedHourAgo();
+      await collector.collect(ref.tenantId);
+      clock.advance(3 * 60 * MINUTE);
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 0, refused: 0 });
+      clock.advance(24 * 60 * MINUTE);
+      expect(await collector.collect(ref.tenantId)).toMatchObject({ read: 1 });
+      clock.advance(15 * 24 * 60 * MINUTE);
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 0, refused: 0 });
+      expect(insights.read).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits an hour after the post for the first read', async () => {
+      const ref = await dueItem();
+      await runner.advance(ref);
+      clock.advance(30 * MINUTE);
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 0, refused: 0 });
+      expect(insights.read).not.toHaveBeenCalled();
+    });
+
+    it('leaves a post alone that the platform has no numbers for yet', async () => {
+      const ref = await postedHourAgo();
+      insights.read.mockResolvedValueOnce(err({ outcome: 'retry', error: 'unreachable' }));
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 1, refused: 0 });
+      expect(await metrics(ref)).toEqual([]);
+      expect(await collector.collect(ref.tenantId)).toMatchObject({ read: 1 });
+    });
+
+    it('stops asking for an account whose token is refused', async () => {
+      const ref = await postedHourAgo();
+      insights.read.mockResolvedValue(err({ outcome: 'retry', error: 'token_refused' }));
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 0, refused: 1 });
+      expect(await metrics(ref)).toEqual([]);
+    });
+
+    it('does not save numbers that are not whole', async () => {
+      const ref = await postedHourAgo();
+      insights.read.mockResolvedValueOnce(ok({ reach: -1, engagements: 0, saves: 0, shares: 0 }));
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 1, refused: 0 });
+      expect(await metrics(ref)).toEqual([]);
+    });
+
+    it('does nothing for a brand whose account was disconnected', async () => {
+      const ref = await postedHourAgo();
+      await query(
+        `UPDATE content.channel_accounts SET status = 'needs_attention', last_error = 'token_refused' WHERE tenant_id = $1`,
+        [ref.tenantId],
+      );
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 0, refused: 0 });
+    });
+
+    it('lists the tenants with a post out lately, as the scheduler role', async () => {
+      const ref = await postedHourAgo();
+      const idle = await brand();
+      const listed = await createInsightsTenantDirectory(relay, clock).withRecentPosts({
+        limit: 1_000,
+      });
+      expect(listed).toContain(ref.tenantId);
+      expect(listed).not.toContain(idle.tenantId);
+      clock.advance(16 * 24 * 60 * MINUTE);
+      expect(
+        await createInsightsTenantDirectory(relay, clock).withRecentPosts({ limit: 1_000 }),
+      ).not.toContain(ref.tenantId);
+      expect(
+        await createInsightsTenantDirectory(relay, clock).withRecentPosts({
+          after: ref.tenantId,
+          limit: 1,
+        }),
+      ).not.toContain(ref.tenantId);
+    });
+
+    it('shows the new numbers with the item and in the summary', async () => {
+      const ref = await postedHourAgo();
+      await collector.collect(ref.tenantId);
+      const { metrics: shown } = value(await content.getItem({ ...ref, side: 'team' }));
+      expect(shown).toMatchObject({ saves: 21, shares: 6, source: 'platform' });
+      const rows = value(
+        await content.metricsSummary({
+          tenantId: ref.tenantId,
+          brandId: ref.brandId,
+          from: '2026-12-01',
+          to: '2026-12-31',
+        }),
+      );
+      expect(rows).toMatchObject([{ saves: 21, shares: 6, measured: 1 }]);
     });
   });
 

@@ -327,6 +327,8 @@ describe('Agency OS API client', () => {
       engagements: 2,
       linkClicks: 1,
       bookings: 0,
+      saves: 3,
+      shares: 1,
       recordedAt: '2026-12-03T03:00:00.000Z',
     };
     const summary = {
@@ -340,6 +342,8 @@ describe('Agency OS API client', () => {
           engagements: 2,
           linkClicks: 1,
           bookings: 0,
+          saves: 3,
+          shares: 1,
         },
       ],
     };
