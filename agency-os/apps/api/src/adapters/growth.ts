@@ -18,7 +18,7 @@ import type {
   NextTests,
   WinningExamples,
 } from '@agency-os/growth';
-import type { TrendSignalCheck } from '@agency-os/content';
+import type { LearningService, ProductionJob, TrendSignalCheck } from '@agency-os/content';
 import { map } from '@agency-os/kernel';
 import type {
   EvaluationDto,
@@ -27,6 +27,7 @@ import type {
   GrowthSettingsDto,
   InspirationKeyDto,
   InspirationLinkDto,
+  InspirationReadingDto,
   LessonDto,
   QualityDto,
   TenantAccessScope,
@@ -64,6 +65,16 @@ export function toTrendSignalDto(signal: TrendSignal): TrendSignalDto {
   };
 }
 
+export function toInspirationReadingDto(job: ProductionJob): InspirationReadingDto {
+  return {
+    jobId: job.id,
+    status: job.status,
+    ...present('note', job.note),
+    requestedAt: job.requestedAt.toISOString(),
+    ...(job.finishedAt !== null && { finishedAt: job.finishedAt.toISOString() }),
+  };
+}
+
 export function toInspirationKeyDto(key: InspirationKey): InspirationKeyDto {
   return {
     id: key.id,
@@ -71,7 +82,6 @@ export function toInspirationKeyDto(key: InspirationKey): InspirationKeyDto {
     label: key.label,
     createdAt: key.createdAt.toISOString(),
     ...(key.lastUsedAt !== null && { lastUsedAt: key.lastUsedAt.toISOString() }),
-    ...(key.revokedAt !== null && { revokedAt: key.revokedAt.toISOString() }),
   };
 }
 
@@ -281,7 +291,11 @@ export function toNextTestsDto(next: NextTests): NextTestsDto {
 }
 
 /** Adapts the growth service to the HTTP layer's port. Every call acts as the signed-in user. */
-export function createGrowthAdapter(service: GrowthService): GrowthPort {
+export function createGrowthAdapter(
+  service: GrowthService,
+  /** Orders for Claude to learn from the board, in the production queue (ADR 0078). */
+  learning: Pick<LearningService, 'request' | 'state'>,
+): GrowthPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,
     brandId: brandId as BrandId,
@@ -336,6 +350,17 @@ export function createGrowthAdapter(service: GrowthService): GrowthPort {
           restored: outcome.restored.map(toInspirationDto),
           rejected: outcome.rejected.map((row) => ({ ...row })),
         }),
+      );
+    },
+    async inspirationReading(scope, brandId) {
+      return map(await learning.state(brand(scope, brandId)), (job) =>
+        job === null ? null : toInspirationReadingDto(job),
+      );
+    },
+    async requestInspirationReading(scope, brandId) {
+      return map(
+        await learning.request({ ...brand(scope, brandId), actor: user(scope) }),
+        toInspirationReadingDto,
       );
     },
     async listInspirationKeys(scope, brandId) {

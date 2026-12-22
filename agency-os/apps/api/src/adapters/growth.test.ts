@@ -387,7 +387,35 @@ describe('createGrowthAdapter', () => {
 
   it('acts as the signed-in user on every call', async () => {
     const { mocks, fake } = service();
-    const adapter = createGrowthAdapter(fake);
+    const job = {
+      id: 'job-1',
+      status: 'working',
+      note: 'กำลังอ่านลิงก์ที่ชอบ',
+      requestedAt: AT,
+      finishedAt: null,
+    };
+    const learning = {
+      request: vi.fn(() => Promise.resolve(ok({ ...job, note: null, status: 'queued' }))),
+      state: vi
+        .fn()
+        .mockResolvedValueOnce(ok(null))
+        .mockResolvedValue(ok({ ...job, finishedAt: AT })),
+    };
+    const adapter = createGrowthAdapter(fake, learning as never);
+    expect(await adapter.inspirationReading(SCOPE, BRAND)).toEqual(ok(null));
+    expect(await adapter.inspirationReading(SCOPE, BRAND)).toEqual(
+      ok({
+        jobId: 'job-1',
+        status: 'working',
+        note: 'กำลังอ่านลิงก์ที่ชอบ',
+        requestedAt: AT.toISOString(),
+        finishedAt: AT.toISOString(),
+      }),
+    );
+    expect(await adapter.requestInspirationReading(SCOPE, BRAND)).toEqual(
+      ok({ jobId: 'job-1', status: 'queued', requestedAt: AT.toISOString() }),
+    );
+    expect(learning.request).toHaveBeenCalledWith({ ...ref, actor: user });
     expect(await adapter.listTrends(SCOPE, BRAND, { limit: 5 })).toMatchObject({
       ok: true,
       value: [{ id: signal.id }],

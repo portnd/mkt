@@ -127,7 +127,7 @@ export function addedMessage(done: {
   readonly restored: readonly unknown[];
   readonly rejected: readonly { readonly reason: string }[];
 }): string {
-  const parts = [`เพิ่มแล้ว ${String(done.added.length)} ลิงก์ Claude จะเปิดอ่านให้`];
+  const parts = [`เพิ่มแล้ว ${String(done.added.length)} ลิงก์ เข้าคิวให้ Claude แล้ว`];
   if (done.restored.length > 0) parts.push(`นำกลับมา ${String(done.restored.length)} ลิงก์`);
   if (done.duplicates.length > 0) parts.push(`มีอยู่แล้ว ${String(done.duplicates.length)} ลิงก์`);
   const refused = (reason: string) => done.rejected.filter((row) => row.reason === reason).length;
@@ -164,6 +164,20 @@ export async function addInspiration(
     message = addedMessage(done);
   }, '');
   const state = attempted.status === 'success' ? { ...attempted, message } : attempted;
+  return { state, revalidate: inspirationPath(tenantId, brandId) };
+}
+
+export async function requestInspirationReading(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const state = await attempt(async () => {
+    await api.growth.requestInspirationReading(tenantId, brandId);
+  }, 'เข้าคิวให้ Claude แล้ว');
   return { state, revalidate: inspirationPath(tenantId, brandId) };
 }
 

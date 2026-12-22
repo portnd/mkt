@@ -1515,6 +1515,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
     takeProductionJob: (...args) => record('takeProductionJob', args, PRODUCTION_JOB),
     reportProductionJob: (...args) => record('reportProductionJob', args, PRODUCTION_JOB),
     saveProductionPlan: (...args) => record('saveProductionPlan', args, PRODUCTION_JOB),
+    finishLearningJob: (...args) =>
+      record('finishLearningJob', args, { ...PRODUCTION_JOB, kind: 'learn', status: 'done' }),
     finishTemplateJob: (...args) =>
       record('finishTemplateJob', args, { ...PRODUCTION_JOB, kind: 'template', status: 'done' }),
     workshopDownload: (...args) => record('workshopDownload', args, WORKSHOP),

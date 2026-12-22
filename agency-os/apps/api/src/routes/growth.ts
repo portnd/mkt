@@ -4,6 +4,7 @@ import {
   CONTENT_FORMATS,
   CONTENT_GOALS,
   HOOK_TYPES,
+  PRODUCTION_STATUSES,
 } from '@agency-os/content/contract';
 import {
   BANDIT_RULE,
@@ -102,7 +103,14 @@ const inspirationKeyView = z.object({
   label: z.string(),
   createdAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime().optional(),
-  revokedAt: z.iso.datetime().optional(),
+});
+
+const inspirationReadingView = z.object({
+  jobId: z.uuid(),
+  status: z.enum(PRODUCTION_STATUSES),
+  note: z.string().optional(),
+  requestedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime().optional(),
 });
 
 /** `Authorization: Bearer ik_…`; anything else reads as no key at all. */
@@ -497,11 +505,59 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
   );
 
   app.get(
+    `${base}/inspiration/reading`,
+    {
+      config: { access: access.tenant('growth.read') },
+      schema: {
+        summary: 'How the newest order for Claude to learn from the links goes',
+        description:
+          'New links queue an order by themselves, which a connected computer starts Claude on ' +
+          '(ADR 0078). null before the first one.',
+        tags: ['growth'],
+        params: brandParams,
+        response: { 200: z.object({ reading: inspirationReadingView.nullable() }) },
+      },
+    },
+    async (request) => ({
+      reading: unwrap(
+        await growth.inspirationReading(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+        ),
+      ),
+    }),
+  );
+
+  app.post(
+    `${base}/inspiration/reading`,
+    {
+      config: { access: access.tenant('growth.write') },
+      schema: {
+        summary: 'Ask Claude to learn from the links that wait, now',
+        description:
+          'For links whose order was stopped, or that came after the day had its share of orders. ' +
+          'An order that already waits or runs is answered as it is, so asking twice is safe.',
+        tags: ['growth'],
+        params: brandParams,
+        response: { 200: inspirationReadingView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.requestInspirationReading(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+        ),
+      ),
+  );
+
+  app.get(
     `${base}/inspiration/keys`,
     {
       config: { access: access.tenant('growth.inbox.manage') },
       schema: {
-        summary: "The brand's send-only inspiration keys (never the keys themselves)",
+        summary:
+          "The brand's send-only inspiration keys that still work (never the keys themselves)",
         tags: ['growth'],
         params: brandParams,
         response: { 200: z.object({ items: z.array(inspirationKeyView) }) },
@@ -588,7 +644,8 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
         summary: "Add links to a brand's inspiration board with a send-only key",
         description:
           'Send `Authorization: Bearer <key>` from POST …/growth/inspiration/keys. Give `text` ' +
-          '(a list, or a summary a chat bot wrote: every https address in it is taken once) or ' +
+          '(a list, or a summary a chat bot wrote: every https address in it is taken once, with ' +
+          'what the text says about it) or ' +
           '`links`, and one short `note`. At most 30 links a call and 30 calls a minute from one ' +
           'address. Answers with counts only; any other, unknown, revoked or malformed key is ' +
           '401 with nothing more. The key reaches nothing else.',
@@ -673,11 +730,13 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
         summary: 'Add public links to the inspiration board',
         description:
           'Paste a list, a summary a chat bot wrote, or give the links one by one: every ' +
-          'https address is taken once (the same post shared twice is one link), at most ' +
+          'https address is taken once with what the text says about it (the same post shared ' +
+          'twice is one link), at most ' +
           `${String(MAX_LINKS_PER_ADD)} per request. A note is one short line of the person's ` +
           'words; text holding an email, phone, ID or LINE ID is refused for that link. Links ' +
           'already on the board are reported as duplicates, and ones put aside before come back. ' +
-          'Nothing is fetched by the server: Claude opens the public page later.',
+          'Nothing is fetched by the server: new links queue an order for Claude to learn from ' +
+          'them. It never opens Instagram or Facebook, so words matter most for those.',
         tags: ['growth'],
         params: brandParams,
         body: z
@@ -727,7 +786,7 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
   app.post(
     `${base}/inspiration/:linkId/learned`,
     {
-      config: { access: access.tenant('growth.write') },
+      config: { access: access.tenant('growth.write', HELPER) },
       schema: {
         summary: 'Record what Claude learned from a link',
         description:
@@ -763,7 +822,7 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
   app.post(
     `${base}/inspiration/:linkId/status`,
     {
-      config: { access: access.tenant('growth.write') },
+      config: { access: access.tenant('growth.write', HELPER) },
       schema: {
         summary: 'Put a link aside, mark it unreadable, or bring it back',
         description:

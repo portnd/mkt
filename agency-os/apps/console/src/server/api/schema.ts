@@ -523,7 +523,7 @@ export type paths = {
     put?: never;
     /**
      * Add links to a brand's inspiration board with a send-only key
-     * @description Send `Authorization: Bearer <key>` from POST …/growth/inspiration/keys. Give `text` (a list, or a summary a chat bot wrote: every https address in it is taken once) or `links`, and one short `note`. At most 30 links a call and 30 calls a minute from one address. Answers with counts only; any other, unknown, revoked or malformed key is 401 with nothing more. The key reaches nothing else.
+     * @description Send `Authorization: Bearer <key>` from POST …/growth/inspiration/keys. Give `text` (a list, or a summary a chat bot wrote: every https address in it is taken once, with what the text says about it) or `links`, and one short `note`. At most 30 links a call and 30 calls a minute from one address. Answers with counts only; any other, unknown, revoked or malformed key is 401 with nothing more. The key reaches nothing else.
      */
     post: {
       parameters: {
@@ -670,7 +670,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix' | 'template';
+                kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               }[];
             };
           };
@@ -3725,7 +3725,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix' | 'template';
+                kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -3953,7 +3953,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix' | 'template';
+                kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -4076,7 +4076,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -4200,7 +4200,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -6488,7 +6488,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix' | 'template';
+                kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -6624,7 +6624,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -6749,7 +6749,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -6883,7 +6883,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -8977,7 +8977,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix' | 'template';
+                kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {
@@ -9044,6 +9044,136 @@ export type paths = {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/learned': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Say an order to learn is done
+     * @description For the worker of an order of kind learn, once every link that waited on the inspiration board was learned from or marked unreadable (ADR 0078): closes the order. 409 `not_learning` for another order, `not_yours` when it was given to a later try.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          jobId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            attempt: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description Which try this is; 0 before anyone took it */
+              attempt: number;
+              /**
+               * @description template or new: what the piece starts from; missing on an order for ideas
+               * @enum {string}
+               */
+              basis?: 'template' | 'new';
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              id: string;
+              /** @description What the team told the worker when they ordered, in their words (ADR 0073) */
+              instruction?: string;
+              /**
+               * Format: uuid
+               * @description Missing on an order for ideas
+               */
+              itemId?: string;
+              /** @enum {string} */
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
+              note?: string;
+              /** @description What the piece is going to be, once its worker wrote it down */
+              plan?: {
+                facts: {
+                  says: string;
+                  source: string;
+                }[];
+                format: string;
+                idea: string;
+                look: {
+                  /** @description The main ground colour */
+                  ground: string;
+                  /** @description The one way it moves */
+                  motion: string;
+                  /** @description What the first picture shows */
+                  opening: string;
+                  /** @description The headline face */
+                  typeface: string;
+                };
+                material: string[];
+                message: string;
+                rejected: string[];
+              };
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              /** @description What the worker said it was doing, oldest first */
+              steps: {
+                /** Format: date-time */
+                at: string;
+                note: string;
+              }[];
+              /**
+               * @description How the piece is arranged and paced; missing on an order for ideas
+               * @enum {string}
+               */
+              style?:
+                | 'cutout-poster'
+                | 'doodle-room'
+                | 'cover-story'
+                | 'swatch-deck'
+                | 'photo-pinboard'
+                | 'grid-reveal'
+                | 'type-beat'
+                | 'chat-bubble'
+                | 'film-strip';
+              /** Format: date-time */
+              takenAt?: string;
+              /** @description On an order to keep a piece as a template: what the team asked for */
+              template?: {
+                /** @enum {string} */
+                group: 'hook' | 'work' | 'care';
+                /** @description The file it was saved as, templates/<name>.json */
+                name?: string;
+                title: string;
+                use: string;
+              };
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -9131,7 +9261,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -9265,7 +9395,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -9396,7 +9526,7 @@ export type paths = {
                */
               itemId?: string;
               /** @enum {string} */
-              kind: 'ideas' | 'make' | 'fix' | 'template';
+              kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
               note?: string;
               /** @description What the piece is going to be, once its worker wrote it down */
               plan?: {
@@ -11673,7 +11803,7 @@ export type paths = {
     put?: never;
     /**
      * Add public links to the inspiration board
-     * @description Paste a list, a summary a chat bot wrote, or give the links one by one: every https address is taken once (the same post shared twice is one link), at most 30 per request. A note is one short line of the person's words; text holding an email, phone, ID or LINE ID is refused for that link. Links already on the board are reported as duplicates, and ones put aside before come back. Nothing is fetched by the server: Claude opens the public page later.
+     * @description Paste a list, a summary a chat bot wrote, or give the links one by one: every https address is taken once with what the text says about it (the same post shared twice is one link), at most 30 per request. A note is one short line of the person's words; text holding an email, phone, ID or LINE ID is refused for that link. Links already on the board are reported as duplicates, and ones put aside before come back. Nothing is fetched by the server: new links queue an order for Claude to learn from them. It never opens Instagram or Facebook, so words matter most for those.
      */
     post: {
       parameters: {
@@ -12000,7 +12130,7 @@ export type paths = {
       path?: never;
       cookie?: never;
     };
-    /** The brand's send-only inspiration keys (never the keys themselves) */
+    /** The brand's send-only inspiration keys that still work (never the keys themselves) */
     get: {
       parameters: {
         query?: never;
@@ -12030,8 +12160,6 @@ export type paths = {
                 label: string;
                 /** Format: date-time */
                 lastUsedAt?: string;
-                /** Format: date-time */
-                revokedAt?: string;
               }[];
             };
           };
@@ -12078,8 +12206,6 @@ export type paths = {
                 label: string;
                 /** Format: date-time */
                 lastUsedAt?: string;
-                /** Format: date-time */
-                revokedAt?: string;
               };
               secret: string;
             };
@@ -12122,6 +12248,96 @@ export type paths = {
             [name: string]: unknown;
           };
           content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/reading': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * How the newest order for Claude to learn from the links goes
+     * @description New links queue an order by themselves, which a connected computer starts Claude on (ADR 0078). null before the first one.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              reading: {
+                /** Format: date-time */
+                finishedAt?: string;
+                /** Format: uuid */
+                jobId: string;
+                note?: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** @enum {string} */
+                status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+              } | null;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Ask Claude to learn from the links that wait, now
+     * @description For links whose order was stopped, or that came after the day had its share of orders. An order that already waits or runs is answered as it is, so asking twice is safe.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              finishedAt?: string;
+              /** Format: uuid */
+              jobId: string;
+              note?: string;
+              /** Format: date-time */
+              requestedAt: string;
+              /** @enum {string} */
+              status: 'queued' | 'working' | 'blocked' | 'done' | 'cancelled';
+            };
+          };
         };
       };
     };
@@ -28205,7 +28421,7 @@ export type paths = {
       requestBody: {
         content: {
           'application/json': {
-            kinds: ('ideas' | 'make' | 'fix' | 'template')[];
+            kinds: ('ideas' | 'make' | 'fix' | 'template' | 'learn')[];
           } | null;
         };
       };
@@ -28239,7 +28455,7 @@ export type paths = {
                  */
                 itemId?: string;
                 /** @enum {string} */
-                kind: 'ideas' | 'make' | 'fix' | 'template';
+                kind: 'ideas' | 'make' | 'fix' | 'template' | 'learn';
                 note?: string;
                 /** @description What the piece is going to be, once its worker wrote it down */
                 plan?: {

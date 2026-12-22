@@ -109,7 +109,7 @@ export interface InspirationKeyStore {
     id: InspirationKeyId,
     forUpdate: boolean,
   ): Promise<InspirationKey | undefined>;
-  /** Newest first, revoked ones included. */
+  /** The keys that work, newest first. A revoked key is history: the audit log has it. */
   list(brandId: BrandId, limit: number): Promise<InspirationKey[]>;
   countActive(brandId: BrandId): Promise<number>;
   revoke(id: InspirationKeyId, at: Date): Promise<void>;

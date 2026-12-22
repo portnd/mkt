@@ -110,21 +110,95 @@ export function normalizeLink(raw: string): Result<NormalizedLink, AppError> {
   return ok({ url, urlKey: `${bare}${path}${query}`.toLowerCase(), host, platform });
 }
 
+/**
+ * Platforms whose pages Claude never opens by itself: Meta's terms and robots.txt forbid automated
+ * collection without its written permission (read 2026-12-22, ADR 0078). Claude learns from the
+ * words that came with such a link; one without words cannot be learned from.
+ */
+export const WORDS_ONLY_PLATFORMS: readonly InspirationPlatform[] = ['instagram', 'facebook'];
+
+/** Whether Claude may open the page, rather than learn from the words given with the link. */
+export const mayOpen = (platform: string): boolean =>
+  !WORDS_ONLY_PLATFORMS.some((closed) => closed === platform);
+
 const URL_IN_TEXT = /https:\/\/[^\s<>"'`]+/giu;
 /** Punctuation a sentence puts after an address. */
 const TRAILING = /[)\].,;:!?…”’»]+$/u;
 
+/** An address found in a paste, and what the paste says about it. */
+export interface PastedLink {
+  readonly url: string;
+  /** The words around it, tidied, at most {@link MAX_NOTE_CHARS}; undefined when there are none. */
+  readonly words: string | undefined;
+}
+
+const urlsIn = (text: string): string[] =>
+  [...text.matchAll(URL_IN_TEXT)]
+    .map((match) => match[0].replace(TRAILING, ''))
+    .filter((url) => url.length > 'https://'.length);
+
+/** What starts a line of a list: a dash, a bullet or a number. */
+const LIST_MARK = /^\s*(?:[-–—•·]|\d{1,3}[.)])\s*/u;
+
+/** What is left of a line without its addresses, list marks, Markdown and account names. */
+function wordsOf(line: string): string {
+  const bare = cleanLine(
+    line
+      .replace(LIST_MARK, '')
+      .replace(URL_IN_TEXT, ' ')
+      // An account name points at a person or a shop, never at what the post looks like.
+      .replace(/@[\w.]+/gu, ' ')
+      .replace(/[*_`#>|[\]()<]/gu, ' '),
+  );
+  return bare
+    .replace(LIST_MARK, '')
+    .replace(/^(?:ลิงก์|ลิงค์|links?|url)\s*:?\s*/iu, '')
+    .replace(/^[\s\-–—:·,.]+|[\s\-–—:·,]+$/gu, '');
+}
+
+const joined = (parts: readonly string[]): string | undefined => {
+  const words = parts
+    .map(wordsOf)
+    .filter((part) => charLength(part) > 1)
+    .join(' ');
+  return words === '' ? undefined : Array.from(words).slice(0, MAX_NOTE_CHARS).join('').trim();
+};
+
 /**
- * The https addresses in a pasted text, in order, each once. A paste can be a list, or a summary a
- * chat bot wrote around its links. Text that is not an address is ignored here and never stored.
+ * The https addresses in a pasted text, in order, each once, with what the paste says about each.
+ * A paste can be a bare list, or a summary a chat bot wrote: a paragraph with one address is about
+ * that address; in a paragraph with several, an address owns its own line and the lines under it.
+ * The words matter most for Instagram, whose pages Claude does not open.
  */
-export function extractLinks(text: string): string[] {
-  const found = new Set<string>();
-  for (const match of text.matchAll(URL_IN_TEXT)) {
-    const url = match[0].replace(TRAILING, '');
-    if (url.length > 8) found.add(url);
+export function extractLinks(text: string): PastedLink[] {
+  const found = new Map<string, string | undefined>();
+  const keep = (url: string, lines: readonly string[]) => {
+    found.set(url, found.get(url) ?? joined(lines));
+  };
+  for (const paragraph of text.split(/\n[^\S\n]*\n/u)) {
+    const lines = paragraph.split('\n');
+    const urls = new Set(urlsIn(paragraph));
+    if (urls.size === 1) {
+      for (const url of urls) keep(url, lines);
+      continue;
+    }
+    let owners: string[] = [];
+    let about: string[] = [];
+    const settle = () => {
+      for (const url of owners) keep(url, about);
+    };
+    for (const line of lines) {
+      const here = urlsIn(line);
+      if (here.length > 0) {
+        settle();
+        owners = here;
+        about = [];
+      }
+      about.push(line);
+    }
+    settle();
   }
-  return [...found];
+  return [...found].map(([url, words]) => ({ url, words }));
 }
 
 /** The note as one line of at most {@link MAX_NOTE_CHARS} characters; null when there is none. */

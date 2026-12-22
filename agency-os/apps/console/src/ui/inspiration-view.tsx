@@ -3,10 +3,11 @@ import type {
   InspirationKey,
   InspirationLink,
   InspirationPlatform,
+  InspirationReading,
   InspirationStatus,
 } from '../server/api/growth-client';
 import { Badge, EmptyState } from './components';
-import { formatDate } from './format';
+import { formatDateTime } from './format';
 
 const PLATFORM_LABEL: Readonly<Record<InspirationPlatform, string>> = {
   instagram: 'Instagram',
@@ -19,9 +20,9 @@ const PLATFORM_LABEL: Readonly<Record<InspirationPlatform, string>> = {
 };
 
 const STATUS_LABEL: Readonly<Record<InspirationStatus, string>> = {
-  new: 'รอ Claude อ่าน',
-  learned: 'Claude อ่านแล้ว',
-  unreadable: 'อ่านไม่ได้',
+  new: 'รอ Claude เรียนรู้',
+  learned: 'Claude เรียนรู้แล้ว',
+  unreadable: 'ยังไม่มีข้อมูลพอ',
   dismissed: 'ซ่อนไว้',
 };
 
@@ -54,7 +55,7 @@ export function InspirationBoard({
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={STATUS_TONE[link.status]}>{STATUS_LABEL[link.status]}</Badge>
             <Badge>{PLATFORM_LABEL[link.platform]}</Badge>
-            <span className="text-xs text-muted">{formatDate(link.createdAt)}</span>
+            <span className="text-xs text-muted">{formatDateTime(link.createdAt)}</span>
           </div>
           <a
             href={link.url}
@@ -70,6 +71,11 @@ export function InspirationBoard({
               {link.note}
             </p>
           )}
+          {link.status === 'unreadable' ? (
+            <p className="text-sm text-muted">
+              Claude ไม่มีข้อมูลพอจะเรียนรู้จากลิงก์นี้ วางลิงก์เดิมอีกครั้งพร้อมบอกว่าโพสต์เป็นแบบไหนและชอบตรงไหน
+            </p>
+          ) : null}
           {link.learnedSummary === undefined ? null : (
             <div className="space-y-1 rounded-xl bg-accent-soft p-3 text-sm">
               <p>
@@ -89,7 +95,23 @@ export function InspirationBoard({
   );
 }
 
-/** The brand's send-only keys: name, when made, when last used and whether still working. */
+/** How the newest order to learn goes, in one line; undefined when there is nothing to say. */
+export function readingLine(
+  reading: InspirationReading | null,
+  waiting: number,
+): string | undefined {
+  if (reading?.status === 'queued') return 'เข้าคิวแล้ว Claude จะเริ่มเมื่อถึงคิว';
+  if (reading?.status === 'working') return reading.note ?? 'Claude กำลังเรียนรู้จากลิงก์';
+  if (waiting === 0) return undefined;
+  if (reading?.status === 'blocked') return `Claude หยุดไว้: ${reading.note ?? 'ไม่ได้บอกเหตุผล'}`;
+  return `มี ${String(waiting)} ลิงก์ที่ยังไม่ได้เรียนรู้`;
+}
+
+/** Whether a person may ask for the links to be learned from now: some wait and no order is open. */
+export const mayAskToRead = (reading: InspirationReading | null, waiting: number): boolean =>
+  waiting > 0 && reading?.status !== 'queued' && reading?.status !== 'working';
+
+/** The brand's send-only keys that still work: name, when made and when last used. */
 export function InboxKeyList({
   keys,
   revoke,
@@ -108,18 +130,13 @@ export function InboxKeyList({
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-semibold break-words">{key.label}</p>
             <p className="text-xs text-muted">
-              สร้างเมื่อ {formatDate(key.createdAt)} ·{' '}
-              {key.lastUsedAt === undefined ? 'ยังไม่เคยใช้' : `ใช้ล่าสุด ${formatDate(key.lastUsedAt)}`}
+              สร้างเมื่อ {formatDateTime(key.createdAt)} ·{' '}
+              {key.lastUsedAt === undefined
+                ? 'ยังไม่เคยใช้'
+                : `ใช้ล่าสุด ${formatDateTime(key.lastUsedAt)}`}
             </p>
           </div>
-          {key.revokedAt === undefined ? (
-            <>
-              <Badge tone="success">ใช้งานได้</Badge>
-              {revoke(key)}
-            </>
-          ) : (
-            <Badge>เพิกถอนแล้ว {formatDate(key.revokedAt)}</Badge>
-          )}
+          {revoke(key)}
         </li>
       ))}
     </ul>

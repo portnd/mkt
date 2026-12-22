@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { InspirationKey, InspirationLink } from '../server/api/growth-client';
+import type {
+  InspirationKey,
+  InspirationLink,
+  InspirationReading,
+} from '../server/api/growth-client';
 import {
   InboxKeyList,
   InspirationBoard,
   inspirationPlatformLabel,
   inspirationStatusLabel,
+  mayAskToRead,
+  readingLine,
 } from './inspiration-view';
 
 afterEach(cleanup);
@@ -48,7 +54,7 @@ describe('InspirationBoard', () => {
     const anchor = screen.getByRole('link', { name: 'https://www.instagram.com/p/AAA/' });
     expect(anchor.getAttribute('target')).toBe('_blank');
     expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(screen.getByText('Claude อ่านแล้ว')).toBeTruthy();
+    expect(screen.getByText('Claude เรียนรู้แล้ว')).toBeTruthy();
     expect(screen.getByText('Instagram')).toBeTruthy();
     expect(screen.getByText(/โทนสีนู้ด/)).toBeTruthy();
     expect(screen.getByText(/รีลเล็บมินิมอล/)).toBeTruthy();
@@ -58,7 +64,7 @@ describe('InspirationBoard', () => {
 
   it('shows a waiting link without a note or a learning box', () => {
     render(<InspirationBoard links={[link()]} actions={() => null} />);
-    expect(screen.getByText('รอ Claude อ่าน')).toBeTruthy();
+    expect(screen.getByText('รอ Claude เรียนรู้')).toBeTruthy();
     expect(screen.queryByText(/ชอบตรงไหน/)).toBeNull();
     expect(screen.queryByText(/Claude เห็นว่า/)).toBeNull();
   });
@@ -66,7 +72,7 @@ describe('InspirationBoard', () => {
   it('names every platform and status in Thai', () => {
     expect(inspirationPlatformLabel('web')).toBe('เว็บ');
     expect(inspirationPlatformLabel('tiktok')).toBe('TikTok');
-    expect(inspirationStatusLabel('unreadable')).toBe('อ่านไม่ได้');
+    expect(inspirationStatusLabel('unreadable')).toBe('ยังไม่มีข้อมูลพอ');
     expect(inspirationStatusLabel('dismissed')).toBe('ซ่อนไว้');
   });
 });
@@ -94,24 +100,49 @@ describe('InboxKeyList', () => {
     );
     expect(screen.getByText('Grok Bot ของแกม')).toBeTruthy();
     expect(screen.getByText(/ยังไม่เคยใช้/)).toBeTruthy();
-    expect(screen.getByText('ใช้งานได้')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'เพิกถอน k1' })).toBeTruthy();
     expect(document.body.textContent).not.toContain('ik_');
   });
 
-  it('shows when a key was last used, and a revoked key without a button', () => {
+  it('shows when a key was made and last used the way people write it, never a raw time', () => {
     render(
-      <InboxKeyList
-        keys={[
-          key({ lastUsedAt: '2026-12-05T03:00:00.000Z' }),
-          key({ id: 'k2', label: 'เก่า', revokedAt: '2026-12-06T03:00:00.000Z' }),
-        ]}
-        revoke={(item) => <button type="button">เพิกถอน {item.id}</button>}
-      />,
+      <InboxKeyList keys={[key({ lastUsedAt: '2026-12-05T03:00:00.000Z' })]} revoke={() => null} />,
     );
-    expect(screen.getByText(/ใช้ล่าสุด/)).toBeTruthy();
-    expect(screen.getByText(/เพิกถอนแล้ว/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'เพิกถอน k2' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'เพิกถอน k1' })).toBeTruthy();
+    expect(screen.getByText(/สร้างเมื่อ 2 ธ\.ค\. 2569.*ใช้ล่าสุด 5 ธ\.ค\. 2569/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/T\d\d:|Z/);
+  });
+});
+
+describe('how the learning goes', () => {
+  const reading = (over: Partial<InspirationReading> = {}): InspirationReading => ({
+    jobId: 'j1',
+    status: 'queued',
+    requestedAt: '2026-12-22T03:00:00.000Z',
+    ...over,
+  });
+
+  it('says where the order is, and offers to ask only when links wait and nothing is open', () => {
+    expect(readingLine(reading(), 2)).toContain('เข้าคิวแล้ว');
+    expect(readingLine(reading({ status: 'working', note: 'กำลังอ่านลิงก์ที่ชอบ' }), 2)).toBe(
+      'กำลังอ่านลิงก์ที่ชอบ',
+    );
+    expect(readingLine(reading({ status: 'working' }), 2)).toBe('Claude กำลังเรียนรู้จากลิงก์');
+    expect(readingLine(reading({ status: 'blocked', note: 'ขอโปรไฟล์แบรนด์' }), 1)).toBe(
+      'Claude หยุดไว้: ขอโปรไฟล์แบรนด์',
+    );
+    expect(readingLine(reading({ status: 'blocked' }), 1)).toContain('ไม่ได้บอกเหตุผล');
+    expect(readingLine(null, 3)).toBe('มี 3 ลิงก์ที่ยังไม่ได้เรียนรู้');
+    expect(readingLine(reading({ status: 'done' }), 0)).toBeUndefined();
+    expect(mayAskToRead(null, 1)).toBe(true);
+    expect(mayAskToRead(reading({ status: 'done' }), 1)).toBe(true);
+    expect(mayAskToRead(reading(), 1)).toBe(false);
+    expect(mayAskToRead(reading({ status: 'working' }), 1)).toBe(false);
+    expect(mayAskToRead(null, 0)).toBe(false);
+  });
+
+  it('tells a person what to do about a link with too little to learn from', () => {
+    render(<InspirationBoard links={[link({ status: 'unreadable' })]} actions={() => null} />);
+    expect(screen.getByText(/วางลิงก์เดิมอีกครั้งพร้อมบอกว่า/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('2026-12-02T');
   });
 });

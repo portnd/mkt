@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import {
   addInspirationAction,
   createInboxKeyAction,
+  requestInspirationReadingAction,
   revokeInboxKeyAction,
   setInspirationStatusAction,
 } from '../../../../../actions';
@@ -14,15 +15,21 @@ import {
   AddInspirationForm,
   CreateInboxKeyForm,
 } from '../../../../../../ui/forms/inspiration-forms';
-import { InboxKeyList, InspirationBoard } from '../../../../../../ui/inspiration-view';
+import {
+  InboxKeyList,
+  InspirationBoard,
+  mayAskToRead,
+  readingLine,
+} from '../../../../../../ui/inspiration-view';
+import { holdUp } from '../../../../../../ui/production';
 
 export const metadata: Metadata = { title: 'แรงบันดาลใจ' };
 
 /**
- * The inspiration board (ADR 0076): public links a person pastes (a post saved on Instagram, a
- * reel, an article) for Claude to open, read and learn the brand's taste from. No password is ever
- * needed or asked for: only public pages are read, and a page that needs a sign-in is marked
- * unreadable. Claude does the reading over MCP; what it learned is shown on the link.
+ * The inspiration board (ADR 0076): links to posts people like, for Claude to learn the brand's
+ * taste from. New links queue an order that a connected computer starts Claude on by itself (ADR
+ * 0078). Claude never opens Instagram or Facebook, which forbid automated reading: it learns from
+ * the words that came with the link. No password is ever needed or asked for.
  */
 export default async function InspirationPage({
   params,
@@ -37,7 +44,20 @@ export default async function InspirationPage({
   const keys = membership.permissions.includes('growth.inbox.manage')
     ? await load(here, () => api.growth.listInspirationKeys(tenantId, brandId))
     : null;
-  const links = await load(here, () => api.growth.listInspiration(tenantId, brandId));
+  const [links, reading, presence] = await load(here, () =>
+    Promise.all([
+      api.growth.listInspiration(tenantId, brandId),
+      api.growth.inspirationReading(tenantId, brandId),
+      // Whether a computer with Claude is on is the team's to know.
+      membership.permissions.includes('content.draft.read')
+        ? api.contentProduction.presence(tenantId)
+        : undefined,
+    ]),
+  );
+  const waiting = links.filter((link) => link.status === 'new').length;
+  const line = readingLine(reading, waiting);
+  const held =
+    reading?.status === 'queued' && presence !== undefined ? holdUp(presence) : undefined;
 
   return (
     <div className="space-y-6">
@@ -49,14 +69,26 @@ export default async function InspirationPage({
         </Link>
       </div>
       <p className="max-w-3xl text-sm text-muted">
-        วางลิงก์โพสต์ที่ชอบจาก Instagram, TikTok, Facebook, YouTube หรือเว็บไหนก็ได้ Claude
-        จะเปิดอ่านหน้าสาธารณะ แล้วสรุปว่าแบบไหนที่แบรนด์ชอบ เพื่อใช้ตอนคิดคอนเทนต์ ไม่ต้องให้รหัสผ่านบัญชีใดๆ
-        หน้าที่ต้องล็อกอินก่อนถึงจะเห็น Claude จะอ่านไม่ได้
+        วางลิงก์โพสต์ที่ชอบ Claude จะเรียนรู้ว่าแบรนด์ชอบแบบไหนแล้วเอาไปใช้ตอนคิดคอนเทนต์ โพสต์ Instagram และ
+        Facebook ให้ใส่คำอธิบายมาด้วย เพราะสองที่นี้ไม่อนุญาตให้ระบบอัตโนมัติเปิดอ่าน Claude จะเรียนรู้จากคำอธิบายแทน
+        ไม่ต้องให้รหัสผ่านบัญชีใดๆ
       </p>
       <Card title="เพิ่มลิงก์">
         <AddInspirationForm action={addInspirationAction.bind(null, tenantId, brandId)} />
       </Card>
       <Card title="ลิงก์ที่เพิ่มไว้">
+        {line === undefined ? null : (
+          <div className="mb-4 flex flex-wrap items-center gap-3" role="status">
+            <p className="text-sm">{held ?? line}</p>
+            {mayAskToRead(reading, waiting) && membership.permissions.includes('growth.write') ? (
+              <ActionButton
+                action={requestInspirationReadingAction.bind(null, tenantId, brandId)}
+                label="ให้ Claude เรียนรู้ตอนนี้"
+                pendingLabel="กำลังส่ง…"
+              />
+            ) : null}
+          </div>
+        )}
         <InspirationBoard
           links={links}
           actions={(link) =>

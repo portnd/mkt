@@ -18,11 +18,14 @@ import { checkTemplateName, type TemplateOrder } from './production-template.js'
 export type ProductionJobId = Id<'ProductionJobId'>;
 
 /**
- * Think up `ideas` for the brand, `make` a piece, `fix` one that was sent back, or keep an
- * approved one as a `template` (ADR 0068).
+ * Think up `ideas` for the brand, `make` a piece, `fix` one that was sent back, keep an approved
+ * one as a `template` (ADR 0068), or `learn` from the links on the inspiration board (ADR 0078).
  */
-export const PRODUCTION_KINDS = ['ideas', 'make', 'fix', 'template'] as const;
+export const PRODUCTION_KINDS = ['ideas', 'make', 'fix', 'template', 'learn'] as const;
 export type ProductionKind = (typeof PRODUCTION_KINDS)[number];
+/** Orders for the whole brand rather than one piece: they have no item, style, basis or plan. */
+export const isBrandOrder = (kind: ProductionKind): kind is 'ideas' | 'learn' =>
+  kind === 'ideas' || kind === 'learn';
 
 export const PRODUCTION_STATUSES = ['queued', 'working', 'blocked', 'done', 'cancelled'] as const;
 export type ProductionStatus = (typeof PRODUCTION_STATUSES)[number];
@@ -49,12 +52,12 @@ export interface ProductionJob {
   readonly id: ProductionJobId;
   readonly tenantId: TenantId;
   readonly brandId: BrandId;
-  /** Null exactly when the order is for ideas: those are for the whole brand. */
+  /** Null exactly when the order is for the whole brand ({@link isBrandOrder}). */
   readonly itemId: ContentItemId | null;
   readonly kind: ProductionKind;
-  /** How the piece is arranged and paced; null exactly when the order is for ideas. */
+  /** How the piece is arranged and paced; null exactly when the order is for the whole brand. */
   readonly style: ProductionStyleId | null;
-  /** Whether the piece starts from a template or is made new; null for ideas and templates. */
+  /** Whether the piece starts from a template or is made new; null for every other order. */
   readonly basis: ProductionBasis | null;
   /** What the team asked the template to be, and the name it was saved under; null otherwise. */
   readonly template: TemplateOrder | null;
@@ -105,21 +108,30 @@ const waiting = (
   finishedAt: null,
 });
 
-/** An order for new ideas for a brand. */
-export const orderIdeas = (
-  brand: { readonly tenantId: TenantId; readonly brandId: BrandId },
-  order: Order,
-): ProductionJob =>
+interface BrandOf {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+}
+
+const orderForBrand = (kind: 'ideas' | 'learn', brand: BrandOf, order: Order): ProductionJob =>
   waiting(order, {
     tenantId: brand.tenantId,
     brandId: brand.brandId,
     itemId: null,
-    kind: 'ideas',
+    kind,
     style: null,
     basis: null,
     template: null,
     instruction: null,
   });
+
+/** An order for new ideas for a brand. */
+export const orderIdeas = (brand: BrandOf, order: Order): ProductionJob =>
+  orderForBrand('ideas', brand, order);
+
+/** An order to learn from the links waiting on the brand's inspiration board (ADR 0078). */
+export const orderLearning = (brand: BrandOf, order: Order): ProductionJob =>
+  orderForBrand('learn', brand, order);
 
 /**
  * What the team said to Claude, trimmed: one to MAX_INSTRUCTION_CHARS characters, newlines allowed,
@@ -237,6 +249,27 @@ export function finishTemplate(
     steps: [...job.steps, { at: now, note }].slice(-MAX_PRODUCTION_STEPS),
     template: { ...job.template, name: checked.value },
   });
+}
+
+/**
+ * The worker went through the links that waited: the order is done. `CONFLICT` `not_learning` for
+ * any other order, `not_yours` as for a report.
+ */
+export function finishLearning(
+  job: ProductionJob,
+  attempt: number,
+  now: Date,
+): Result<ProductionJob, AppError> {
+  const held = checkHeld(job, attempt);
+  if (!held.ok) return held;
+  if (job.kind !== 'learn') {
+    return err(
+      new AppError('CONFLICT', 'This order is not to learn from links', {
+        details: { reason: 'not_learning' },
+      }),
+    );
+  }
+  return ok(settleJob(job, 'done', now));
 }
 
 const closed = (
@@ -391,7 +424,7 @@ export function planJob(
 ): Result<ProductionJob, AppError> {
   const held = checkHeld(job, attempt);
   if (!held.ok) return held;
-  if (job.kind === 'ideas' || job.kind === 'template') {
+  if (isBrandOrder(job.kind) || job.kind === 'template') {
     return err(
       new AppError('CONFLICT', 'Only an order to make or fix a piece has a plan', {
         details: { reason: 'not_a_piece' },

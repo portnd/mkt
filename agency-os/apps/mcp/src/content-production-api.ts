@@ -89,6 +89,14 @@ export interface ContentProductionApi {
     jobId: string,
     finished: { readonly attempt: number; readonly name: string },
   ): Promise<ProductionJob>;
+  /** The worker went through the links that waited on the inspiration board (ADR 0078). */
+  finishLearningJob(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    jobId: string,
+    finished: { readonly attempt: number },
+  ): Promise<ProductionJob>;
   reportProductionJob(
     token: string,
     tenantId: string,
@@ -154,6 +162,17 @@ export function createContentProductionApi(send: Send): ContentProductionApi {
         {
           method: 'POST',
           path: `${brand(tenantId, brandId)}/production/${id(jobId)}/template`,
+          body: finished,
+        },
+        productionJobSchema,
+      ),
+
+    finishLearningJob: async (token, tenantId, brandId, jobId, finished) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${brand(tenantId, brandId)}/production/${id(jobId)}/learned`,
           body: finished,
         },
         productionJobSchema,

@@ -127,6 +127,18 @@ const ROUTES: readonly RouteCase[] = [
     payload: { text: 'https://www.instagram.com/p/AAA/', note: 'ชอบโทนสี' },
   },
   {
+    name: 'see how the learning goes',
+    method: 'GET',
+    url: `${BASE}/inspiration/reading`,
+    permission: 'growth.read',
+  },
+  {
+    name: 'ask for the links to be learned from',
+    method: 'POST',
+    url: `${BASE}/inspiration/reading`,
+    permission: 'growth.write',
+  },
+  {
     name: 'list inspiration keys',
     method: 'GET',
     url: `${BASE}/inspiration/keys`,

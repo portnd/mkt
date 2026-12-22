@@ -102,6 +102,25 @@ describe('a helper key on the API', () => {
     expect((await send('GET', ITEMS)).statusCode).toBe(200);
   });
 
+  it('learns from the board for an order, but never adds to it, asks for one or makes a key', async () => {
+    const board = `/v1/tenants/${TENANT_A}/brands/${BRAND_1}/growth/inspiration`;
+    const link = `${board}/00000000-0000-7000-8000-0000000000d4`;
+    expect((await send('GET', board)).statusCode).toBe(200);
+    const learned = { summary: 'ก', takeaway: 'ข' };
+    expect((await send('POST', `${link}/learned`, undefined, learned)).statusCode).toBe(200);
+    const status = { status: 'unreadable' };
+    expect((await send('POST', `${link}/status`, undefined, status)).statusCode).toBe(200);
+    const done = `/v1/tenants/${TENANT_A}/brands/${BRAND_1}/content/production/00000000-0000-7000-8000-0000000000e1/learned`;
+    expect((await send('POST', done, undefined, { attempt: 1 })).statusCode).toBe(200);
+    for (const [path, body] of [
+      ['', { text: 'https://a.example/1' }],
+      ['/reading', undefined],
+      ['/keys', { label: 'x' }],
+    ] as const) {
+      expect((await send('POST', `${board}${path}`, undefined, body)).statusCode).toBe(403);
+    }
+  });
+
   it('refuses a write no order needs, before the service hears of it', async () => {
     const before = api.contentPort.calls.length;
     for (const action of ['archive', 'revise', 'unschedule']) {
@@ -244,6 +263,10 @@ describe('routes a helper key opens', () => {
         `PUT ${B}/content/production/:jobId/plan`,
         `POST ${B}/content/production/:jobId/report`,
         `POST ${B}/content/production/:jobId/template`,
+        // An order to learn: what each link taught, and the end of the order (ADR 0078).
+        `POST ${B}/content/production/:jobId/learned`,
+        `POST ${B}/growth/inspiration/:linkId/learned`,
+        `POST ${B}/growth/inspiration/:linkId/status`,
         `PATCH ${B}/content/items/:itemId`,
         `POST ${B}/content/items/:itemId/guardrail-check`,
         `POST ${B}/content/items/:itemId/submit`,

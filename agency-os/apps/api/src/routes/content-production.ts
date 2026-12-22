@@ -295,6 +295,33 @@ export const contentProductionRoutes: FastifyPluginCallbackZod<{
       ),
   );
 
+  app.post(
+    `${brand}/production/:jobId/learned`,
+    {
+      config: { access: access.tenant('content.write', HELPER) },
+      schema: {
+        summary: 'Say an order to learn is done',
+        description:
+          'For the worker of an order of kind learn, once every link that waited on the ' +
+          'inspiration board was learned from or marked unreadable (ADR 0078): closes the order. ' +
+          '409 `not_learning` for another order, `not_yours` when it was given to a later try.',
+        tags: ['content'],
+        params: brandParams.extend({ jobId: z.uuid() }),
+        body: z.strictObject({ attempt: z.number().int().min(1) }),
+        response: { 200: jobView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await production.finishLearning(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.jobId,
+          request.body,
+        ),
+      ),
+  );
+
   app.put(
     `${brand}/production/:jobId/plan`,
     {

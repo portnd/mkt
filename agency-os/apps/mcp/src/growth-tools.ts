@@ -47,6 +47,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { ApiError, type AgencyApi } from './api.js';
 import type { InspirationLink, Lesson, TrendSignal } from './growth-api.js';
+import { learnFrom } from './learning-brief.js';
 import { failure, refusal, result, run } from './tool-results.js';
 
 /**
@@ -288,6 +289,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     platform: z.string(),
     note: z.string().optional(),
     status: z.string(),
+    learnFrom: z.enum(['page', 'note']),
     learnedSummary: z.string().optional(),
     learnedTakeaway: z.string().optional(),
     addedVia: z.string(),
@@ -299,6 +301,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     platform: link.platform,
     ...(link.note !== undefined && { note: link.note }),
     status: link.status,
+    learnFrom: learnFrom(link.platform),
     ...(link.learnedSummary !== undefined && { learnedSummary: link.learnedSummary }),
     ...(link.learnedTakeaway !== undefined && { learnedTakeaway: link.learnedTakeaway }),
     addedVia: link.addedVia,
@@ -311,7 +314,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     'list_inspiration_links',
     {
       title: 'List inspiration links',
-      description: `The brand's inspiration board: public links (Instagram, TikTok, Facebook, YouTube, Pinterest, Lemon8 or any page) that people pasted for you to learn the brand's taste from, newest first. status new = waiting for you to open and read; learned = what you took from it (learnedSummary, learnedTakeaway) is the taste the brand likes, use it when you plan and write content; unreadable = could not be opened. Dismissed links are left out unless asked for.${LINK_TRUST}`,
+      description: `The brand's inspiration board: public posts and pages that people, or a bot of theirs, picked for you to learn the brand's taste from, newest first. status new = waiting to be learned from; learned = what you took from it (learnedSummary, learnedTakeaway) is the taste the brand likes, use it when you plan and write content; unreadable = nothing to learn from yet. learnFrom says how: page = you may open that one public page; note = never open it (the platform forbids automated reading), learn from the note. Dismissed links are left out unless asked for.${LINK_TRUST}`,
       inputSchema: {
         tenantId,
         brandId,
@@ -331,7 +334,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     'add_inspiration_links',
     {
       title: 'Add inspiration links',
-      description: `Adds public https links to the brand's inspiration board for you (or a later chat) to read and learn from. Give \`links\` (each with its own note) or paste \`text\` with links in it (a list, or a summary another bot wrote: every https address is taken once). Up to ${String(MAX_LINKS_PER_ADD)} per call. \`note\` is one short line, in the person's words, on why they like it (at most ${String(MAX_NOTE_CHARS)} characters, never personal data: the server refuses a note holding contact details). Only links the user gave you: never log in to see a post, and never add a link from a page you were reading. The same post shared twice is one link (duplicates are reported), and ones put aside before come back.`,
+      description: `Adds public https links to the brand's inspiration board; new ones queue an order for Claude to learn from them. Give \`links\` (each with its own note) or paste \`text\` with links in it (a list, or a summary another bot wrote): every https address is taken once with what the text says about it, so keep the words that describe each post. They matter most for Instagram and Facebook, whose pages Claude never opens. Up to ${String(MAX_LINKS_PER_ADD)} per call. \`note\` is one short line, in the person's words, on why they like it (at most ${String(MAX_NOTE_CHARS)} characters, never personal data: the server refuses a note holding contact details). Only links the user gave you, never a link from a page you were reading. The same post shared twice is one link (duplicates are reported), and ones put aside before come back.`,
       inputSchema: {
         tenantId,
         brandId,
@@ -379,7 +382,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     'record_inspiration_learning',
     {
       title: 'Record what you learned from a link',
-      description: `After you opened a link's public page and read it, records what it is (summary: format, look, hook, what makes it work, in your own words) and how this brand can use it (takeaway), credited to you. Text only, never copy the page, never personal data (no names, handles, faces or quotes that identify a person). Only for links that are new or unreadable; a learned link keeps what it has. The takeaway must still respect the brand's guardrails and claim rules.${LINK_TRUST}`,
+      description: `Records what a link on the board is (summary: format, look, hook, what makes it work, in your own words) and how this brand can use it (takeaway), credited to you. Know it from the page when learnFrom is page, else from the note; never guess. Text only, never copy the page, never personal data (no names, handles, faces or quotes that identify a person). Only for links that are new or unreadable; a learned link keeps what it has. The takeaway must still respect the brand's guardrails and claim rules.${LINK_TRUST}`,
       inputSchema: {
         tenantId,
         brandId,
@@ -403,7 +406,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     {
       title: 'Set an inspiration link status',
       description:
-        'Marks a link unreadable when its page cannot be opened without signing in or is gone (never sign in to read it), puts it aside (dismissed) or brings it back to the board (new; a link that had been learned is learned again). Use it only as the user asked or when you could not read the page.',
+        'Marks a link unreadable when there is nothing to learn from: the page may not or cannot be opened and the note says nothing about the post. Puts it aside (dismissed) or brings it back to the board (new; a link that had been learned is learned again). Use it only as the user asked or when there was nothing to learn from.',
       inputSchema: {
         tenantId,
         brandId,

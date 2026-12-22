@@ -1,4 +1,4 @@
-import type { ProductionJob, ProductionService } from '@agency-os/content';
+import type { ProductionJob, ProductionService, LearningService } from '@agency-os/content';
 import { AppError, err, ok } from '@agency-os/kernel';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentProductionAdapter } from '../src/adapters/content-production.js';
@@ -254,6 +254,19 @@ describe('content production routes', () => {
     }
   });
 
+  it('says an order to learn is done for the try it belongs to', async () => {
+    const url = `${BRAND}/production/${JOB_1}/learned`;
+    const answer = await send({ method: 'POST', url, payload: { attempt: 2 } });
+    expect(answer.json()).toMatchObject({ kind: 'learn', status: 'done' });
+    expect(calls().at(-1)).toEqual({
+      method: 'finishLearning',
+      args: [SCOPE, BRAND_ID, JOB_1, { attempt: 2 }],
+    });
+    for (const payload of [{ attempt: 0 }, {}, { attempt: 1, name: 'x' }]) {
+      expect((await send({ method: 'POST', url, payload })).statusCode).toBe(400);
+    }
+  });
+
   it('passes a report on and refuses a malformed one', async () => {
     const url = `${BRAND}/production/${JOB_1}/report`;
     await send({ method: 'POST', url, payload: REPORT });
@@ -370,7 +383,17 @@ describe('createContentProductionAdapter', () => {
       ),
     ),
   };
-  const port = createContentProductionAdapter(service as unknown as ProductionService);
+  const learning = {
+    finish: vi.fn(() =>
+      Promise.resolve(
+        ok({ ...job, itemId: null, kind: 'learn', style: null, basis: null, status: 'done' }),
+      ),
+    ),
+  };
+  const port = createContentProductionAdapter(
+    service as unknown as ProductionService,
+    learning as unknown as LearningService,
+  );
   const scope = { tenantId: TENANT_A, userId: ALICE } as Parameters<typeof port.take>[0];
   const ref = { tenantId: TENANT_A, brandId: BRAND_ID, itemId: ITEM_1 };
   const actor = { type: 'user', id: ALICE };
@@ -467,6 +490,16 @@ describe('createContentProductionAdapter', () => {
       },
     });
     expect(service.keepAsTemplate).toHaveBeenCalledWith({ ...ref, actor, ...keep });
+    const learned = await port.finishLearning(scope, BRAND_ID, JOB_1, { attempt: 1 });
+    expect(learned).toMatchObject({ ok: true, value: { kind: 'learn', status: 'done' } });
+    expect(learned.ok && 'itemId' in learned.value).toBe(false);
+    expect(learning.finish).toHaveBeenCalledWith({
+      tenantId: TENANT_A,
+      brandId: BRAND_ID,
+      actor,
+      jobId: JOB_1,
+      attempt: 1,
+    });
     const done = await port.finishTemplate(scope, BRAND_ID, JOB_1, { attempt: 1, name: 'price' });
     expect(done).toMatchObject({
       ok: true,

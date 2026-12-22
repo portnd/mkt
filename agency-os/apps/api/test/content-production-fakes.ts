@@ -134,6 +134,8 @@ export function fakeContentProduction() {
           template: { title: 'ถาม-ตอบราคา', use: 'กังวลเรื่องราคา', group: 'hook' },
         }),
       ),
+    finishLearning: (...args) =>
+      answer('finishLearning', args, productionJobDto({ kind: 'learn', status: 'done' })),
     finishTemplate: (...args) =>
       answer(
         'finishTemplate',

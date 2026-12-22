@@ -607,6 +607,15 @@ export async function setTrendStatusAction(
   );
 }
 
+export async function requestInspirationReadingAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(await growth.requestInspirationReading(await requireApi('/'), tenantId, brandId));
+}
+
 export async function addInspirationAction(
   tenantId: string,
   brandId: string,

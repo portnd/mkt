@@ -35,6 +35,7 @@ export type InspirationLink = Json<`${typeof G}/inspiration`, 'get', 200>['items
 export type InspirationStatus = InspirationLink['status'];
 export type InspirationPlatform = InspirationLink['platform'];
 export type InspirationAdded = Json<`${typeof G}/inspiration`, 'post', 200>;
+export type InspirationReading = Json<`${typeof G}/inspiration/reading`, 'post', 200>;
 export type InspirationKey = Json<`${typeof G}/inspiration/keys`, 'get', 200>['items'][number];
 export type MadeInspirationKey = Json<`${typeof G}/inspiration/keys`, 'post', 201>;
 export type Lesson = Json<`${typeof G}/lessons`, 'get', 200>['items'][number];
@@ -89,7 +90,16 @@ export interface GrowthClient {
     linkId: string,
     status: 'new' | 'dismissed',
   ) => Promise<InspirationLink>;
-  /** The brand's send-only keys, never the keys themselves (ADR 0077). */
+  /** The newest order for Claude to learn from the links; null before the first (ADR 0078). */
+  readonly inspirationReading: (
+    tenantId: string,
+    brandId: string,
+  ) => Promise<InspirationReading | null>;
+  readonly requestInspirationReading: (
+    tenantId: string,
+    brandId: string,
+  ) => Promise<InspirationReading>;
+  /** The brand's send-only keys that still work, never the keys themselves (ADR 0077). */
   readonly listInspirationKeys: (
     tenantId: string,
     brandId: string,
@@ -183,6 +193,17 @@ export function createGrowthClient(client: Client<paths>): GrowthClient {
           params: { path: { tenantId, brandId, linkId } },
           body: { status },
         }),
+      );
+    },
+    async inspirationReading(tenantId, brandId) {
+      const { reading } = unwrap(
+        await client.GET(`${G}/inspiration/reading`, { params: brand(tenantId, brandId) }),
+      );
+      return reading;
+    },
+    async requestInspirationReading(tenantId, brandId) {
+      return unwrap(
+        await client.POST(`${G}/inspiration/reading`, { params: brand(tenantId, brandId) }),
       );
     },
     async listInspirationKeys(tenantId, brandId) {

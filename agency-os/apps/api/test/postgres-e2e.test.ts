@@ -104,6 +104,7 @@ import {
   createMediaLibraryService,
   createMediaReviewService,
   createIdeaService,
+  createLearningService,
   createProductionService,
   createProductionHelperService,
   createKyselyHelperKeys,
@@ -343,6 +344,16 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       }),
       clock: { now: () => NOW },
     });
+    const learning = createLearningService({
+      uow: createKyselyContentUnitOfWork({
+        db,
+        ids: uuidV7Generator,
+        clock: { now: () => NOW },
+      }),
+      brands: createContentBrandSource(brandBrain),
+      ids: uuidV7Generator,
+      clock: { now: () => NOW },
+    });
     const growth = createGrowthService({
       uow: createKyselyGrowthUnitOfWork({ db, ids: uuidV7Generator, clock: { now: () => NOW } }),
       brands: createBrandFacts(brandBrain),
@@ -351,6 +362,9 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       containsPersonalData: (text) => text.includes('@'),
       inboxRandom: { bytes: (length) => new Uint8Array(randomBytes(length)) },
       inboxKeys: createKyselyInspirationKeyLookup(db),
+      linksWaiting: async (ref, actor) => {
+        await learning.linksArrived({ ...ref, actor });
+      },
       ids: uuidV7Generator,
       clock: { now: () => NOW },
     });
@@ -581,6 +595,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           ids: uuidV7Generator,
           clock: fixedClock,
         }),
+        learning,
       ),
       contentProductionHelpers: createContentProductionHelperAdapter(
         createProductionHelperService({
@@ -676,7 +691,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           clock: { now: () => NOW },
         }),
       ),
-      growth: createGrowthAdapter(growth),
+      growth: createGrowthAdapter(growth, learning),
       insight: createInsightAdapter(insight, insightReadModels),
       media: createMediaAdapter(
         createMediaService({
@@ -2474,6 +2489,34 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       });
       expect(sent.statusCode).toBe(200);
       expect(sent.json()).toEqual({ added: 2, duplicates: 0, restored: 0, rejected: [] });
+      // The links queued one order; Claude takes it, learns and closes it (ADR 0078).
+      const content = `${base}/${brandId}/content`;
+      const reading = async () =>
+        (await call(viewer.subject, 'GET', `${board}/reading`)).json<{
+          reading: { jobId: string; status: string } | null;
+        }>().reading;
+      expect(await reading()).toMatchObject({ status: 'queued' });
+      expect((await call(viewer.subject, 'POST', `${board}/reading`)).statusCode).toBe(403);
+      const asked = await call(admin.subject, 'POST', `${board}/reading`);
+      expect(asked.json<{ jobId: string }>().jobId).toBe((await reading())?.jobId);
+      const taken = await call(
+        owner.subject,
+        'POST',
+        `/v1/tenants/${owner.tenantId}/content/production/take`,
+        { kinds: ['learn'] },
+      );
+      const { job } = taken.json<{ job: { id: string; kind: string; attempt: number } }>();
+      expect(job.kind).toBe('learn');
+      const closing = { attempt: job.attempt };
+      const closed = await call(
+        owner.subject,
+        'POST',
+        `${content}/production/${job.id}/learned`,
+        closing,
+      );
+      expect(closed.json()).toMatchObject({ kind: 'learn', status: 'done' });
+      expect(await reading()).toMatchObject({ status: 'done' });
+
       const links = (await call(viewer.subject, 'GET', board)).json<{
         items: { addedVia: string; addedBy: { type: string; id: string } }[];
       }>().items;
@@ -2534,7 +2577,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
       const viewer = await seedMember(owner.tenantId, 'client_viewer');
 
       const added = await call(admin.subject, 'POST', board, {
-        text: 'สรุปจาก Grok\n1. https://www.instagram.com/p/AAA/?igsh=1\n2) https://vm.tiktok.com/ZS1/ ซ้ำ https://instagram.com/p/AAA',
+        text: 'สรุปจาก Grok\n1. https://www.instagram.com/p/AAA/?igsh=1 นู้ดขอบทอง\n2) https://vm.tiktok.com/ZS1/\nhttps://instagram.com/p/AAA',
         note: 'ชอบโทนสี',
       });
       expect(added.statusCode).toBe(200);
@@ -2543,7 +2586,7 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         duplicates: unknown[];
       }>();
       expect(first.added.map((link) => [link.platform, link.addedVia, link.note])).toEqual([
-        ['instagram', 'page', 'ชอบโทนสี'],
+        ['instagram', 'page', 'ชอบโทนสี · นู้ดขอบทอง'],
         ['tiktok', 'page', 'ชอบโทนสี'],
       ]);
       const again = await call(admin.subject, 'POST', board, {

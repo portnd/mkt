@@ -63,6 +63,8 @@ export {
   MAX_LINKS_PER_ADD,
   MAX_NOTE_CHARS,
   MAX_WAITING_LINKS,
+  mayOpen,
+  WORDS_ONLY_PLATFORMS,
   type InspirationPlatform,
   type InspirationSource,
   type InspirationStatus,
