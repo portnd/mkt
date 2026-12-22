@@ -21,6 +21,12 @@ export interface ProductionJobStore {
   openIdeasForUpdate(brandId: BrandId): Promise<ProductionJob | undefined>;
   /** The brand's newest order for ideas, whatever became of it. */
   latestIdeas(brandId: BrandId): Promise<ProductionJob | undefined>;
+  /** The brand's queued or working order to learn, locked as {@link openIdeasForUpdate} is. */
+  openLearningForUpdate(brandId: BrandId): Promise<ProductionJob | undefined>;
+  /** The brand's newest order to learn, whatever became of it. */
+  latestLearning(brandId: BrandId): Promise<ProductionJob | undefined>;
+  /** How many orders to learn the brand had since `since`. */
+  learningOrderedSince(brandId: BrandId, since: Date): Promise<number>;
   findForUpdate(brandId: BrandId, jobId: ProductionJobId): Promise<ProductionJob | undefined>;
   /** The item's newest job, whatever became of it. */
   latest(brandId: BrandId, itemId: ContentItemId): Promise<ProductionJob | undefined>;
@@ -35,7 +41,8 @@ export interface ProductionJobStore {
   ): Promise<ProductionJob | undefined>;
   /**
    * The newest job of each item of the brand, and its newest order for ideas, when they still
-   * matter: waiting, being worked on, or blocked. Oldest order first, at most `limit`.
+   * matter: waiting, being worked on, or blocked. Oldest order first, at most `limit`. Orders to
+   * learn are left out: the inspiration board shows those.
    */
   current(brandId: BrandId, limit: number): Promise<ProductionJob[]>;
   /**

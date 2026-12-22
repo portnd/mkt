@@ -6,6 +6,7 @@ import {
   addInspiration,
   createInboxKey,
   inspirationPath,
+  requestInspirationReading,
   revokeInboxKey,
   setInspirationStatus,
 } from './growth-handlers';
@@ -61,7 +62,7 @@ describe('parseInspirationForm', () => {
 
 describe('addedMessage', () => {
   it('says what was added and what was left out, in words', () => {
-    expect(addedMessage({ ...NONE, added: [1, 2] })).toBe('เพิ่มแล้ว 2 ลิงก์ Claude จะเปิดอ่านให้');
+    expect(addedMessage({ ...NONE, added: [1, 2] })).toBe('เพิ่มแล้ว 2 ลิงก์ เข้าคิวให้ Claude แล้ว');
     expect(
       addedMessage({
         added: [1],
@@ -75,7 +76,7 @@ describe('addedMessage', () => {
         ],
       }),
     ).toBe(
-      'เพิ่มแล้ว 1 ลิงก์ Claude จะเปิดอ่านให้ · นำกลับมา 1 ลิงก์ · มีอยู่แล้ว 2 ลิงก์ · ลิงก์ใช้ไม่ได้ 1 · ' +
+      'เพิ่มแล้ว 1 ลิงก์ เข้าคิวให้ Claude แล้ว · นำกลับมา 1 ลิงก์ · มีอยู่แล้ว 2 ลิงก์ · ลิงก์ใช้ไม่ได้ 1 · ' +
         'ไม่รับโน้ตที่มีข้อมูลส่วนตัว 1 ลิงก์ · เกินครั้งละ 30 ลิงก์ 1 (วางส่วนที่เหลือใหม่) · รอ Claude อ่านเต็มแล้ว 1',
     );
   });
@@ -96,7 +97,7 @@ describe('inspiration handlers', () => {
         form({ text: 'https://a.com/1 https://a.com/2', note: 'สวย' }),
       ),
     ).toEqual({
-      state: { status: 'success', message: 'เพิ่มแล้ว 3 ลิงก์ Claude จะเปิดอ่านให้' },
+      state: { status: 'success', message: 'เพิ่มแล้ว 3 ลิงก์ เข้าคิวให้ Claude แล้ว' },
       revalidate: PAGE,
     });
     expect(growth.addInspiration).toHaveBeenCalledWith(
@@ -133,6 +134,19 @@ describe('inspiration handlers', () => {
     expect(growth.setInspirationStatus).toHaveBeenLastCalledWith(T, B, X, 'new');
     expect(await setInspirationStatus(api, T, B, X, 'learned')).toEqual(BAD_REFERENCE);
     expect(await setInspirationStatus(api, T, B, 'nope', 'new')).toEqual(BAD_REFERENCE);
+  });
+});
+
+describe('requestInspirationReading', () => {
+  it('asks Claude to learn from the links that wait, and refuses a bad id', async () => {
+    const growth = { requestInspirationReading: vi.fn(() => Promise.resolve(undefined)) };
+    const api = { growth } as unknown as ApiClient;
+    expect(await requestInspirationReading(api, T, B)).toEqual({
+      state: { status: 'success', message: 'เข้าคิวให้ Claude แล้ว' },
+      revalidate: PAGE,
+    });
+    expect(growth.requestInspirationReading).toHaveBeenCalledWith(T, B);
+    expect(await requestInspirationReading(api, 'nope', B)).toEqual(BAD_REFERENCE);
   });
 });
 

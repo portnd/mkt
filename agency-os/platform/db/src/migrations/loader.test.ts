@@ -132,6 +132,9 @@ describe('loadMigrations', () => {
       'content_platform_metrics_validate',
       'growth_inspiration_links',
       'growth_inspiration_keys',
+      'content_production_learn',
+      'content_production_learn_validate',
+      'content_production_learn_index',
     ]);
   });
 });

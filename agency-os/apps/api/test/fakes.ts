@@ -50,6 +50,7 @@ import type {
   ReadinessRequirementDto,
   TenantView,
   InspirationKeyDto,
+  InspirationReadingDto,
   InspirationLinkDto,
   TrendSignalDto,
   UserRecord,
@@ -926,6 +927,15 @@ export const LINK_1 = '00000000-0000-7000-8000-0000000000d4';
 export const KEY_1 = '00000000-0000-7000-8000-0000000000d5';
 export const INBOX_KEY = `ik_${'A'.repeat(43)}`;
 
+export function readingDto(overrides: Partial<InspirationReadingDto> = {}): InspirationReadingDto {
+  return {
+    jobId: '00000000-0000-7000-8000-0000000000d6',
+    status: 'queued',
+    requestedAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
 export function inspirationKeyDto(overrides: Partial<InspirationKeyDto> = {}): InspirationKeyDto {
   return {
     id: KEY_1,
@@ -1176,6 +1186,8 @@ export function fakeGrowth(): GrowthPort & {
         restored: [],
         rejected: [],
       }),
+    inspirationReading: (...args) => answer('inspirationReading', args, readingDto()),
+    requestInspirationReading: (...args) => answer('requestInspirationReading', args, readingDto()),
     listInspirationKeys: (...args) => answer('listInspirationKeys', args, [inspirationKeyDto()]),
     createInspirationKey: (...args) =>
       answer('createInspirationKey', args, { key: inspirationKeyDto(), secret: INBOX_KEY }),

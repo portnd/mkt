@@ -1,7 +1,11 @@
 import type { Embedder } from '@agency-os/agent-runtime';
 import type { Clock, IdGenerator, TenantId } from '@agency-os/kernel';
 import { createInbox, type Inbox } from './inbox.js';
-import { createInspiration, type Inspiration } from './inspiration.js';
+import {
+  createInspiration,
+  type Inspiration,
+  type InspirationDependencies,
+} from './inspiration.js';
 import { createLearning, type Learning } from './learning.js';
 import { createPlaybook, type Playbook } from './playbook.js';
 import type {
@@ -41,6 +45,8 @@ export interface GrowthServiceDependencies {
    */
   readonly inboxRandom?: SecureRandom;
   readonly inboxKeys?: InspirationKeyLookup;
+  /** Told when links wait for Claude, so an order to learn from them can be queued (ADR 0078). */
+  readonly linksWaiting?: InspirationDependencies['linksWaiting'];
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

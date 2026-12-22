@@ -1720,6 +1720,13 @@ export interface ContentProductionPort {
     jobId: string,
     finished: { readonly attempt: number; readonly name: string },
   ): Promise<Result<ProductionJobDto, AppError>>;
+  /** The worker went through the links that waited on the inspiration board (ADR 0078). */
+  finishLearning(
+    scope: TenantAccessScope,
+    brandId: string,
+    jobId: string,
+    finished: { readonly attempt: number },
+  ): Promise<Result<ProductionJobDto, AppError>>;
   /** `kinds` keeps to orders of those kinds. */
   take(
     scope: TenantAccessScope,
@@ -2748,6 +2755,16 @@ export interface InspirationLinkDto {
   readonly updatedAt: string;
 }
 
+/** The newest order for Claude to learn from the board's links (ADR 0078). */
+export interface InspirationReadingDto {
+  readonly jobId: string;
+  readonly status: ProductionStatus;
+  /** What Claude said last: where it is, or what it needs. */
+  readonly note?: string;
+  readonly requestedAt: string;
+  readonly finishedAt?: string;
+}
+
 /** A send-only key of the inspiration board (ADR 0077); the key itself is never shown again. */
 export interface InspirationKeyDto {
   readonly id: string;
@@ -2755,7 +2772,6 @@ export interface InspirationKeyDto {
   readonly label: string;
   readonly createdAt: string;
   readonly lastUsedAt?: string;
-  readonly revokedAt?: string;
 }
 
 export interface AddInspirationResultDto {
@@ -2803,6 +2819,16 @@ export interface GrowthPort {
       readonly source: 'page' | 'chat';
     },
   ): Promise<Result<AddInspirationResultDto, AppError>>;
+  /** Null before the first order. */
+  inspirationReading(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<InspirationReadingDto | null, AppError>>;
+  /** Queues an order to read the links that wait; the open one when there is one. */
+  requestInspirationReading(
+    scope: TenantAccessScope,
+    brandId: string,
+  ): Promise<Result<InspirationReadingDto, AppError>>;
   listInspirationKeys(
     scope: TenantAccessScope,
     brandId: string,

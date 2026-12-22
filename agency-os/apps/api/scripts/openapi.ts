@@ -176,6 +176,7 @@ const app = await buildApp({
     plan: unused,
     keepAsTemplate: unused,
     finishTemplate: unused,
+    finishLearning: unused,
   },
   contentProductionHelpers: {
     connect: unused,
@@ -322,6 +323,8 @@ const app = await buildApp({
     setSignalStatus: unused,
     listInspiration: unused,
     addInspiration: unused,
+    inspirationReading: unused,
+    requestInspirationReading: unused,
     listInspirationKeys: unused,
     createInspirationKey: unused,
     revokeInspirationKey: unused,

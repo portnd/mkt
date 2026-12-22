@@ -201,6 +201,8 @@ describe('growth (PostgreSQL)', () => {
   });
   const ownedTenants: TenantId[] = [];
   let service: GrowthService;
+  /** Who was told that links wait, and for which brand. */
+  const waited: [string, string][] = [];
 
   beforeAll(() => {
     const options = {
@@ -225,6 +227,10 @@ describe('growth (PostgreSQL)', () => {
       owned,
       containsPersonalData: (text) => text.includes('@') || /\d{9,}/.test(text.replaceAll('-', '')),
       inboxRandom: { bytes: (length) => randomBytes(length) },
+      linksWaiting: (ref, actor) => {
+        waited.push([ref.brandId, actor.id]);
+        return Promise.resolve();
+      },
       inboxKeys: createKyselyInspirationKeyLookup(db),
       tenants: createGrowthTenantDirectory({
         scheduler: relay,
@@ -999,7 +1005,7 @@ describe('growth (PostgreSQL)', () => {
       expect(
         outcome.added.map((link) => [link.platform, link.urlKey, link.note, link.status]),
       ).toEqual([
-        ['instagram', 'instagram.com/p/aaa', 'ชอบโทนสี', 'new'],
+        ['instagram', 'instagram.com/p/aaa', 'ชอบโทนสี · นู้ดสวย', 'new'],
         ['tiktok', 'vm.tiktok.com/zs1', 'ชอบโทนสี', 'new'],
       ]);
       expect(outcome).toMatchObject({ duplicates: [], restored: [], rejected: [] });
@@ -1020,6 +1026,68 @@ describe('growth (PostgreSQL)', () => {
       expect(audit[0]?.metadata).toMatchObject({ added: 2, via: 'page' });
       // The notes are the person's words: counts and ids only.
       expect(JSON.stringify(audit)).not.toContain('ชอบโทนสี');
+    });
+
+    it('keeps what a paste says about each link, after the person’s note, and drops contacts', async () => {
+      const ref = await brand(null);
+      const outcome = value(
+        await add(
+          ref,
+          `https://www.instagram.com/p/W1/
+เล็บนู้ดขอบทอง ทรงอัลมอนด์
+
+https://www.instagram.com/p/W2/
+โทร 0812345678 จองคิวได้
+
+https://www.instagram.com/p/W3/`,
+          { note: 'ชอบโทนสี' },
+        ),
+      );
+      expect(outcome.added.map((link) => link.note)).toEqual([
+        'ชอบโทนสี · เล็บนู้ดขอบทอง ทรงอัลมอนด์',
+        'ชอบโทนสี',
+        'ชอบโทนสี',
+      ]);
+      expect(outcome.rejected).toEqual([]);
+      const long = value(await add(ref, `https://a.example/l ${'ก'.repeat(600)}`, { note: 'ย' }));
+      expect(Array.from(only(long.added).note ?? '')).toHaveLength(500);
+    });
+
+    it('takes words that come later: they fill a missing note, and wake a link with nothing to learn from', async () => {
+      const ref = await brand(null);
+      const url = 'https://www.instagram.com/p/LATER/';
+      const link = only(value(await add(ref, url)).added);
+      expect(link.note).toBeNull();
+      const filled = value(await add(ref, `${url} แดงโครม`));
+      expect(only(filled.duplicates)).toMatchObject({
+        id: link.id,
+        note: 'แดงโครม',
+        status: 'new',
+      });
+      // Words already there are the person's; a later paste does not replace them.
+      expect(only(value(await add(ref, `${url} อื่น`)).duplicates).note).toBe('แดงโครม');
+      value(await service.setInspirationStatus(ref, link.id, 'unreadable', CHAT));
+      expect(only(value(await add(ref, url)).duplicates).status).toBe('unreadable');
+      const woken = value(await add(ref, `${url} ทรงสั้น สีแดงโครม`));
+      expect(only(woken.restored)).toMatchObject({ status: 'new', note: 'ทรงสั้น สีแดงโครม' });
+    });
+
+    it('says once per add that links wait, and stays quiet when none does', async () => {
+      const ref = await brand(null);
+      const told = () => waited.filter(([brandId]) => brandId === ref.brandId);
+      const added = value(await add(ref, 'https://a.example/1 https://a.example/2')).added;
+      expect(told()).toEqual([[ref.brandId, 'gam']]);
+      value(await add(ref, 'https://a.example/1'));
+      await add(ref, 'ไม่มีลิงก์');
+      expect(told()).toHaveLength(1);
+      const [first] = added;
+      const learning = { summary: 'ก', takeaway: 'ข' };
+      const id = first?.id ?? ('' as never);
+      value(await service.learnInspiration(ref, id, learning, CHAT));
+      value(await service.setInspirationStatus(ref, id, 'dismissed', PERSON));
+      // It comes back learned, so there is nothing to wait for.
+      value(await add(ref, 'https://a.example/1'));
+      expect(told()).toHaveLength(1);
     });
 
     it('refuses a note with personal data, a bad address and an empty paste', async () => {
@@ -1232,7 +1300,13 @@ describe('growth (PostgreSQL)', () => {
       expect(JSON.stringify(listed)).not.toContain(secret);
       value(await service.revokeInspirationKey(ref, key.id, gam));
       value(await service.revokeInspirationKey(ref, key.id, gam));
-      expect(value(await service.listInspirationKeys(ref))[0]?.revokedAt).toEqual(clock.now());
+      // Gone from the list at once; the row and the audit log keep that it was there.
+      expect(value(await service.listInspirationKeys(ref))).toEqual([]);
+      const kept = await admin<{ revoked_at: Date }>(
+        'SELECT revoked_at FROM growth.inspiration_keys WHERE id = $1',
+        [key.id],
+      );
+      expect(kept).toEqual([{ revoked_at: clock.now() }]);
       const audit = await admin<{ action: string; metadata: Record<string, unknown> }>(
         `SELECT action, metadata FROM core.audit_events
           WHERE tenant_id = $1 AND action LIKE 'growth.inspiration_key_%' ORDER BY seq`,

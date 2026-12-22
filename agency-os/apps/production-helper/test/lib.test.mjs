@@ -58,13 +58,13 @@ test('reads helper.json and refuses what it does not expect', () => {
 });
 
 test('starts every kind of order Claude works on, a template too, and no other', () => {
-  const jobs = ['ideas', 'make', 'fix', 'template', 'video'].map((kind, n) => ({
+  const jobs = ['ideas', 'make', 'fix', 'template', 'learn', 'video'].map((kind, n) => ({
     id: id(n + 1),
     kind,
   }));
   assert.deepEqual(
     choose(jobs, new Map(), { maxJobs: 9 }).map((j) => j.kind),
-    ['ideas', 'make', 'fix', 'template'],
+    ['ideas', 'make', 'fix', 'template', 'learn'],
   );
 });
 

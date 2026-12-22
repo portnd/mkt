@@ -49,6 +49,7 @@ import {
   createZipArchiver,
   createMetaChannelDirectory,
   createIdeaService,
+  createLearningService,
   createProductionService,
   createProductionHelperService,
   createKyselyHelperKeys,
@@ -360,9 +361,22 @@ const growth = createGrowthService({
   // Send-only keys of the inspiration board (ADR 0077).
   inboxRandom: secureRandom,
   inboxKeys: createKyselyInspirationKeyLookup(db),
+  linksWaiting: async (ref, actor) => {
+    // The links are saved by now: an order that cannot be queued is asked for on the page.
+    try {
+      const asked = await learningOrders().linksArrived({ ...ref, actor });
+      if (!asked.ok) throw asked.error;
+    } catch (error) {
+      logger.warn({ err: error, brandId: ref.brandId }, 'no order to learn from new links');
+    }
+  },
   ids: uuidV7Generator,
   clock: systemClock,
 });
+/** Orders to learn from the board (ADR 0078); the queue's unit of work is made further down. */
+function learningOrders() {
+  return learning;
+}
 const metaAdsReport = createMetaAdsReportService({ store: createMetaAdsReportStore({ db }) });
 
 const containsPersonalData = (text: string) =>
@@ -434,6 +448,12 @@ const contentUow = createKyselyContentUnitOfWork({
   ids: uuidV7Generator,
   clock: systemClock,
   vaultKey,
+});
+const learning = createLearningService({
+  uow: contentUow,
+  brands: createContentBrandSource(brandBrain),
+  ids: uuidV7Generator,
+  clock: systemClock,
 });
 const mediaStore =
   config.MEDIA_ROOT === undefined ? undefined : createFileMediaStore(config.MEDIA_ROOT);
@@ -627,6 +647,7 @@ const app = await buildApp({
       ids: uuidV7Generator,
       clock: systemClock,
     }),
+    learning,
   ),
   contentProductionHelpers: createContentProductionHelperAdapter(
     createProductionHelperService({
@@ -669,7 +690,7 @@ const app = await buildApp({
       clock: systemClock,
     }),
   ),
-  growth: createGrowthAdapter(growth),
+  growth: createGrowthAdapter(growth, learning),
   insight: createInsightAdapter(insight, insightReadModels),
   launch: createLaunchAdapter(createLaunchService(webDependencies)),
   research: createResearchAdapter(researchPrograms, research),

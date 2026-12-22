@@ -12,6 +12,7 @@ import {
   canMoveLink,
   extractLinks,
   MAX_LINKS_PER_ADD,
+  MAX_NOTE_CHARS,
   MAX_WAITING_LINKS,
   normalizeLink,
   validateLearning,
@@ -38,6 +39,11 @@ export interface InspirationDependencies {
   readonly brands: BrandFacts;
   /** True when text holds personal identifiers (email, phone, ID or card number, LINE ID). */
   readonly containsPersonalData: (text: string) => boolean;
+  /**
+   * Told after links that wait for Claude were saved, so it can be asked to learn from them
+   * (ADR 0078). It never fails the add: the links are kept whatever becomes of it.
+   */
+  readonly linksWaiting?: ((ref: BrandRef, actor: Actor) => Promise<void>) | undefined;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -48,7 +54,10 @@ export type RejectedReason = 'invalid' | 'personal_data' | 'board_full' | 'too_m
 export interface AddLinksInput {
   /** Addresses, each with its own note when it has one. */
   readonly items?: readonly { readonly url: string; readonly note?: string | undefined }[];
-  /** Free text with addresses in it (a list, or a chat bot's summary); the addresses are taken. */
+  /**
+   * Free text with addresses in it (a list, or a chat bot's summary). Each address is kept with
+   * what the text says about it.
+   */
   readonly text?: string | undefined;
   /** One note for every address found in `text`, or for `items` that have none of their own. */
   readonly note?: string | undefined;
@@ -58,9 +67,9 @@ export interface AddLinksInput {
 export interface AddLinksOutcome {
   /** New on the board, waiting for Claude. */
   readonly added: readonly InspirationLink[];
-  /** Already on the board; left as they were. */
+  /** Already on the board; at most their missing note was filled in. */
   readonly duplicates: readonly InspirationLink[];
-  /** Put aside before and brought back. */
+  /** Put aside before and brought back, or could not be read and now came with words about it. */
   readonly restored: readonly InspirationLink[];
   readonly rejected: readonly { readonly input: string; readonly reason: RejectedReason }[];
 }
@@ -94,6 +103,12 @@ export interface Inspiration {
 /** A link brought back keeps what Claude had learned: it is `learned` again, else it waits. */
 const backTo = (link: InspirationLink): 'new' | 'learned' =>
   link.learnedSummary === null ? 'new' : 'learned';
+
+/** The person's note and what the paste says about the link, in one line within the limit. */
+const withWords = (note: string | null, words: string | undefined): string | null => {
+  const both = [note, words].filter((part) => part !== null && part !== undefined).join(' · ');
+  return both === '' ? null : Array.from(both).slice(0, MAX_NOTE_CHARS).join('').trim();
+};
 
 const notFound = (what: string) => new AppError('NOT_FOUND', `${what} not found`);
 
@@ -134,8 +149,12 @@ export function createInspiration(deps: InspirationDependencies): Inspiration {
       const common = validateNote(input.note);
       if (!common.ok) return common;
       const wanted = [
-        ...(input.items ?? []).map((item) => ({ url: item.url, note: item.note })),
-        ...extractLinks(input.text ?? '').map((url) => ({ url, note: undefined })),
+        ...(input.items ?? []).map((item) => ({
+          url: item.url,
+          note: item.note,
+          words: undefined,
+        })),
+        ...extractLinks(input.text ?? '').map((link) => ({ ...link, note: undefined })),
       ];
       if (wanted.length === 0) {
         return err(
@@ -150,7 +169,7 @@ export function createInspiration(deps: InspirationDependencies): Inspiration {
       }
       if (!(await deps.brands.brandExists(ref))) return err(notFound('Brand'));
       const now = deps.clock.now();
-      return deps.uow.run(scope(ref.tenantId), async (tx) => {
+      const outcome = await deps.uow.run(scope(ref.tenantId), async (tx) => {
         const added: InspirationLink[] = [];
         const duplicates: InspirationLink[] = [];
         const restored: InspirationLink[] = [];
@@ -175,12 +194,23 @@ export function createInspiration(deps: InspirationDependencies): Inspiration {
             rejected.push({ input: item.url, reason: 'personal_data' });
             continue;
           }
+          // Words taken from a paste nobody checked are left out rather than refuse the link.
+          const words =
+            item.words !== undefined && deps.containsPersonalData(item.words)
+              ? undefined
+              : item.words;
+          const about = withWords(note.value, words);
           const known = await tx.inspiration.findByKey(ref.brandId, link.value.urlKey, true);
           if (known !== undefined) {
             if (known.status === 'dismissed') {
               const back = backTo(known);
               restored.push(await tx.inspiration.update({ ...known, status: back }));
               if (back === 'new') waiting += 1;
+            } else if (known.status === 'unreadable' && about !== null) {
+              restored.push(await tx.inspiration.update({ ...known, status: 'new', note: about }));
+              waiting += 1;
+            } else if (known.status === 'new' && known.note === null && about !== null) {
+              duplicates.push(await tx.inspiration.update({ ...known, note: about }));
             } else {
               duplicates.push(known);
             }
@@ -195,7 +225,7 @@ export function createInspiration(deps: InspirationDependencies): Inspiration {
             tenantId: ref.tenantId,
             brandId: ref.brandId,
             ...link.value,
-            note: note.value,
+            note: about,
             status: 'new',
             learnedSummary: null,
             learnedTakeaway: null,
@@ -230,8 +260,13 @@ export function createInspiration(deps: InspirationDependencies): Inspiration {
             }),
           );
         }
-        return ok({ added, duplicates, restored, rejected });
+        return { added, duplicates, restored, rejected };
       });
+      // After the links are saved: an order for Claude must never outlive an add that failed.
+      if ([...outcome.added, ...outcome.restored].some((link) => link.status === 'new')) {
+        await deps.linksWaiting?.(ref, actor);
+      }
+      return ok(outcome);
     },
 
     async listInspiration(ref, query) {

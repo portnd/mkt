@@ -23,6 +23,7 @@ const WORKING: Readonly<Record<ProductionJob['kind'], string>> = {
   make: 'Claude กำลังทำชิ้นนี้',
   fix: 'Claude กำลังแก้ชิ้นนี้',
   template: 'Claude กำลังเตรียมแม่แบบจากชิ้นนี้',
+  learn: 'Claude กำลังเรียนรู้จากลิงก์ที่ชอบ',
 };
 
 export const isOpen = (job: Pick<ProductionJob, 'status'> | null): boolean =>

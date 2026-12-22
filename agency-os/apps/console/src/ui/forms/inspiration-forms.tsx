@@ -36,7 +36,8 @@ export function AddInspirationForm({
     >
       <Field
         id="inspiration-text"
-        label="วางลิงก์ที่ชอบ (วางทีเดียวหลายลิงก์ได้ หรือวางข้อความสรุปจากบอทที่มีลิงก์อยู่ในนั้น)"
+        label="วางลิงก์ที่ชอบ (หลายลิงก์ได้)"
+        hint="มีคำอธิบายติดมากับลิงก์ เช่น สรุปจากบอต ให้วางมาทั้งหมด Claude ใช้คำอธิบายนั้นเรียนรู้ด้วย"
         error={textError}
       >
         <textarea
@@ -44,7 +45,7 @@ export function AddInspirationForm({
           name="text"
           rows={5}
           maxLength={INSPIRATION_TEXT_MAX}
-          placeholder="https://www.instagram.com/p/…"
+          placeholder={'https://www.instagram.com/p/…\nเล็บนู้ดขอบทอง ทรงอัลมอนด์ ถ่ายใกล้ แสงนุ่ม'}
           className={INPUT_CLASS}
           {...describedBy('inspiration-text', textError)}
         />
@@ -77,7 +78,7 @@ export function inboxExample(secret: string): string {
     `curl -X POST ${INBOX_URL} \\`,
     `  -H "Authorization: Bearer ${secret}" \\`,
     '  -H "Content-Type: application/json" \\',
-    `  -d '{"text": "<ข้อความสรุปที่มีลิงก์อยู่ในนั้น>", "note": "ชอบตรงไหน"}'`,
+    `  -d '{"text": "<ลิงก์ และคำอธิบายว่าโพสต์เป็นแบบไหน เว้นบรรทัดระหว่างโพสต์>"}'`,
   ].join('\n');
 }
 

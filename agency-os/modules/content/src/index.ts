@@ -237,6 +237,11 @@ export {
   type WorkshopUpload,
 } from './infrastructure/workshop-link.js';
 export { createIdeaService, type IdeaBoard, type IdeaService } from './application/idea-service.js';
+export {
+  createLearningService,
+  MAX_LEARNING_ORDERS_PER_DAY,
+  type LearningService,
+} from './application/learning-service.js';
 export type { CustomerSource } from './application/production-ports.js';
 export {
   MAX_BATCH_IDEAS,

@@ -1,6 +1,7 @@
 # 0076. The inspiration board: links people paste for Claude to learn from
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0078](0078-new-links-queue-an-order-to-learn.md) (how links are
+  learned from, and that Instagram and Facebook pages are never opened)
 - **Date:** 2026-12-21
 - **Deciders:** Founder (sole decision-maker), Claude
 - **Related:** ADR [0040](0040-growth-content-loop.md), [0041](0041-learning-content-creator.md),
@@ -63,10 +64,8 @@ Claude's own short words are kept.
 
 ## Consequences
 
-- Nothing is learned until Claude is asked to read the board (the prompt, or a chat run by the team).
-  No schedule reads it by itself, because the reading is done in the chat (ADR 0030).
-- The writing prompts do not yet use the learned taste automatically; the creator reads it with
-  `list_inspiration_links` and the content prompts should be told to (a follow-up).
+- Links are learned from by the queue's worker, and the briefs for ideas, pieces and posts use what
+  was learned (ADR 0078, 2026-12-22). As first built, nothing was read until a person asked.
 - A bot that can send web requests adds links by itself with a send-only key (ADR 0077); the paste
   box and the MCP tool remain the other ways in.
 

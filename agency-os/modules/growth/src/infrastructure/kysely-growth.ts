@@ -867,6 +867,7 @@ function inspirationKeyStore(trx: ScopedTransaction, tenantId: TenantId): Inspir
     },
     async list(brandId, limit) {
       const rows = await scoped(brandId)
+        .where('revoked_at', 'is', null)
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc')
         .limit(limit)

@@ -32,8 +32,11 @@ export const HEADERS_SCRIPT = fileURLToPath(new URL('./mcp-headers.mjs', import.
 /** The Keychain item that holds each workspace's helper token, one account per tenant id. */
 export const KEYCHAIN_SERVICE = 'agency-os-production-helper';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** Every kind of order Claude works on; `template` keeps an approved piece as a template (ADR 0068). */
-const KINDS = new Set(['ideas', 'make', 'fix', 'template']);
+/**
+ * Every kind of order Claude works on; `template` keeps an approved piece as a template (ADR
+ * 0068), `learn` goes through the links on the inspiration board (ADR 0078).
+ */
+const KINDS = new Set(['ideas', 'make', 'fix', 'template', 'learn']);
 
 const HEX = '0123456789abcdef';
 const DASHES = new Set([8, 13, 18, 23]);

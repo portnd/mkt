@@ -30,7 +30,7 @@ import type {
   SecureRandom,
 } from './ports.js';
 
-/** Keys listed per brand at most (revoked ones included). */
+/** Keys listed per brand at most; only those that still work are listed. */
 export const MAX_LISTED_KEYS = 50;
 
 export interface InboxDependencies {
@@ -52,6 +52,7 @@ export interface Inbox {
   ): Promise<
     Result<{ readonly key: InspirationKey; readonly secret: InspirationKeySecret }, AppError>
   >;
+  /** The keys that still work, newest first; a revoked one is gone from here. */
   listInspirationKeys(ref: BrandRef): Promise<Result<readonly InspirationKey[], AppError>>;
   /** Idempotent: a key already revoked stays revoked. */
   revokeInspirationKey(

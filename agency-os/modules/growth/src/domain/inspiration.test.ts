@@ -5,6 +5,7 @@ import {
   INSPIRATION_STATUSES,
   MAX_LEARNED_SUMMARY_CHARS,
   MAX_NOTE_CHARS,
+  mayOpen,
   normalizeLink,
   platformOf,
   validateLearning,
@@ -73,20 +74,67 @@ describe('platformOf', () => {
 });
 
 describe('extractLinks', () => {
+  const words = (text: string) => extractLinks(text).map((link) => [link.url, link.words]);
+
   it('finds each address once, in order, without the punctuation around it', () => {
     const text = `สรุปให้ค่ะ
 1. https://www.instagram.com/p/AAA/ (เล็บชมพู)
 2) https://vm.tiktok.com/ZS1/, อันนี้สวย
 https://www.instagram.com/p/AAA/ ซ้ำ
 http://not-https.example/x`;
-    expect(extractLinks(text)).toEqual([
-      'https://www.instagram.com/p/AAA/',
-      'https://vm.tiktok.com/ZS1/',
+    expect(words(text)).toEqual([
+      ['https://www.instagram.com/p/AAA/', 'เล็บชมพู'],
+      ['https://vm.tiktok.com/ZS1/', 'อันนี้สวย'],
     ]);
+  });
+
+  it('keeps a paragraph with the one address it is about, wherever the address stands', () => {
+    const text = `นี่คือโพสต์ที่แกมเซฟไว้ 2 โพสต์
+
+**1. เล็บนู้ดขอบทอง** จาก @some.shop
+โทนนู้ดอมชมพู ทรงอัลมอนด์
+ลิงก์: https://www.instagram.com/p/BBB/?igsh=1
+
+- [Chrome red](https://www.instagram.com/reel/CCC/) — แดงโครม ถ่ายใกล้ แสงแข็ง`;
+    expect(words(text)).toEqual([
+      ['https://www.instagram.com/p/BBB/?igsh=1', 'เล็บนู้ดขอบทอง จาก โทนนู้ดอมชมพู ทรงอัลมอนด์'],
+      ['https://www.instagram.com/reel/CCC/', 'Chrome red — แดงโครม ถ่ายใกล้ แสงแข็ง'],
+    ]);
+  });
+
+  it('gives an address in a list its own line and the lines under it', () => {
+    const text = `รายการ
+https://a.example/1
+สีแดง
+ทรงสั้น
+https://a.example/2 https://a.example/3 ลายจุด`;
+    expect(words(text)).toEqual([
+      ['https://a.example/1', 'สีแดง ทรงสั้น'],
+      ['https://a.example/2', 'ลายจุด'],
+      ['https://a.example/3', 'ลายจุด'],
+    ]);
+  });
+
+  it('says nothing when there are no words, and cuts very long ones', () => {
+    expect(words('https://a.example/1\nhttps://a.example/2')).toEqual([
+      ['https://a.example/1', undefined],
+      ['https://a.example/2', undefined],
+    ]);
+    const [long] = extractLinks(`https://a.example/1 ${'ก'.repeat(900)}`);
+    expect(Array.from(long?.words ?? '')).toHaveLength(MAX_NOTE_CHARS);
   });
 
   it('finds nothing in text without addresses', () => {
     expect(extractLinks('ไม่มีลิงก์ https:// หรือ www.example.com')).toEqual([]);
+  });
+});
+
+describe('mayOpen', () => {
+  it('keeps Claude off the platforms that forbid automated reading', () => {
+    expect(mayOpen('instagram')).toBe(false);
+    expect(mayOpen('facebook')).toBe(false);
+    expect(mayOpen('tiktok')).toBe(true);
+    expect(mayOpen('web')).toBe(true);
   });
 });
 

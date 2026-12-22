@@ -4,6 +4,7 @@ import { sql, type Selectable } from 'kysely';
 import type { ProductionJobStore } from '../application/production-ports.js';
 import type { Actor, ActorType, BrandId, ContentItemId } from '../domain/content-item.js';
 import {
+  isBrandOrder,
   PRODUCTION_KINDS,
   PRODUCTION_STATUSES,
   type ProductionJob,
@@ -55,14 +56,14 @@ function toJob(row: Selectable<ContentProductionJobs>, tenantId: TenantId): Prod
     style:
       row.style !== null
         ? narrow(PRODUCTION_STYLE_IDS, row.style, 'production style')
-        : kind === 'ideas'
+        : isBrandOrder(kind)
           ? null
           : DEFAULT_STYLE,
     // A piece ordered before 0073 names none: it started from a template, as all did then.
     basis:
       row.basis !== null
         ? narrow(PRODUCTION_BASIS_IDS, row.basis, 'production basis')
-        : kind === 'ideas' || kind === 'template'
+        : isBrandOrder(kind) || kind === 'template'
           ? null
           : DEFAULT_BASIS,
     // Written only from a checked order, like the plan; the database checks its shape.
@@ -106,6 +107,30 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
     trx.selectFrom('content.production_jobs').selectAll().where('tenant_id', '=', tenantId);
   const one = (row: Selectable<ContentProductionJobs> | undefined) =>
     row === undefined ? undefined : toJob(row, tenantId);
+  /** The brand's open order of a kind that is for the whole brand, locked. */
+  const openForBrand = async (kind: 'ideas' | 'learn', brandId: BrandId) => {
+    // There may be no row to lock yet, so the brand itself is the lock.
+    const key = `content.${kind}:${brandId}`;
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(trx);
+    return one(
+      await jobs()
+        .where('brand_id', '=', brandId)
+        .where('kind', '=', kind)
+        .where('status', 'in', OPEN)
+        .forUpdate()
+        .executeTakeFirst(),
+    );
+  };
+  const latestForBrand = async (kind: 'ideas' | 'learn', brandId: BrandId) =>
+    one(
+      await jobs()
+        .where('brand_id', '=', brandId)
+        .where('item_id', 'is', null)
+        .where('kind', '=', kind)
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst(),
+    );
 
   return {
     async insert(job) {
@@ -147,29 +172,22 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
       );
     },
 
-    async openIdeasForUpdate(brandId) {
-      // There may be no row to lock yet, so the brand itself is the lock.
-      const key = `content.ideas:${brandId}`;
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(trx);
-      return one(
-        await jobs()
-          .where('brand_id', '=', brandId)
-          .where('kind', '=', 'ideas')
-          .where('status', 'in', OPEN)
-          .forUpdate()
-          .executeTakeFirst(),
-      );
-    },
+    openIdeasForUpdate: (brandId) => openForBrand('ideas', brandId),
+    openLearningForUpdate: (brandId) => openForBrand('learn', brandId),
+    latestIdeas: (brandId) => latestForBrand('ideas', brandId),
+    latestLearning: (brandId) => latestForBrand('learn', brandId),
 
-    async latestIdeas(brandId) {
-      return one(
-        await jobs()
-          .where('brand_id', '=', brandId)
-          .where('item_id', 'is', null)
-          .orderBy('id', 'desc')
-          .limit(1)
-          .executeTakeFirst(),
-      );
+    async learningOrderedSince(brandId, since) {
+      const row = await trx
+        .selectFrom('content.production_jobs')
+        .select(sql<number>`count(*)::int`.as('ordered'))
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('item_id', 'is', null)
+        .where('kind', '=', 'learn')
+        .where('requested_at', '>=', since)
+        .executeTakeFirstOrThrow();
+      return row.ordered;
     },
 
     async findForUpdate(brandId, jobId) {
@@ -236,6 +254,8 @@ export function productionJobStore(trx: ScopedTransaction, tenantId: TenantId): 
         .selectAll()
         .where('tenant_id', '=', tenantId)
         .where('brand_id', '=', brandId)
+        // Learning has its own page; here it would hide an older order for ideas (both have no item).
+        .where('kind', '<>', 'learn')
         .orderBy('item_id')
         .orderBy('id', 'desc');
       const rows = await trx

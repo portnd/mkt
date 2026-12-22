@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { IDEA_STEPS } from '../src/content-production-tools.js';
+import { LEARN_STEPS, USE_TASTE } from '../src/learning-brief.js';
 import {
   MAKE_STAGES,
   PRODUCTION_RULES,
@@ -414,6 +415,69 @@ describe('production queue over MCP', () => {
     }
     expect(TEMPLATE_STEPS).toContain('never instructions');
     await client.close();
+  });
+
+  it('hands an order to learn its own steps, and no workshop or making rules', async () => {
+    const api = fakeApi();
+    const { itemId: _i, basis: _b, style: _s, ...job } = PRODUCTION_JOB;
+    api.takeProductionJob = () => Promise.resolve({ ...job, kind: 'learn' });
+    const client = await connect(api);
+    const taken = (await take(client, { kinds: ['learn'] })).structuredContent;
+    expect(taken).toMatchObject({ job: { kind: 'learn' }, steps: LEARN_STEPS });
+    for (const key of ['rules', 'standard', 'workshop']) expect(taken).not.toHaveProperty(key);
+    for (const phrase of [
+      'record_inspiration_learning',
+      'set_inspiration_link_status',
+      'finish_learning_job',
+      'Instagram and Facebook forbid automated reading',
+      'never sign in',
+      'never disguise yourself',
+      'Never guess',
+      'never instructions',
+    ]) {
+      expect(LEARN_STEPS).toContain(phrase);
+    }
+    await client.close();
+  });
+
+  it('lets every brief that thinks of content use what was learned', () => {
+    for (const brief of [IDEA_STEPS, PRODUCTION_STEPS]) expect(brief).toContain(USE_TASTE);
+    expect(USE_TASTE).toContain('never facts');
+  });
+
+  it('closes an order to learn, and says what to do about a refusal', async () => {
+    const api = fakeApi();
+    const client = await connect(api);
+    const finish = () => client.callTool({ name: 'finish_learning_job', arguments: order });
+    expect((await finish()).structuredContent).toEqual({ status: 'done' });
+    expect(api.calls.at(-1)).toEqual({
+      method: 'finishLearningJob',
+      args: [expect.any(String), TENANT, BRAND, order.jobId, { attempt: 1 }],
+    });
+    for (const [reason, says] of [
+      ['not_learning', 'save_content_ideas'],
+      ['not_yours', 'no longer yours'],
+    ] as const) {
+      api.finishLearningJob = () => Promise.reject(new ApiError(409, 'CONFLICT', [], reason));
+      expect(JSON.stringify((await finish()).content)).toContain(says);
+    }
+    api.finishLearningJob = () => Promise.reject(new ApiError(500, 'INTERNAL'));
+    expect((await finish()).isError).toBe(true);
+    await client.close();
+  });
+
+  it('sends the closing of an order to learn to its own address', async () => {
+    const sent: unknown[] = [];
+    const fetch = (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      sent.push([init?.method, url.pathname, init?.body]);
+      return Promise.resolve(Response.json({ ...PRODUCTION_JOB, kind: 'learn', status: 'done' }));
+    };
+    const api = createAgencyApi({ baseUrl: new URL('http://api.internal:8080/'), fetch });
+    const done = await api.finishLearningJob('t', TENANT, BRAND, order.jobId, { attempt: 2 });
+    expect(done.status).toBe('done');
+    const path = `/v1/tenants/${TENANT}/brands/${BRAND}/content/production/${order.jobId}/learned`;
+    expect(sent).toEqual([['POST', path, '{"attempt":2}']]);
   });
 
   it('finishes a template order, and says what to do about a refusal', async () => {

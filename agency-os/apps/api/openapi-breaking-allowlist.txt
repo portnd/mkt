@@ -300,3 +300,17 @@ GET /v1/tenants/{tenantId}/brands/{brandId}/content/production added the new `te
 PUT /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan added the new `template` enum value to the `kind` response property for the response status `200`
 POST /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report added the new `template` enum value to the `kind` response property for the response status `200`
 POST /v1/tenants/{tenantId}/content/production/take added the new `template` enum value to the `job/anyOf[subschema #1]/kind` response property for the response status `200`
+POST /v1/public/production-helper/wait added the new `learn` enum value to the `jobs/items/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/ideas added the new `learn` enum value to the `research/anyOf[subschema #1]/kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/ideas/order added the new `learn` enum value to the `jobs/items/kind` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research added the new `learn` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/ideas/research/cancel added the new `learn` enum value to the `kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production added the new `learn` enum value to the `job/anyOf[subschema #1]/kind` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production added the new `learn` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production/cancel added the new `learn` enum value to the `kind` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/content/items/{itemId}/production/template added the new `learn` enum value to the `kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/content/production added the new `learn` enum value to the `jobs/items/kind` response property for the response status `200`
+PUT /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan added the new `learn` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report added the new `learn` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/template added the new `learn` enum value to the `kind` response property for the response status `200`
+POST /v1/tenants/{tenantId}/content/production/take added the new `learn` enum value to the `job/anyOf[subschema #1]/kind` response property for the response status `200`

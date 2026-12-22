@@ -1,6 +1,7 @@
 import type {
   BrandId,
   ContentItemId,
+  LearningService,
   ProductionJob,
   ProductionJobId,
   ProductionService,
@@ -37,7 +38,10 @@ export function toProductionJobDto(job: ProductionJob): ProductionJobDto {
 }
 
 /** The production queue in the composition root (ADR 0062). */
-export function createContentProductionAdapter(service: ProductionService): ContentProductionPort {
+export function createContentProductionAdapter(
+  service: ProductionService,
+  learning: Pick<LearningService, 'finish'>,
+): ContentProductionPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,
     brandId: brandId as BrandId,
@@ -87,6 +91,16 @@ export function createContentProductionAdapter(service: ProductionService): Cont
           jobId: jobId as ProductionJobId,
           attempt,
           name,
+        }),
+        toProductionJobDto,
+      ),
+    finishLearning: async (scope, brandId, jobId, { attempt }) =>
+      map(
+        await learning.finish({
+          ...brand(scope, brandId),
+          actor: actor(scope),
+          jobId: jobId as ProductionJobId,
+          attempt,
         }),
         toProductionJobDto,
       ),

@@ -21366,7 +21366,7 @@
                           },
                           "kind": {
                             "type": "string",
-                            "enum": ["ideas", "make", "fix", "template"]
+                            "enum": ["ideas", "make", "fix", "template", "learn"]
                           },
                           "style": {
                             "description": "How the piece is arranged and paced; missing on an order for ideas",
@@ -21615,7 +21615,7 @@
                             },
                             "kind": {
                               "type": "string",
-                              "enum": ["ideas", "make", "fix", "template"]
+                              "enum": ["ideas", "make", "fix", "template", "learn"]
                             },
                             "style": {
                               "description": "How the piece is arranged and paced; missing on an order for ideas",
@@ -21908,7 +21908,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -22144,7 +22147,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -22407,7 +22413,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -22659,7 +22668,264 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
+                    "style": {
+                      "description": "How the piece is arranged and paced; missing on an order for ideas",
+                      "type": "string",
+                      "enum": [
+                        "cutout-poster",
+                        "doodle-room",
+                        "cover-story",
+                        "swatch-deck",
+                        "photo-pinboard",
+                        "grid-reveal",
+                        "type-beat",
+                        "chat-bubble",
+                        "film-strip"
+                      ]
+                    },
+                    "basis": {
+                      "description": "template or new: what the piece starts from; missing on an order for ideas",
+                      "type": "string",
+                      "enum": ["template", "new"]
+                    },
+                    "instruction": {
+                      "description": "What the team told the worker when they ordered, in their words (ADR 0073)",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "attempt": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which try this is; 0 before anyone took it"
+                    },
+                    "note": { "type": "string" },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "note": { "type": "string" }
+                        },
+                        "required": ["at", "note"],
+                        "additionalProperties": false
+                      },
+                      "description": "What the worker said it was doing, oldest first"
+                    },
+                    "plan": {
+                      "description": "What the piece is going to be, once its worker wrote it down",
+                      "type": "object",
+                      "properties": {
+                        "format": { "type": "string", "maxLength": 80 },
+                        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+                        "idea": { "type": "string", "minLength": 1, "maxLength": 1000 },
+                        "rejected": {
+                          "minItems": 2,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "look": {
+                          "type": "object",
+                          "properties": {
+                            "ground": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "description": "The main ground colour"
+                            },
+                            "typeface": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The headline face"
+                            },
+                            "motion": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "The one way it moves"
+                            },
+                            "opening": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300,
+                              "description": "What the first picture shows"
+                            }
+                          },
+                          "required": ["ground", "typeface", "motion", "opening"],
+                          "additionalProperties": false
+                        },
+                        "material": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+                        },
+                        "facts": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "says": { "type": "string", "minLength": 1, "maxLength": 300 },
+                              "source": { "type": "string", "minLength": 1, "maxLength": 300 }
+                            },
+                            "required": ["says", "source"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "message",
+                        "idea",
+                        "rejected",
+                        "look",
+                        "material",
+                        "facts"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "template": {
+                      "description": "On an order to keep a piece as a template: what the team asked for",
+                      "type": "object",
+                      "properties": {
+                        "title": { "type": "string" },
+                        "use": { "type": "string" },
+                        "group": { "type": "string", "enum": ["hook", "work", "care"] },
+                        "name": {
+                          "description": "The file it was saved as, templates/<name>.json",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["title", "use", "group"],
+                      "additionalProperties": false
+                    },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "takenAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "brandId",
+                    "kind",
+                    "status",
+                    "attempt",
+                    "steps",
+                    "requestedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/learned": {
+      "post": {
+        "summary": "Say an order to learn is done",
+        "tags": ["content"],
+        "description": "For the worker of an order of kind learn, once every link that waited on the inspiration board was learned from or marked unreadable (ADR 0078): closes the order. 409 `not_learning` for another order, `not_yours` when it was given to a later try.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attempt": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+                },
+                "required": ["attempt"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "jobId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "brandId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemId": {
+                      "description": "Missing on an order for ideas",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -22988,7 +23254,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -23241,7 +23510,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -23432,9 +23704,12 @@
                     "properties": {
                       "kinds": {
                         "minItems": 1,
-                        "maxItems": 4,
+                        "maxItems": 5,
                         "type": "array",
-                        "items": { "type": "string", "enum": ["ideas", "make", "fix", "template"] }
+                        "items": {
+                          "type": "string",
+                          "enum": ["ideas", "make", "fix", "template", "learn"]
+                        }
                       }
                     },
                     "required": ["kinds"],
@@ -23489,7 +23764,7 @@
                             },
                             "kind": {
                               "type": "string",
-                              "enum": ["ideas", "make", "fix", "template"]
+                              "enum": ["ideas", "make", "fix", "template", "learn"]
                             },
                             "style": {
                               "description": "How the piece is arranged and paced; missing on an order for ideas",
@@ -23930,7 +24205,7 @@
                           },
                           "kind": {
                             "type": "string",
-                            "enum": ["ideas", "make", "fix", "template"]
+                            "enum": ["ideas", "make", "fix", "template", "learn"]
                           },
                           "brandId": {
                             "type": "string",
@@ -24194,7 +24469,7 @@
                             },
                             "kind": {
                               "type": "string",
-                              "enum": ["ideas", "make", "fix", "template"]
+                              "enum": ["ideas", "make", "fix", "template", "learn"]
                             },
                             "style": {
                               "description": "How the piece is arranged and paced; missing on an order for ideas",
@@ -24593,7 +24868,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -24819,7 +25097,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
-                    "kind": { "type": "string", "enum": ["ideas", "make", "fix", "template"] },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["ideas", "make", "fix", "template", "learn"]
+                    },
                     "style": {
                       "description": "How the piece is arranged and paced; missing on an order for ideas",
                       "type": "string",
@@ -25096,7 +25377,7 @@
                           },
                           "kind": {
                             "type": "string",
-                            "enum": ["ideas", "make", "fix", "template"]
+                            "enum": ["ideas", "make", "fix", "template", "learn"]
                           },
                           "style": {
                             "description": "How the piece is arranged and paced; missing on an order for ideas",
@@ -36012,9 +36293,149 @@
         }
       }
     },
+    "/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/reading": {
+      "get": {
+        "summary": "How the newest order for Claude to learn from the links goes",
+        "tags": ["growth"],
+        "description": "New links queue an order by themselves, which a connected computer starts Claude on (ADR 0078). null before the first one.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reading": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "jobId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                            },
+                            "note": { "type": "string" },
+                            "requestedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "finishedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": ["jobId", "status", "requestedAt"],
+                          "additionalProperties": false
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["reading"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Ask Claude to learn from the links that wait, now",
+        "tags": ["growth"],
+        "description": "For links whose order was stopped, or that came after the day had its share of orders. An order that already waits or runs is answered as it is, so asking twice is safe.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "tenantId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "brandId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": ["queued", "working", "blocked", "done", "cancelled"]
+                    },
+                    "note": { "type": "string" },
+                    "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": ["jobId", "status", "requestedAt"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/keys": {
       "get": {
-        "summary": "The brand's send-only inspiration keys (never the keys themselves)",
+        "summary": "The brand's send-only inspiration keys that still work (never the keys themselves)",
         "tags": ["growth"],
         "parameters": [
           {
@@ -36068,11 +36489,6 @@
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
                           "lastUsedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          },
-                          "revokedAt": {
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
@@ -36161,11 +36577,6 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                        },
-                        "revokedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         }
                       },
                       "required": ["id", "brandId", "label", "createdAt"],
@@ -36225,7 +36636,7 @@
       "post": {
         "summary": "Add links to a brand's inspiration board with a send-only key",
         "tags": ["growth"],
-        "description": "Send `Authorization: Bearer <key>` from POST …/growth/inspiration/keys. Give `text` (a list, or a summary a chat bot wrote: every https address in it is taken once) or `links`, and one short `note`. At most 30 links a call and 30 calls a minute from one address. Answers with counts only; any other, unknown, revoked or malformed key is 401 with nothing more. The key reaches nothing else.",
+        "description": "Send `Authorization: Bearer <key>` from POST …/growth/inspiration/keys. Give `text` (a list, or a summary a chat bot wrote: every https address in it is taken once, with what the text says about it) or `links`, and one short `note`. At most 30 links a call and 30 calls a minute from one address. Answers with counts only; any other, unknown, revoked or malformed key is 401 with nothing more. The key reaches nothing else.",
         "requestBody": {
           "required": true,
           "content": {
@@ -36445,7 +36856,7 @@
       "post": {
         "summary": "Add public links to the inspiration board",
         "tags": ["growth"],
-        "description": "Paste a list, a summary a chat bot wrote, or give the links one by one: every https address is taken once (the same post shared twice is one link), at most 30 per request. A note is one short line of the person's words; text holding an email, phone, ID or LINE ID is refused for that link. Links already on the board are reported as duplicates, and ones put aside before come back. Nothing is fetched by the server: Claude opens the public page later.",
+        "description": "Paste a list, a summary a chat bot wrote, or give the links one by one: every https address is taken once with what the text says about it (the same post shared twice is one link), at most 30 per request. A note is one short line of the person's words; text holding an email, phone, ID or LINE ID is refused for that link. Links already on the board are reported as duplicates, and ones put aside before come back. Nothing is fetched by the server: new links queue an order for Claude to learn from them. It never opens Instagram or Facebook, so words matter most for those.",
         "requestBody": {
           "required": true,
           "content": {
