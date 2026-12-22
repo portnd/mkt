@@ -113,6 +113,19 @@ export function start(config, deps = {}) {
     throw new Error(`another helper already runs on this computer (${config.jobsDir}/helper.pid)`);
   prune(config.jobsDir, 1);
   prune(config.logDir, 14);
+  /**
+   * Makes the folders again when something cleared them. They are in Caches and Logs, which
+   * clean-ups empty: once the helper then failed every poll for 21 hours, and no order started
+   * (21 Dec 2026).
+   */
+  const keepFolders = () => {
+    if (!fs.existsSync(config.jobsDir)) {
+      fs.mkdirSync(config.jobsDir, { recursive: true });
+      holdLock(config.jobsDir, deps.pid);
+      log(`made ${config.jobsDir} again: something had removed it`);
+    }
+    fs.mkdirSync(config.logDir, { recursive: true });
+  };
   const running = new Map();
   // orders Claude ended on, and when: not started again for a while (lib.mjs RETRY_MS)
   const ended = new Map();
@@ -175,6 +188,7 @@ export function start(config, deps = {}) {
     while (!signal?.aborted) {
       try {
         secret ??= token(tenant.tenantId);
+        keepFolders();
         const gb = free();
         const jobs = await wait(
           config.apiUrl,

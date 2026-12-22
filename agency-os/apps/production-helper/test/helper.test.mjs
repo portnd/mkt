@@ -100,6 +100,43 @@ test('starts Claude in its own folder the moment an order waits, and clears the 
   fs.rmSync(tmp, { recursive: true });
 });
 
+test('makes its folders again when a clean-up removed them, and goes on asking', async () => {
+  const { server, calls, url } = await api();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'helper-'));
+  const fake = path.join(tmp, 'claude');
+  fs.writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const config = {
+    apiUrl: url,
+    tenants: [{ tenantId: T, name: 'Faculty' }],
+    mcpConfig: '/x/mcp.json',
+    maxJobs: 1,
+    jobsDir: path.join(tmp, 'cache', 'jobs'),
+    logDir: path.join(tmp, 'logs'),
+  };
+  const stop = new AbortController();
+  // the real look at the disk, which fails on a folder that is not there
+  const { done } = start(config, { claude: fake, token: () => TOKEN, signal: stop.signal });
+  const until = async (n) => {
+    for (let i = 0; i < 100 && calls.length < n; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(calls.length >= n, `only ${calls.length} of ${n} polls`);
+  };
+  try {
+    await until(3);
+    fs.rmSync(path.join(tmp, 'cache'), { recursive: true });
+    fs.rmSync(config.logDir, { recursive: true });
+    await until(calls.length + 3);
+    assert.ok(fs.existsSync(path.join(config.jobsDir, 'helper.pid')));
+    assert.ok(fs.existsSync(config.logDir));
+  } finally {
+    // a helper left running would hold the whole test run open
+    stop.abort();
+    await done;
+    server.closeAllConnections();
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('starts nothing on a nearly full disk, and says how full it is', async () => {
   const { server, calls, url } = await api();
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'helper-'));
