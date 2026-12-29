@@ -355,6 +355,28 @@ async function seedWeb(
      VALUES ($1, $2, $3, 1, '{}', repeat('a', 64), 'system', 'seed')`,
     [uuidV7Generator.next(), tenantId, programId],
   );
+  const checkId = uuidV7Generator.next();
+  const designId = uuidV7Generator.next();
+  await client.query(
+    `INSERT INTO web.client_reads (id, tenant_id, brand_id, version, summary, priorities, meanings, set_aside, tensions, rules, open_questions, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 1, 'Soft and professional', '{Trust}', '[]', '[]', '[]', '[]', '{}', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO web.design_checks (id, tenant_id, brand_id, read_version, design_name, design_look, outcome, answers, differences, created_by_type, created_by_id)
+     VALUES ($1, $2, $3, 1, 'Home', 'White page', 'ready', '[]', '[]', 'system', 'seed')`,
+    [checkId, tenantId, brandId],
+  );
+  await client.query(
+    `INSERT INTO web.shown_designs (id, tenant_id, brand_id, round, name, look, shown_on, check_id, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, '1', 'Home', 'White page', '2026-12-01', $4, 'system', 'seed')`,
+    [designId, tenantId, brandId, checkId],
+  );
+  await client.query(
+    `INSERT INTO web.client_statements (id, tenant_id, brand_id, voice, quote, said_on, shown_design_id, verdict, recorded_by_type, recorded_by_id)
+     VALUES ($1, $2, $3, 'client', 'Not yet', '2026-12-01', $4, 'rejected', 'system', 'seed')`,
+    [uuidV7Generator.next(), tenantId, brandId, designId],
+  );
 }
 
 async function seedBooking(client: AdminClient, tenantId: string, brandId: string): Promise<void> {
@@ -532,9 +554,12 @@ describe('structural guarantees (every table)', () => {
       'reporting.baselines',
       'reporting.metric_observations',
       'vault.credentials',
+      'web.client_reads',
+      'web.client_statements',
       'web.competitor_gaps',
       'web.competitors',
       'web.content_opportunities',
+      'web.design_checks',
       'web.geo_baselines',
       'web.geo_observations',
       'web.geo_questions',
@@ -549,6 +574,7 @@ describe('structural guarantees (every table)', () => {
       'web.research_dossiers',
       'web.research_programs',
       'web.research_scopes',
+      'web.shown_designs',
     ]);
   });
 
@@ -1404,9 +1430,12 @@ describe('behavioural guarantees', () => {
     'reporting.baselines',
     'reporting.metric_observations',
     'vault.credentials',
+    'web.client_reads',
+    'web.client_statements',
     'web.competitor_gaps',
     'web.competitors',
     'web.content_opportunities',
+    'web.design_checks',
     'web.geo_baselines',
     'web.geo_observations',
     'web.geo_questions',
@@ -1421,6 +1450,7 @@ describe('behavioural guarantees', () => {
     'web.research_dossiers',
     'web.research_programs',
     'web.research_scopes',
+    'web.shown_designs',
   ] as const;
 
   it.each(TENANT_TABLES)('%s: a tenant sees only its own rows', async (table) => {
@@ -1672,6 +1702,15 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM web.research_programs'],
     ["UPDATE web.research_scopes SET goals = '{x}'"],
     ['DELETE FROM web.research_scopes'],
+    // The client read (migration 0092): written once; only an erasure takes a statement's words.
+    ['DELETE FROM web.client_statements'],
+    ["UPDATE web.client_statements SET voice = 'client'"],
+    ["UPDATE web.client_reads SET summary = 'x'"],
+    ['DELETE FROM web.client_reads'],
+    ["UPDATE web.design_checks SET outcome = 'ready'"],
+    ['DELETE FROM web.design_checks'],
+    ["UPDATE web.shown_designs SET look = 'x'"],
+    ['DELETE FROM web.shown_designs'],
     // Local Search (migration 0048): no DELETE anywhere; snapshots and area pages are written
     // once; a review's imported content never changes, only its escalation.
     ['DELETE FROM local_search.locations'],

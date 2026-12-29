@@ -34,11 +34,13 @@ describe('roleGrants', () => {
   // growth.read, growth.write, growth.inbox.manage,
   // insight.read, insight.write,
   // media.read, media.write, media.approve, media.kill,
-  // web.launch.read, web.launch.manage,
+  // web.launch.read, web.launch.manage, web.client_read.read, web.client_read.write,
   // research.read, research.write, research.manage,
   // local_search.read, local_search.write, local_search.approve,
   // member.read, member.manage, budget.read
   type Row = [
+    boolean,
+    boolean,
     boolean,
     boolean,
     boolean,
@@ -136,6 +138,8 @@ describe('roleGrants', () => {
       T,
       T,
       T,
+      T,
+      T,
     ],
     strategist: [
       T,
@@ -174,6 +178,8 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      T,
+      T,
       T,
       T,
       T,
@@ -226,6 +232,8 @@ describe('roleGrants', () => {
       T,
       F,
       T,
+      T,
+      T,
       F,
       F,
       T,
@@ -271,6 +279,8 @@ describe('roleGrants', () => {
       T,
       F,
       F,
+      F,
+      T,
       F,
       T,
       F,
@@ -323,6 +333,8 @@ describe('roleGrants', () => {
       T,
       T,
       F,
+      F,
+      F,
       T,
       F,
       F,
@@ -371,6 +383,8 @@ describe('roleGrants', () => {
       F,
       F,
       T,
+      F,
+      F,
       F,
       T,
       F,
@@ -421,6 +435,8 @@ describe('roleGrants', () => {
       T,
       T,
       F,
+      F,
+      F,
       T,
       F,
       F,
@@ -469,6 +485,8 @@ describe('roleGrants', () => {
       F,
       F,
       T,
+      F,
+      F,
       F,
       T,
       F,
@@ -519,6 +537,8 @@ describe('roleGrants', () => {
       F,
       T,
       F,
+      F,
+      F,
       T,
       F,
       F,
@@ -532,7 +552,7 @@ describe('roleGrants', () => {
   };
 
   it('covers every permission in the matrix', () => {
-    expect(PERMISSIONS).toHaveLength(47);
+    expect(PERMISSIONS).toHaveLength(49);
   });
   const matrix = Object.fromEntries(
     Object.entries(rows).map(([role, grants]) => [
@@ -719,6 +739,20 @@ describe('web launch grants (ADR 0044, ADR 0047)', () => {
 
   it('has no launch-level persona gate any more: personas are confirmed one by one', () => {
     expect((PERMISSIONS as readonly string[]).includes('web.launch.approve_client')).toBe(false);
+  });
+});
+
+describe('client read grants (ADR 0079)', () => {
+  const holders = (permission: Permission) => ROLES.filter((role) => roleGrants(role, permission));
+
+  it('keeps our private read of the client away from every client role', () => {
+    expect(holders('web.client_read.read')).toEqual([
+      'agency_owner',
+      'strategist',
+      'creative',
+      'engineer',
+    ]);
+    expect(holders('web.client_read.write')).toEqual(['agency_owner', 'strategist', 'creative']);
   });
 });
 

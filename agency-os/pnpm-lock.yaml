@@ -1225,6 +1225,9 @@ importers:
       '@agency-os/audit':
         specifier: workspace:*
         version: link:../../platform/audit
+      '@agency-os/brand-brain':
+        specifier: workspace:*
+        version: link:../brand-brain
       '@agency-os/db':
         specifier: workspace:*
         version: link:../../platform/db

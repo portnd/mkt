@@ -1,6 +1,15 @@
 import { LEAD_CONVERSIONS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import type { Baseline, BriefAudience } from '../domain/brief.js';
+import {
+  CHECK_RESULTS,
+  VOICES,
+  type CheckAnswer,
+  type Difference,
+  type GroundedLine,
+  type Meaning,
+  type SetAside,
+} from '../domain/client-read.js';
 import { AUDIENCES } from '../domain/common.js';
 import { GEO_ASSISTANTS, type GeoSummary } from '../domain/geo.js';
 
@@ -34,6 +43,27 @@ export const baselineSchema: z.ZodType<Baseline> = z.object({
     }),
   ),
 });
+
+export const meaningsSchema: z.ZodType<Meaning[]> = z.array(
+  z.object({ statementId: z.string(), meaning: z.string() }),
+);
+export const setAsideSchema: z.ZodType<SetAside[]> = z.array(
+  z.object({ statementId: z.string(), reason: z.string() }),
+);
+export const groundedLinesSchema: z.ZodType<GroundedLine[]> = z.array(
+  z.object({ text: z.string(), statementIds: z.array(z.string()) }),
+);
+export const checkAnswersSchema: z.ZodType<CheckAnswer[]> = z.array(
+  z.object({
+    statementId: z.string(),
+    voice: z.enum(VOICES),
+    result: z.enum(CHECK_RESULTS),
+    seenIn: z.string(),
+  }),
+);
+export const differencesSchema: z.ZodType<Difference[]> = z.array(
+  z.object({ shownDesignId: z.string(), difference: z.string() }),
+);
 
 export const audiencesSchema: z.ZodType<BriefAudience[]> = z.array(
   z.object({

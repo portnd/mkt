@@ -674,6 +674,18 @@ export const LAUNCH_OPPORTUNITY = '01938f3e-0000-7000-8000-00000000a504';
 
 export const RESEARCH_PROGRAM = '01938f3e-0000-7000-8000-00000000a509';
 
+export const CLIENT_STATEMENT = '01938f3e-0000-7000-8000-00000000a601';
+export const CLIENT_READ_VIEW = {
+  state: 'stale',
+  read: { version: 1, summary: 'แบรนด์มาก่อนตัวบุคคล' },
+  statements: [{ id: CLIENT_STATEMENT, voice: 'client', quote: 'อยากให้เห็นงานจริงก่อน' }],
+  unread: [CLIENT_STATEMENT],
+  designs: [],
+  checks: [],
+};
+export const CLIENT_DESIGN = '01938f3e-0000-7000-8000-00000000a602';
+export const CLIENT_CHECK = '01938f3e-0000-7000-8000-00000000a603';
+
 export const LAUNCH_VIEW = {
   project: {
     id: LAUNCH_PROJECT,
@@ -1588,6 +1600,16 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       }),
     listReviewRequests: (...args) => record('listReviewRequests', args, { items: [LOCAL_REQUEST] }),
     recordGeoFactCheck: (...args) => record('recordGeoFactCheck', args, LOCAL_FACT_CHECK),
+    getClientRead: (...args) => record('getClientRead', args, CLIENT_READ_VIEW),
+    saveClientRead: (...args) => record('saveClientRead', args, { version: 2 }),
+    recordClientStatements: (...args) =>
+      record('recordClientStatements', args, {
+        recorded: [{ id: CLIENT_STATEMENT }],
+        duplicates: 0,
+      }),
+    recordShownDesign: (...args) => record('recordShownDesign', args, { id: CLIENT_DESIGN }),
+    checkDesign: (...args) =>
+      record('checkDesign', args, { id: CLIENT_CHECK, outcome: 'not_ready' as const }),
     getLaunchProject: (...args) => record('getLaunchProject', args, LAUNCH_VIEW),
     saveLaunchIntake: (...args) => record('saveLaunchIntake', args, LAUNCH_VIEW),
     getResearchProgram: (...args) => record('getResearchProgram', args, RESEARCH_VIEW),

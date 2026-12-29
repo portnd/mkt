@@ -210,6 +210,7 @@ describe('launch over MCP', () => {
       'get_launch_project',
       'save_launch_intake',
       'get_research_program',
+      'get_client_read',
       'waits at research until the brand research is approved',
       "a primary conversion the brand's playbook allows",
       'playbook.conversionsByAudience',

@@ -139,7 +139,7 @@ export async function ensureProgram(
 
 /** Audit and outbox in the caller's transaction; metadata carries ids and counts, never text. */
 export async function emit(
-  tx: LaunchTransaction,
+  tx: Pick<LaunchTransaction, 'effects'>,
   event: {
     readonly action: string;
     readonly actor: Actor;

@@ -91,6 +91,34 @@ export {
   RUN_STATUSES,
   VITAL_THRESHOLDS,
 } from './domain/performance.js';
+export {
+  CHECK_OUTCOMES,
+  CHECK_RESULTS,
+  GATE_PROBLEMS,
+  MAX_ABOUT_CHARS,
+  MAX_DESIGN_LOOK_CHARS,
+  MAX_DESIGN_NAME_CHARS,
+  MAX_OPEN_QUESTIONS,
+  MAX_PRIORITIES,
+  MAX_QUOTE_CHARS,
+  MAX_READ_LABEL_CHARS,
+  MAX_READ_LINE_CHARS,
+  MAX_READ_SUMMARY_CHARS,
+  MAX_REFERENCE_LOOK_CHARS,
+  MAX_ROUND_CHARS,
+  MAX_RULES,
+  MAX_SHOWN_DESIGNS,
+  MAX_SHOWN_REASON_CHARS,
+  MAX_STATEMENTS,
+  MAX_STATEMENTS_PER_CALL,
+  MAX_TENSIONS,
+  VERDICTS,
+  VOICES,
+  type CheckOutcome,
+  type GateProblem,
+  type Verdict,
+  type Voice,
+} from './domain/client-read.js';
 export { DOSSIER_CHECKS, DOSSIER_THRESHOLDS, type DossierCheckId } from './domain/dossier.js';
 export { MAX_PAGES_PER_RUN, RESEARCH_RULES, type ResearchRule } from './domain/research-check.js';
 

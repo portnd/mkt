@@ -30,6 +30,7 @@
   "dependencies": {
     "@agency-os/approvals": "workspace:*",
     "@agency-os/audit": "workspace:*",
+    "@agency-os/brand-brain": "workspace:*",
     "@agency-os/db": "workspace:*",
     "@agency-os/insight": "workspace:*",
     "@agency-os/kernel": "workspace:*",

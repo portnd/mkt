@@ -74,6 +74,17 @@ import type {
   TrendStatus,
 } from '@agency-os/growth/contract';
 import type { Intent } from '@agency-os/web/contract';
+import type {
+  ClientReadBody,
+  ClientReadDto,
+  ClientReadViewDto,
+  DesignCheckBody,
+  DesignCheckDto,
+  RecordedStatementsDto,
+  ShownDesignBody,
+  ShownDesignDto,
+  StatementsBody,
+} from './routes/client-read-schemas.js';
 import type { IntakeBody, ProjectViewDto, ReopenBody } from './routes/launch-schemas.js';
 import type {
   CompetitorBoardDto,
@@ -3273,6 +3284,36 @@ export interface InsightPort {
     decision: 'approve' | 'reject',
     note?: string,
   ): Promise<Result<PlannerExportDetailDto, AppError>>;
+}
+
+/** The client read (ADR 0079): agency-side only; DTO types come from the route schemas. */
+export interface ClientReadPort {
+  view(scope: TenantAccessScope, brandId: string): Promise<Result<ClientReadViewDto, AppError>>;
+  save(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: ClientReadBody,
+  ): Promise<Result<ClientReadDto, AppError>>;
+  recordStatements(
+    scope: TenantAccessScope,
+    brandId: string,
+    items: StatementsBody['items'],
+  ): Promise<Result<RecordedStatementsDto, AppError>>;
+  eraseStatement(
+    scope: TenantAccessScope,
+    brandId: string,
+    statementId: string,
+  ): Promise<Result<void, AppError>>;
+  recordShownDesign(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: ShownDesignBody,
+  ): Promise<Result<ShownDesignDto, AppError>>;
+  checkDesign(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: DesignCheckBody,
+  ): Promise<Result<DesignCheckDto, AppError>>;
 }
 
 /**

@@ -52,6 +52,8 @@ export const PERMISSIONS = [
   'media.kill',
   'web.launch.read',
   'web.launch.manage',
+  'web.client_read.read',
+  'web.client_read.write',
   'research.read',
   'research.write',
   'research.manage',
@@ -217,6 +219,12 @@ export type Permission = (typeof PERMISSIONS)[number];
  *   personas_per_audience needs a confirmed persona per scope audience before research is
  *   submitted.
  *
+ * The client read (ADR 0079): the client's exact words about their website's design and the
+ * agency's private understanding of them. No client role holds either, unlike the launch.
+ * - web.client_read.read: the agency roles that design and build: agency_owner, strategist,
+ *   creative, engineer.
+ * - web.client_read.write: who talks to the client and designs: agency_owner, strategist, creative.
+ *
  * Brand research (ADR 0047): one research program per brand, shared by the content, ads, B2B and
  * web engines: the scope, keywords, competitors, opportunities, GEO and performance baselines and
  * the Research Dossier with its one gate. Competitor and GEO data are public business
@@ -301,6 +309,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.kill',
     'web.launch.read',
     'web.launch.manage',
+    'web.client_read.read',
+    'web.client_read.write',
     'research.read',
     'research.write',
     'research.manage',
@@ -337,6 +347,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'media.write',
     'web.launch.read',
     'web.launch.manage',
+    'web.client_read.read',
+    'web.client_read.write',
     'research.read',
     'research.write',
     'research.manage',
@@ -369,6 +381,8 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.write',
     'media.read',
     'web.launch.read',
+    'web.client_read.read',
+    'web.client_read.write',
     'research.read',
     'local_search.read',
     'local_search.write',
@@ -389,6 +403,7 @@ const GRANTS: Readonly<Record<Role, readonly Permission[]>> = {
     'insight.read',
     'media.read',
     'web.launch.read',
+    'web.client_read.read',
     'research.read',
     'local_search.read',
     'budget.read',

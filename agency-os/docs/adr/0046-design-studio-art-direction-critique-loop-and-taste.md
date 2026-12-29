@@ -9,7 +9,9 @@
   [0033](0033-web-engine-design-directions-site-workspaces-and-hosting-targets.md) (amended by
   this ADR: how directions are drafted and judged; §1 "a design is data" is unchanged),
   [0041](0041-learning-content-creator.md) (the lesson pattern reused here),
-  [0044](0044-web-launch-projects-and-research-foundation.md).
+  [0044](0044-web-launch-projects-and-research-foundation.md),
+  [0079](0079-read-the-client-before-designing-a-website.md) (amends §6: a brand's design taste comes
+  from the client read, not from per-brand lessons).
 
 ## Context
 

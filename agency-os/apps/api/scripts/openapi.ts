@@ -213,6 +213,14 @@ const app = await buildApp({
     markNotPosted: unused,
     openLink: unused,
   },
+  clientRead: {
+    view: unused,
+    save: unused,
+    recordStatements: unused,
+    eraseStatement: unused,
+    recordShownDesign: unused,
+    checkDesign: unused,
+  },
   launch: {
     getProject: unused,
     saveIntake: unused,

@@ -42,6 +42,7 @@ import type {
   GrowthPort,
   IdentityDirectory,
   InsightPort,
+  ClientReadPort,
   LaunchPort,
   LocalSearchPort,
   MediaPort,
@@ -81,6 +82,7 @@ import { feedbackRoutes } from '../routes/feedback.js';
 import { growthRoutes } from '../routes/growth.js';
 import { healthRoutes } from '../routes/health.js';
 import { insightRoutes } from '../routes/insight.js';
+import { clientReadRoutes } from '../routes/client-read.js';
 import { launchRoutes } from '../routes/launch.js';
 import { localSearchRoutes } from '../routes/local-search.js';
 import { reportingRoutes } from '../routes/reporting.js';
@@ -129,6 +131,7 @@ export interface ApiDependencies {
   readonly feedback: FeedbackPort;
   readonly growth: GrowthPort;
   readonly insight: InsightPort;
+  readonly clientRead: ClientReadPort;
   readonly launch: LaunchPort;
   readonly research: ResearchPort;
   readonly localSearch: LocalSearchPort;
@@ -462,6 +465,7 @@ export async function buildApp(deps: ApiDependencies): Promise<ApiServer> {
   await app.register(feedbackRoutes, { feedback: deps.feedback });
   await app.register(growthRoutes, { growth: deps.growth });
   await app.register(insightRoutes, { insight: deps.insight });
+  await app.register(clientReadRoutes, { clientRead: deps.clientRead });
   await app.register(launchRoutes, { launch: deps.launch });
   await app.register(researchRoutes, { research: deps.research });
   await app.register(localSearchRoutes, { localSearch: deps.localSearch });

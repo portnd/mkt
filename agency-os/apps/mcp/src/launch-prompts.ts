@@ -20,8 +20,9 @@ Steps:
    - the current site (https) if there is one, or null;
    - constraints (legal wording, deadlines, what must not appear).
 4. Save it with save_launch_intake. The 28/90-day baseline is captured from analytics with the save; read it back from the result and tell the user which KPIs have data and which start from zero.
-5. Call get_research_program to see where the brand research stands (it is shared by every engine and does not wait for the launch).
-6. Report to the user in Thai: the brief, the baseline, the data that is missing (connections, consent), that a strategist approves the intake in the Ops Console ("เปิดตัวเว็บ" tab), and that the launch then waits at research until the brand research is approved ("วิจัยแบรนด์" tab, research_market_and_audience prompt) before a strategist starts the strategy.
+5. Call get_client_read. If its state is not "ready", tell the user that the client's own words must be read first (read_client prompt) before anything is designed.
+6. Call get_research_program to see where the brand research stands (it is shared by every engine and does not wait for the launch).
+7. Report to the user in Thai: the brief, the baseline, the data that is missing (connections, consent), that a strategist approves the intake in the Ops Console ("เปิดตัวเว็บ" tab), and that the launch then waits at research until the brand research is approved ("วิจัยแบรนด์" tab, research_market_and_audience prompt) before a strategist starts the strategy.
 
 Rules:
 - Use only the approved profile and the brand's own data; never invent prices, services or claims.

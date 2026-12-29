@@ -129,6 +129,7 @@ import { createContentWorkshopAdapter } from '../src/adapters/content-workshop.j
 import { createContentProductionAdapter } from '../src/adapters/content-production.js';
 import { createContentProductionHelperAdapter } from '../src/adapters/content-production-helpers.js';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
+import { createClientReadAdapter } from '../src/adapters/client-read.js';
 import { createContentAdapter, createContentBrandSource } from '../src/adapters/content.js';
 import {
   createContentIdeas,
@@ -139,6 +140,8 @@ import {
 } from '../src/adapters/web.js';
 import {
   createBrandFacts as createWebBrandFacts,
+  createClientReadService,
+  createKyselyClientReadUnitOfWork,
   createKyselyLaunchUnitOfWork,
   createLaunchService,
   createResearchProgramService,
@@ -645,6 +648,12 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         }),
         { links: mediaLinks, store: createFileMediaStore(mediaRoot) },
       ),
+      clientRead: createClientReadAdapter(
+        createClientReadService({
+          ...webDependencies,
+          uow: createKyselyClientReadUnitOfWork({ db, ids: uuidV7Generator }),
+        }),
+      ),
       launch: createLaunchAdapter(createLaunchService(webDependencies)),
       localSearch: createLocalSearchAdapter(localSearch),
       reporting: createReportingAdapter(
@@ -743,7 +752,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           tenantName: 'Sound Healing Studio',
           role: 'client_admin',
           // The client's admin holds every permission but the agency's side of content (drafts,
-          // writing, the team's review: ADR 0055), insight.write, web.launch.manage and
+          // writing, the team's review: ADR 0055), the client read (ADR 0079), insight.write,
+          // web.launch.manage and
           // research writes: the agency researches, proposes personas and runs the launch; the
           // client confirms personas and reads the research; budget.read is the agency's own AI spend
           // (permissions.ts, ADR 0035, 0044, 0047, 0048).
@@ -755,6 +765,8 @@ describe('API end to end (PostgreSQL + RLS)', () => {
                 'content.review',
                 'insight.write',
                 'web.launch.manage',
+                'web.client_read.read',
+                'web.client_read.write',
                 'research.write',
                 'research.manage',
                 'budget.read',
@@ -3097,6 +3109,100 @@ describe('API end to end (PostgreSQL + RLS)', () => {
           ).statusCode,
         ).toBe(404);
       }
+    });
+
+    it('keeps the client’s words, stops a design that contradicts them, and hides it all from the client', async () => {
+      const owner = await seed('agency_owner');
+      const ownerBase = `/v1/tenants/${owner.tenantId}/brands`;
+      const brandId = (await call(owner.subject, 'POST', ownerBase, { name: 'Calm Brand' })).json<{
+        id: string;
+      }>().id;
+      const base = `${ownerBase}/${brandId}/client-read`;
+      const today = '2026-12-01';
+      expect((await call(owner.subject, 'GET', base)).json()).toMatchObject({ state: 'empty' });
+
+      const words = await call(owner.subject, 'POST', `${base}/statements`, {
+        items: [
+          {
+            voice: 'client',
+            quote: 'อยากให้เห็นงานจริงก่อน โทร 081-234-5678',
+            saidOn: today,
+          },
+          { voice: 'forwarded', quote: 'Use generous white space', saidOn: today },
+        ],
+      });
+      expect(words.statusCode).toBe(200);
+      const [own, advice] = words.json<{ recorded: { id: string; quote: string }[] }>().recorded;
+      expect(own?.quote).toContain('อยากให้เห็นงานจริงก่อน');
+      expect(own?.quote).not.toContain('081-234-5678');
+
+      const read = {
+        summary: 'แบรนด์มาก่อนตัวบุคคล',
+        priorities: ['แบรนด์'],
+        meanings: [
+          { statementId: own?.id, meaning: 'เปิดหน้าด้วยแบรนด์' },
+          { statementId: advice?.id, meaning: 'เว้นที่ว่าง' },
+        ],
+        rules: [{ text: 'ภาพแรกไม่ใช่รูปผู้ก่อตั้ง', statementIds: [own?.id] }],
+      };
+      const partial = await call(owner.subject, 'PUT', base, {
+        ...read,
+        meanings: read.meanings.slice(0, 1),
+      });
+      expect(partial.statusCode).toBe(409);
+      expect(partial.json()).toMatchObject({ details: { reason: 'statements_unaccounted' } });
+      expect((await call(owner.subject, 'PUT', base, read)).json()).toMatchObject({ version: 1 });
+
+      const check = await call(owner.subject, 'POST', `${base}/checks`, {
+        readVersion: 1,
+        designName: 'หน้าแรก',
+        designLook: 'รูปผู้ก่อตั้งเต็มจอ',
+        answers: [
+          { statementId: own?.id, result: 'contradicts', seenIn: 'รูปผู้ก่อตั้งเต็มจอ' },
+          { statementId: advice?.id, result: 'answers', seenIn: 'พื้นที่ว่างรอบหัวเรื่อง' },
+        ],
+      });
+      const { id: checkId, outcome } = check.json<{ id: string; outcome: string }>();
+      expect(outcome).toBe('not_ready');
+      const design = {
+        round: '1',
+        name: 'หน้าแรก',
+        look: 'รูปผู้ก่อตั้งเต็มจอ',
+        shownOn: today,
+        checkId,
+      };
+      expect((await call(owner.subject, 'POST', `${base}/designs`, design)).json()).toMatchObject({
+        details: { reason: 'design_not_ready' },
+      });
+      const shown = await call(owner.subject, 'POST', `${base}/designs`, {
+        ...design,
+        shownReason: 'ลูกค้าขอดูเทียบ',
+      });
+      expect(shown.statusCode).toBe(200);
+      expect((await call(owner.subject, 'GET', base)).json()).toMatchObject({
+        state: 'ready',
+        designs: [{ checkOutcome: 'not_ready', shownReason: 'ลูกค้าขอดูเทียบ' }],
+        checks: [{ contradictions: [{ statementId: own?.id, voice: 'client' }] }],
+      });
+
+      expect(
+        (await call(owner.subject, 'POST', `${base}/statements/${String(own?.id)}/erase`))
+          .statusCode,
+      ).toBe(204);
+      expect((await call(owner.subject, 'GET', base)).json()).toMatchObject({ state: 'stale' });
+
+      const client = await seedMember(owner.tenantId, 'client_admin');
+      expect((await call(client.subject, 'GET', base)).statusCode).toBe(403);
+      const outsider = await seed('agency_owner');
+      expect(
+        (
+          await call(
+            outsider.subject,
+            'GET',
+            `/v1/tenants/${outsider.tenantId}/brands/${brandId}/client-read`,
+          )
+        ).statusCode,
+      ).toBe(404);
     });
 
     it('runs a budget proposal from guardrails to a manual application, and honours the kill switch', async () => {
