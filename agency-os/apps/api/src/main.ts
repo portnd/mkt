@@ -82,6 +82,8 @@ import {
 } from '@agency-os/insight';
 import {
   createBrandFacts as createWebBrandFacts,
+  createClientReadService,
+  createKyselyClientReadUnitOfWork,
   createKyselyLaunchUnitOfWork,
   createLaunchService,
   createResearchProgramService,
@@ -132,6 +134,7 @@ import { createContentIdeasAdapter, createCustomerSource } from './adapters/cont
 import { createContentProductionAdapter } from './adapters/content-production.js';
 import { createContentProductionHelperAdapter } from './adapters/content-production-helpers.js';
 import { createContentPublishingAdapter } from './adapters/content-publishing.js';
+import { createClientReadAdapter } from './adapters/client-read.js';
 import { createContentAdapter, createContentBrandSource } from './adapters/content.js';
 import {
   createFeedbackAdapter,
@@ -692,6 +695,12 @@ const app = await buildApp({
   ),
   growth: createGrowthAdapter(growth, learning),
   insight: createInsightAdapter(insight, insightReadModels),
+  clientRead: createClientReadAdapter(
+    createClientReadService({
+      ...webDependencies,
+      uow: createKyselyClientReadUnitOfWork({ db, ids: uuidV7Generator }),
+    }),
+  ),
   launch: createLaunchAdapter(createLaunchService(webDependencies)),
   research: createResearchAdapter(researchPrograms, research),
   localSearch: createLocalSearchAdapter(localSearch),

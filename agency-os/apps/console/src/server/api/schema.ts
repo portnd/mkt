@@ -3057,6 +3057,492 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/client-read': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * What the client said, our read of it, designs shown and the newest checks
+     * @description Read before any design work. `state`: `empty` (nothing recorded), `unread` (words but no read), `stale` (words the read has not taken in, or corrected or erased since) or `ready`. A brand without records answers `empty`, not 404.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              checks: {
+                contradictions: {
+                  /** @enum {string} */
+                  result: 'answers' | 'ignores' | 'contradicts';
+                  seenIn: string;
+                  /** Format: uuid */
+                  statementId: string;
+                  /** @enum {string} */
+                  voice: 'client' | 'relayed' | 'forwarded' | 'team';
+                }[];
+                /** Format: date-time */
+                createdAt: string;
+                designName: string;
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                outcome: 'ready' | 'warning' | 'not_ready';
+                readVersion: number;
+              }[];
+              designs: {
+                checkId: string | null;
+                checkOutcome: ('ready' | 'warning' | 'not_ready') | null;
+                /** Format: uuid */
+                id: string;
+                look: string;
+                name: string;
+                rejected: boolean;
+                round: string;
+                /** Format: date */
+                shownOn: string;
+                shownReason: string | null;
+                url: string | null;
+                verdicts: {
+                  /** Format: uuid */
+                  statementId: string;
+                  /** @enum {string} */
+                  verdict: 'liked' | 'partly' | 'rejected';
+                  /** @enum {string} */
+                  voice: 'client' | 'relayed' | 'forwarded' | 'team';
+                }[];
+              }[];
+              read: {
+                /** Format: date-time */
+                createdAt: string;
+                createdBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                meanings: {
+                  meaning: string;
+                  /** Format: uuid */
+                  statementId: string;
+                }[];
+                openQuestions: string[];
+                priorities: string[];
+                rules: {
+                  statementIds: string[];
+                  text: string;
+                }[];
+                setAside: {
+                  reason: string;
+                  /** Format: uuid */
+                  statementId: string;
+                }[];
+                summary: string;
+                tensions: {
+                  statementIds: string[];
+                  text: string;
+                }[];
+                version: number;
+              } | null;
+              /** @enum {string} */
+              state: 'empty' | 'unread' | 'stale' | 'ready';
+              statements: {
+                about: string | null;
+                /** Format: uuid */
+                id: string;
+                quote: string | null;
+                redactedItems: number;
+                referenceLook: string | null;
+                referenceUrl: string | null;
+                replacesId: string | null;
+                /** Format: date */
+                saidOn: string;
+                shownDesignId: string | null;
+                verdict: ('liked' | 'partly' | 'rejected') | null;
+                /** @enum {string} */
+                voice: 'client' | 'relayed' | 'forwarded' | 'team';
+              }[];
+              unread: string[];
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Save the read of the client (a new version)
+     * @description Every current statement has its meaning or a reason to be set aside (409 `statements_unaccounted`); rules and tensions cite statements with a meaning (409 `ungrounded_rule`).
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            meanings: {
+              meaning: string;
+              /** Format: uuid */
+              statementId: string;
+            }[];
+            openQuestions?: string[];
+            priorities: string[];
+            rules: {
+              statementIds: string[];
+              text: string;
+            }[];
+            setAside?: {
+              reason: string;
+              /** Format: uuid */
+              statementId: string;
+            }[];
+            summary: string;
+            tensions?: {
+              statementIds: string[];
+              text: string;
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** Format: date-time */
+              createdAt: string;
+              createdBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              meanings: {
+                meaning: string;
+                /** Format: uuid */
+                statementId: string;
+              }[];
+              openQuestions: string[];
+              priorities: string[];
+              rules: {
+                statementIds: string[];
+                text: string;
+              }[];
+              setAside: {
+                reason: string;
+                /** Format: uuid */
+                statementId: string;
+              }[];
+              summary: string;
+              tensions: {
+                statementIds: string[];
+                text: string;
+              }[];
+              version: number;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/client-read/checks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check a design against the read before the client sees it
+     * @description Answers every statement with a meaning except the team’s own, and says how the design differs from each rejected one. The outcome is computed: contradicting the client’s words gives `not_ready`, contradicting forwarded advice `warning`. 409 `client_read_missing` or `client_read_stale` until the read holds everything said.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            answers: {
+              /** @enum {string} */
+              result: 'answers' | 'ignores' | 'contradicts';
+              seenIn: string;
+              /** Format: uuid */
+              statementId: string;
+            }[];
+            designLook: string;
+            designName: string;
+            designUrl?: string | null;
+            differences?: {
+              difference: string;
+              /** Format: uuid */
+              shownDesignId: string;
+            }[];
+            readVersion: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              answers: {
+                /** @enum {string} */
+                result: 'answers' | 'ignores' | 'contradicts';
+                seenIn: string;
+                /** Format: uuid */
+                statementId: string;
+                /** @enum {string} */
+                voice: 'client' | 'relayed' | 'forwarded' | 'team';
+              }[];
+              /** Format: date-time */
+              createdAt: string;
+              designLook: string;
+              designName: string;
+              designUrl: string | null;
+              differences: {
+                difference: string;
+                /** Format: uuid */
+                shownDesignId: string;
+              }[];
+              /** Format: uuid */
+              id: string;
+              /** @enum {string} */
+              outcome: 'ready' | 'warning' | 'not_ready';
+              readVersion: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/client-read/designs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record a design the client was shown
+     * @description Once the brand has a read, a design needs its check against the newest read. Without one (409 `design_not_checked`), with an outdated one (`design_check_outdated`) or one that contradicts the client (`design_not_ready`), a person’s `shownReason` is needed.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            checkId?: string | null;
+            look: string;
+            name: string;
+            round: string;
+            /** Format: date */
+            shownOn: string;
+            shownReason?: string | null;
+            url?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              checkId: string | null;
+              /** Format: uuid */
+              id: string;
+              look: string;
+              name: string;
+              round: string;
+              /** Format: date */
+              shownOn: string;
+              shownReason: string | null;
+              url: string | null;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/client-read/statements': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record exact words, with whose they are
+     * @description All or nothing. The same words of the same voice and day are kept once and counted in `duplicates`. Contact details are replaced before storage; leave names out. A correction names the statement it replaces.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            items: {
+              about?: string | null;
+              quote: string;
+              referenceLook?: string | null;
+              referenceUrl?: string | null;
+              replacesId?: string | null;
+              /** Format: date */
+              saidOn: string;
+              shownDesignId?: string | null;
+              verdict?: ('liked' | 'partly' | 'rejected') | null;
+              /** @enum {string} */
+              voice: 'client' | 'relayed' | 'forwarded' | 'team';
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              duplicates: number;
+              recorded: {
+                about: string | null;
+                /** Format: uuid */
+                id: string;
+                quote: string | null;
+                redactedItems: number;
+                referenceLook: string | null;
+                referenceUrl: string | null;
+                replacesId: string | null;
+                /** Format: date */
+                saidOn: string;
+                shownDesignId: string | null;
+                verdict: ('liked' | 'partly' | 'rejected') | null;
+                /** @enum {string} */
+                voice: 'client' | 'relayed' | 'forwarded' | 'team';
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/client-read/statements/{statementId}/erase': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Erase a statement’s words for good; its voice, day and verdict stay */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          statementId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/connections': {
     parameters: {
       query?: never;

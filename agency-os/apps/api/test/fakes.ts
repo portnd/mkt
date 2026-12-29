@@ -57,6 +57,7 @@ import type {
   WeeklySummaryDto,
   WinningExamplesDto,
 } from '../src/ports.js';
+import { fakeClientRead } from './client-read-fakes.js';
 import { fakeLaunch, fakeResearch } from './launch-fakes.js';
 import { fakeProvisioning } from './provisioning-fakes.js';
 import type { BudgetStatusDto } from '../src/provisioning-port.js';
@@ -1445,6 +1446,7 @@ export interface TestApi {
   feedbackPort: ReturnType<typeof fakeFeedback>;
   growthPort: ReturnType<typeof fakeGrowth>;
   insightPort: ReturnType<typeof fakeInsight>;
+  clientReadPort: ReturnType<typeof fakeClientRead>;
   launchPort: ReturnType<typeof fakeLaunch>;
   researchPort: ReturnType<typeof fakeResearch>;
   localSearchPort: ReturnType<typeof fakeLocalSearch>;
@@ -1498,6 +1500,7 @@ export async function createTestApi(
   const feedbackPort = fakeFeedback();
   const growthPort = fakeGrowth();
   const insightPort = fakeInsight();
+  const clientReadPort = fakeClientRead();
   const launchPort = fakeLaunch();
   const researchPort = fakeResearch();
   const localSearchPort = fakeLocalSearch();
@@ -1551,6 +1554,7 @@ export async function createTestApi(
     feedback: feedbackPort,
     growth: growthPort,
     insight: insightPort,
+    clientRead: clientReadPort,
     launch: launchPort,
     research: researchPort,
     localSearch: localSearchPort,
@@ -1588,6 +1592,7 @@ export async function createTestApi(
     feedbackPort,
     growthPort,
     insightPort,
+    clientReadPort,
     launchPort,
     researchPort,
     localSearchPort,

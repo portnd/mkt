@@ -1,5 +1,23 @@
 export * from './contract.js';
 export {
+  createClientReadService,
+  type ClientReadDependencies,
+  type ClientReadService,
+  type ClientReadView,
+} from './application/client-read-service.js';
+export type { ClientReadUnitOfWork } from './application/client-read-ports.js';
+export type {
+  ClientRead,
+  ClientReadInput,
+  ClientStatement,
+  DesignCheck,
+  DesignCheckInput,
+  ShownDesign,
+  ShownDesignInput,
+  StatementInput,
+} from './domain/client-read.js';
+export { createKyselyClientReadUnitOfWork } from './infrastructure/kysely-client-read.js';
+export {
   createLaunchService,
   MAX_HISTORY,
   type LaunchProjectView,

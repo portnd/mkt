@@ -29,6 +29,7 @@ import { registerContentTools } from './content-tools.js';
 import { registerFeedbackTools } from './feedback-tools.js';
 import { registerGrowthTools, registerLearningTools } from './growth-tools.js';
 import { registerInsightTools } from './insight-tools.js';
+import { registerClientReadTools } from './client-read-tools.js';
 import { registerLaunchTools } from './launch-tools.js';
 import { registerResearchTools } from './research-tools.js';
 import { registerLocalSearchTools } from './local-search-tools.js';
@@ -1107,6 +1108,7 @@ export function registerTools(server: McpServer, api: AgencyApi, token: string):
   registerMediaTools(server, api, token);
   registerInsightTools(server, api, token);
   registerLaunchTools(server, api, token);
+  registerClientReadTools(server, api, token);
   registerResearchTools(server, api, token);
   registerLocalSearchTools(server, api, token);
 }

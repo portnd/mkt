@@ -10,6 +10,7 @@ import { authorizationHeader } from './auth.js';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createInsightApi, type InsightApi } from './insight-api.js';
+import { createClientReadApi, type ClientReadApi } from './client-read-api.js';
 import { createLaunchApi, type LaunchApi } from './launch-api.js';
 import { createResearchApi, type ResearchApi } from './research-api.js';
 import { createLocalSearchApi, type LocalSearchApi } from './local-search-api.js';
@@ -551,7 +552,7 @@ export class ApiError extends Error {
  * The API as the MCP tools use it; the B2B pipeline part lives in pipeline-api.ts, the Feedback
  * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts, the Media
  * Engine part in media-api.ts, the insight part in insight-api.ts, the website launch part in
- * launch-api.ts, the brand research part in research-api.ts, Local Search in
+ * launch-api.ts, the client read part in client-read-api.ts, the brand research part in research-api.ts, Local Search in
  * local-search-api.ts, progress reporting in reporting-api.ts, the media library in
  * content-media-api.ts and the production queue in content-production-api.ts.
  */
@@ -563,6 +564,7 @@ export interface AgencyApi
     MediaApi,
     InsightApi,
     LaunchApi,
+    ClientReadApi,
     ResearchApi,
     LocalSearchApi,
     ReportingApi,
@@ -851,6 +853,7 @@ export function createAgencyApi(deps: {
     ...createMediaApi(call),
     ...createInsightApi(call),
     ...createLaunchApi(call),
+    ...createClientReadApi(call),
     ...createResearchApi(call),
     ...createLocalSearchApi(call),
     ...createReportingApi(call),

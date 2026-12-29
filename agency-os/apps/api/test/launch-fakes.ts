@@ -354,13 +354,13 @@ interface Call<P> {
   args: unknown[];
 }
 
-type Scripted<P> = P & {
+export type Scripted<P> = P & {
   calls: Call<P>[];
   next: { ok: false; error: AppError } | undefined;
 };
 
 /** Records each call and answers `value`, or the scripted failure once. */
-function scripted<P>() {
+export function scripted<P>() {
   const port = {
     calls: [] as Call<P>[],
     next: undefined as { ok: false; error: AppError } | undefined,

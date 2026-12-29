@@ -1737,6 +1737,45 @@ export interface VaultCredentials {
   wrapped_key: Buffer;
 }
 
+export interface WebClientReads {
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  id: string;
+  meanings: Json;
+  open_questions: string[];
+  priorities: string[];
+  rules: Json;
+  set_aside: Json;
+  summary: string;
+  tenant_id: string;
+  tensions: Json;
+  updated_at: Generated<Timestamp>;
+  version: Int8;
+}
+
+export interface WebClientStatements {
+  about: string | null;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  erased_at: Timestamp | null;
+  id: string;
+  quote: string | null;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  redacted_items: Generated<Int8>;
+  reference_look: string | null;
+  reference_url: string | null;
+  replaces_id: string | null;
+  said_on: Timestamp;
+  shown_design_id: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  verdict: string | null;
+  voice: string;
+}
+
 export interface WebCompetitorGaps {
   cluster: string | null;
   competitor_id: string;
@@ -1797,6 +1836,23 @@ export interface WebContentOpportunities {
   status: string;
   tenant_id: string;
   title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface WebDesignChecks {
+  answers: Json;
+  brand_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_id: string;
+  created_by_type: string;
+  design_look: string;
+  design_name: string;
+  design_url: string | null;
+  differences: Json;
+  id: string;
+  outcome: string;
+  read_version: Int8;
+  tenant_id: string;
   updated_at: Generated<Timestamp>;
 }
 
@@ -2047,6 +2103,23 @@ export interface WebResearchScopes {
   version: Int8;
 }
 
+export interface WebShownDesigns {
+  brand_id: string;
+  check_id: string | null;
+  created_at: Generated<Timestamp>;
+  id: string;
+  look: string;
+  name: string;
+  recorded_by_id: string;
+  recorded_by_type: string;
+  round: string;
+  shown_on: Timestamp;
+  shown_reason: string | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  url: string | null;
+}
+
 export interface DB {
   'analytics_read.ga4_daily': AnalyticsReadGa4Daily;
   'analytics_read.marketing_daily': AnalyticsReadMarketingDaily;
@@ -2144,9 +2217,12 @@ export interface DB {
   'reporting.baselines': ReportingBaselines;
   'reporting.metric_observations': ReportingMetricObservations;
   'vault.credentials': VaultCredentials;
+  'web.client_reads': WebClientReads;
+  'web.client_statements': WebClientStatements;
   'web.competitor_gaps': WebCompetitorGaps;
   'web.competitors': WebCompetitors;
   'web.content_opportunities': WebContentOpportunities;
+  'web.design_checks': WebDesignChecks;
   'web.geo_baselines': WebGeoBaselines;
   'web.geo_observations': WebGeoObservations;
   'web.geo_questions': WebGeoQuestions;
@@ -2161,4 +2237,5 @@ export interface DB {
   'web.research_dossiers': WebResearchDossiers;
   'web.research_programs': WebResearchPrograms;
   'web.research_scopes': WebResearchScopes;
+  'web.shown_designs': WebShownDesigns;
 }

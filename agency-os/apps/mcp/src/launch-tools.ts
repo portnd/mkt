@@ -171,7 +171,7 @@ export function registerLaunchTools(server: McpServer, api: AgencyApi, token: st
     {
       title: 'Get the launch project',
       description:
-        "Where the brand's website launch stands (ACTION_PLAN §8.15): the stage, the brief with its 28/90-day baseline, the history, the brand research it waits on or consumed (research.approved) and the MCP prompt for the work it waits on (next.prompt). Call this first in a launch conversation and follow next.prompt; with no prompt, a person acts next (approving the intake or starting the strategy in the Ops Console). Research is the brand's research program: use get_research_program for it.",
+        "Where the brand's website launch stands (ACTION_PLAN §8.15): the stage, the brief with its 28/90-day baseline, the history, the brand research it waits on or consumed (research.approved) and the MCP prompt for the work it waits on (next.prompt). Call this first in a launch conversation and follow next.prompt; with no prompt, a person acts next (approving the intake or starting the strategy in the Ops Console). Research is the brand's research program: use get_research_program for it. Before any design, read the client with get_client_read.",
       inputSchema: { tenantId, brandId },
       annotations: READ_ONLY,
     },

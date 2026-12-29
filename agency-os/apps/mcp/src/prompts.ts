@@ -6,6 +6,7 @@ import { RECORD_GAPS, registerFeedbackPrompts } from './feedback-prompts.js';
 import { CLAIM_PACK_RULES, PLAYBOOK_GUIDE } from './playbook-text.js';
 import { registerGrowthPrompts } from './growth-prompts.js';
 import { PERSONA_GUIDANCE, registerInsightPrompts } from './insight-prompts.js';
+import { registerClientReadPrompts } from './client-read-prompts.js';
 import { registerLaunchPrompts } from './launch-prompts.js';
 import { registerResearchPrompts } from './research-prompts.js';
 import { registerLocalSearchPrompts } from './local-search-prompts.js';
@@ -368,6 +369,7 @@ export function registerPrompts(server: McpServer): void {
   registerNightShiftPrompt(server);
   registerInsightPrompts(server);
   registerLaunchPrompts(server);
+  registerClientReadPrompts(server);
   registerResearchPrompts(server);
   registerLocalSearchPrompts(server);
 }
