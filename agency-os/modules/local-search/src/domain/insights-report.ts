@@ -10,8 +10,8 @@ import { charLength, cleanLine } from './validation.js';
  * before parsing (bytes, rows, columns, field length by the CSV reader), and only integers in the
  * known columns and the store code are ever kept.
  *
- * Layout: a header row; a description row (the first four cells empty, then English
- * descriptions) that is skipped; then one business per row. The file name carries the period, but
+ * Layout: a header row (English or Thai column names); a description row (the first four cells
+ * empty, then descriptions) that is skipped; then one business per row. The file name carries the period, but
  * the caller states it: a name is never trusted.
  */
 
@@ -41,6 +41,39 @@ const KNOWN_COLUMNS: ReadonlySet<string> = new Set([
   ...Object.keys(HEADER_TO_KEY),
   ...IGNORED_COLUMNS,
 ]);
+
+/**
+ * The report is written in the language of the account that downloads it: a Thai account gets Thai
+ * column names. These are the Thai names of the sixteen columns (as Google writes them, compared
+ * after Unicode compatibility folding so "จํา" and "จำ" are the same), each with its English
+ * name. Any other language is refused as an unknown report, never guessed.
+ */
+const THAI_HEADERS: readonly (readonly [string, string])[] = [
+  ['รหัสร้านค้า', 'store code'],
+  ['ชื่อธุรกิจ', 'business name'],
+  ['ที่อยู่', 'address'],
+  ['ป้ายกำกับ', 'labels'],
+  ['google search - มือถือ', 'google search - mobile'],
+  ['google search - เดสก์ท็อป', 'google search - desktop'],
+  ['google maps - มือถือ', 'google maps - mobile'],
+  ['google maps - เดสก์ท็อป', 'google maps - desktop'],
+  ['การโทร', 'calls'],
+  ['ข้อความ', 'messages'],
+  ['การจอง', 'bookings'],
+  ['เส้นทาง', 'directions'],
+  ['การคลิกในเว็บไซต์', 'website clicks'],
+  ['คำสั่งซื้ออาหาร', 'food orders'],
+  ['การคลิกเมนูอาหาร', 'food menu clicks'],
+  ['การจองโรงแรม', 'hotel bookings'],
+];
+const THAI_TO_ENGLISH: ReadonlyMap<string, string> = new Map(
+  THAI_HEADERS.map(([thai, english]) => [thai.normalize('NFKC'), english]),
+);
+
+/** The English name of a column, whichever of the two languages the file is in. */
+function canonicalColumn(name: string): string {
+  return THAI_TO_ENGLISH.get(name.normalize('NFKC')) ?? name;
+}
 
 /** Without these a row cannot be matched or read at all. */
 const REQUIRED_COLUMNS = ['store code', ...Object.keys(HEADER_TO_KEY)] as const;
@@ -86,7 +119,8 @@ function cellCount(cell: string): number | undefined {
 export function readInsightsReport(csv: string): Result<readonly InsightsRow[], AppError> {
   const table = parseCsv(csv);
   if (!table.ok) return err(refused(table.error.message.replace(/^Invalid CSV: /u, '')));
-  const { header, rows } = table.value;
+  const { rows } = table.value;
+  const header = table.value.header.map(canonicalColumn);
 
   const unknown = header.filter((name) => !KNOWN_COLUMNS.has(name));
   if (unknown.length > 0) {

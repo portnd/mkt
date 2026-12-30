@@ -3,7 +3,7 @@ import type { PerformanceView } from '../server/api/local-search-client';
 import { EmptyState } from './components';
 import { formatNumber } from './format';
 import { formatPeriod } from './gbp-performance';
-import { FIGURE_LABELS, formatFigureChange } from './local-search-labels';
+import { FIGURE_LABELS, formatFigureChange, NOT_COMPARABLE } from './local-search-labels';
 
 /**
  * The brand's Google profile figures as the client reads them (ADR 0074): the four numbers a
@@ -38,7 +38,11 @@ export function GoogleProfileTiles({ view }: { readonly view: PerformanceView })
     <div className="space-y-3">
       <p className="text-sm text-muted">
         {`ช่วง ${formatPeriod(current)}`}
-        {previous === undefined ? '' : ` · เทียบกับ ${formatPeriod(previous)}`}
+        {previous === undefined
+          ? ''
+          : comparison.figures === undefined
+            ? ' · ช่วงก่อนหน้ายาวต่างกัน ยังเทียบไม่ได้'
+            : ` · เทียบกับ ${formatPeriod(previous)}`}
       </p>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {CLIENT_FIGURES.map((key) => {
@@ -53,7 +57,11 @@ export function GoogleProfileTiles({ view }: { readonly view: PerformanceView })
                 {formatNumber(now[key])}
               </p>
               <p className="text-sm text-muted">
-                {figure === undefined ? 'ยังไม่มีช่วงก่อนหน้าให้เทียบ' : formatFigureChange(figure)}
+                {figure !== undefined
+                  ? formatFigureChange(figure)
+                  : previous === undefined
+                    ? 'ยังไม่มีช่วงก่อนหน้าให้เทียบ'
+                    : NOT_COMPARABLE}
               </p>
             </li>
           );
