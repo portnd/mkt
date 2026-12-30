@@ -143,7 +143,7 @@ describe('GbpPerformance', () => {
     render(<GbpPerformance view={view({ stale: true })} locations={locations} />);
     const note = screen.getByRole('note');
     expect(note.textContent).toContain('อัปเดตล่าสุด 3 ธ.ค. 2569');
-    expect(note.textContent).toContain('ยังไม่ได้รับข้อมูลของเดือนก่อน');
+    expect(note.textContent).toContain('ยังไม่ได้รับข้อมูลช่วงล่าสุด');
     expect(note.textContent).toContain('30 พ.ย. 2569');
   });
 

@@ -9,7 +9,8 @@ import {
   profileViews,
   validatePerformance,
   validatePeriod,
-  STALE_AFTER_DAYS,
+  DEFAULT_STALE_AFTER_DAYS,
+  staleAfterDays,
   type PerformanceComparison,
   type PerformanceCounts,
   type PerformanceInput,
@@ -468,8 +469,9 @@ export function createPerformanceService(deps: LocalSearchDependencies): Perform
             topTerms,
             newestPeriodEnd: newest?.periodEnd ?? null,
             lastUpdatedAt,
-            stale: newest !== undefined && isStale(newest.periodEnd, deps.clock.now()),
-            staleAfterDays: STALE_AFTER_DAYS,
+            stale: newest !== undefined && isStale(newest, deps.clock.now()),
+            staleAfterDays:
+              newest === undefined ? DEFAULT_STALE_AFTER_DAYS : staleAfterDays(newest),
           });
         }),
       ),

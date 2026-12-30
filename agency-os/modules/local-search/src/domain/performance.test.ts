@@ -14,7 +14,9 @@ import {
   PERFORMANCE_SOURCES,
   profileViews,
   RECORDABLE_PERFORMANCE_SOURCES,
-  STALE_AFTER_DAYS,
+  DEFAULT_STALE_AFTER_DAYS,
+  MIN_STALE_AFTER_DAYS,
+  staleAfterDays,
   validatePerformance,
   validatePeriod,
   type PerformanceCounts,
@@ -196,10 +198,27 @@ describe('figures and comparison', () => {
     expect(comparePerformance([])).toEqual([]);
   });
 
-  it('goes stale after 40 days without a newer period', () => {
-    expect(STALE_AFTER_DAYS).toBe(40);
-    expect(isStale('2026-10-25', NOW)).toBe(false);
-    expect(isStale('2026-10-24', NOW)).toBe(true);
-    expect(isStale('2026-12-04', NOW)).toBe(false);
+  it('is overdue one period plus ten days after the newest one ends, never under 17', () => {
+    expect(DEFAULT_STALE_AFTER_DAYS).toBe(40);
+    expect(MIN_STALE_AFTER_DAYS).toBe(17);
+    const week = { periodStart: '2026-11-23', periodEnd: '2026-11-29' };
+    const month = { periodStart: '2026-11-01', periodEnd: '2026-11-30' };
+    const quarter = { periodStart: '2026-09-20', periodEnd: '2026-12-18' };
+    const day = { periodStart: '2026-11-29', periodEnd: '2026-11-29' };
+    expect(staleAfterDays(week)).toBe(17);
+    expect(staleAfterDays(month)).toBe(40);
+    expect(staleAfterDays(quarter)).toBe(100);
+    expect(staleAfterDays(day)).toBe(17);
+  });
+
+  it('goes stale on the first day the next period is overdue', () => {
+    const at = (day: string) => new Date(`${day}T03:00:00.000Z`);
+    const month = { periodStart: '2026-11-01', periodEnd: '2026-11-30' };
+    const week = { periodStart: '2026-11-23', periodEnd: '2026-11-29' };
+    expect(isStale(month, at('2027-01-09'))).toBe(false); // 40 days after it ended
+    expect(isStale(month, at('2027-01-10'))).toBe(true); // 41
+    expect(isStale(week, at('2026-12-16'))).toBe(false); // 17
+    expect(isStale(week, at('2026-12-17'))).toBe(true); // 18
+    expect(isStale(week, at('2026-11-29'))).toBe(false); // the day it ended
   });
 });

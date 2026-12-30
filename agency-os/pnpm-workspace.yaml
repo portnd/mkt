@@ -49,8 +49,9 @@ overrides:
   archiver-utils>glob: 14.0.6
   # GHSA-g3hv-75wg-m249: Stryker (dev only, mutation testing) pins minimatch ~10.2.4; every 10.x is
   # affected. Stryker only uses the `minimatch`/`Minimatch` exports, unchanged in 11 (verified by
-  # `pnpm test:mutation`). 11.0.10 also fixes GHSA-3924-r96c-gp9w (low, fixed in 11.0.10).
-  '@stryker-mutator/core>minimatch': 11.0.10
+  # `pnpm test:mutation`). GHSA-p9q2-3w37-w9wr (medium) is fixed in 11.0.25; 11.0.28 is the newest
+  # release past the 3-day wait on 2026-12-30.
+  '@stryker-mutator/core>minimatch': 11.0.28
   # GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw, GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx: typed-rest-client
   # (Stryker's dashboard reporter, unused here) pins qs 6.15.1. 6.16.2 is past every fix, same major.
   typed-rest-client>qs: 6.16.2

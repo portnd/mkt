@@ -18,8 +18,12 @@ export const MAX_PERIOD_DAYS = 100;
 /** Insights history Google keeps is about 18 months; a little more is allowed for late files. */
 export const MAX_PERFORMANCE_AGE_DAYS = 800;
 export const MAX_PERFORMANCE_COUNT = 1_000_000_000;
-/** More than this many days after the newest period ends, the Console says data has not arrived. */
-export const STALE_AFTER_DAYS = 40;
+/** What a listing with no period yet reports as its threshold: a month's file and its lag. */
+export const DEFAULT_STALE_AFTER_DAYS = 40;
+/** Never warn sooner than this: Google's data lags two to three days and a person imports it. */
+export const MIN_STALE_AFTER_DAYS = 17;
+/** Days of grace after a period's length (Google's lag, then the person or the schedule). */
+const STALE_GRACE_DAYS = 10;
 
 export const COUNT_KEYS = [
   'searchMobile',
@@ -222,7 +226,22 @@ export function comparePerformance(
   return out;
 }
 
-/** Whether the newest period ended long enough ago that last month's file has not come in. */
-export function isStale(newestPeriodEnd: string, now: Date): boolean {
-  return daysBetween(newestPeriodEnd, bangkokDate(now)) > STALE_AFTER_DAYS;
+/**
+ * How many days after the newest period ends the next one is overdue: a whole period of the same
+ * length plus ten days of grace, never under 17. A month gives 40, a week 17, a quarter 100.
+ */
+export function staleAfterDays(period: {
+  readonly periodStart: string;
+  readonly periodEnd: string;
+}): number {
+  const length = daysBetween(period.periodStart, period.periodEnd) + 1;
+  return Math.max(MIN_STALE_AFTER_DAYS, length + STALE_GRACE_DAYS);
+}
+
+/** Whether the newest period ended long enough ago that the next file has not come in. */
+export function isStale(
+  newest: { readonly periodStart: string; readonly periodEnd: string },
+  now: Date,
+): boolean {
+  return daysBetween(newest.periodEnd, bangkokDate(now)) > staleAfterDays(newest);
 }
