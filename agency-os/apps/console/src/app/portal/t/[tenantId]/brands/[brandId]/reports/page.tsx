@@ -120,7 +120,7 @@ export default async function PortalReportsPage({
       {profile === undefined ? null : (
         <ReportSection
           title="โปรไฟล์ร้านบน Google"
-          hint="ตัวเลขรายเดือนจากโปรไฟล์ธุรกิจของ Google เทียบกับเดือนก่อน"
+          hint="ตัวเลขจากโปรไฟล์ธุรกิจของ Google เทียบกับช่วงก่อนหน้า"
         >
           <GoogleProfileTiles view={profile} />
         </ReportSection>
