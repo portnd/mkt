@@ -22,6 +22,7 @@ import type {
   SearchHit,
 } from '../application/ports.js';
 import { BRAND_TOOLS, type BrandTool } from '../domain/brand-tools.js';
+import { REPORT_CHANNELS } from '../domain/report-channels.js';
 import { PROMOTION_ORIGINS, type PromotionId, type PromotionOrigin } from '../domain/promotion.js';
 import {
   EXTRACTION_STATUSES,
@@ -124,6 +125,7 @@ const BRAND_COLUMNS = [
   'business_model',
   'claim_packs',
   'tools',
+  'report_channels',
   'created_at',
 ] as const;
 
@@ -134,6 +136,7 @@ export interface BrandRow {
   business_model: string | null;
   claim_packs: string[];
   tools: string[];
+  report_channels: string[];
   created_at: Date;
 }
 
@@ -148,6 +151,9 @@ export function toBrand(row: BrandRow): BrandRecord {
         : narrow<BusinessModel>(BUSINESS_MODELS, row.business_model, 'business model'),
     claimPacks: row.claim_packs.map((pack) => narrow<ClaimPack>(CLAIM_PACKS, pack, 'claim pack')),
     tools: row.tools.map((tool) => narrow<BrandTool>(BRAND_TOOLS, tool, 'brand tool')),
+    reportChannels: row.report_channels.map((channel) =>
+      narrow(REPORT_CHANNELS, channel, 'report channel'),
+    ),
     createdAt: row.created_at,
   };
 }
@@ -355,6 +361,14 @@ function store(trx: ScopedTransaction): BrandBrainStore {
       await trx
         .updateTable('brand_brain.brands')
         .set({ tools: [...tools] })
+        .where('id', '=', brandId)
+        .execute();
+    },
+
+    async updateReportChannels(brandId, channels) {
+      await trx
+        .updateTable('brand_brain.brands')
+        .set({ report_channels: [...channels] })
         .where('id', '=', brandId)
         .execute();
     },

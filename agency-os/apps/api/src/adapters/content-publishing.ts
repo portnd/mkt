@@ -3,6 +3,8 @@ import type {
   AssetRef,
   BrandId,
   ChannelAccount,
+  ChannelFigures,
+  ChannelResultsService,
   ContentItemId,
   MediaStore,
   Publication,
@@ -11,6 +13,7 @@ import type {
 import { map } from '@agency-os/kernel';
 import type {
   ChannelAccountDto,
+  ChannelFiguresDto,
   ContentPublishingPort,
   PublicationDto,
   TenantAccessScope,
@@ -35,9 +38,15 @@ const toPublicationDto = (publication: Publication): PublicationDto => ({
   ...(publication.error !== null && { error: publication.error }),
 });
 
+/** A number the platform did not give is left out, so nobody reads it as 0. */
+function toFiguresDto(figures: ChannelFigures): ChannelFiguresDto {
+  return Object.fromEntries(Object.entries(figures).filter(([, value]) => value !== null));
+}
+
 /** Posting in the composition root (ADR 0053 §4). Without a key or a media folder no link opens. */
 export function createContentPublishingAdapter(
   service: PublishingService,
+  results: ChannelResultsService,
   files: {
     readonly links: { open(token: string): AssetRef | undefined } | undefined;
     readonly store: Pick<MediaStore, 'open'> | undefined;
@@ -93,6 +102,31 @@ export function createContentPublishingAdapter(
     async markNotPosted(scope, brandId, itemId) {
       const command = { ...acting(scope, brandId), itemId: itemId as ContentItemId };
       return map(await service.markNotPosted(command), toPublicationDto);
+    },
+
+    async channelResults(scope, brandId, weekStart) {
+      return map(await results.results({ ...brand(scope, brandId), weekStart }), (found) => ({
+        week: found.week,
+        previousWeek: found.previousWeek,
+        postDays: found.postDays,
+        channels: found.channels.map((result) => ({
+          channel: result.channel,
+          name: result.name,
+          status: result.status,
+          ...(result.readAt !== null && { readAt: result.readAt.toISOString() }),
+          ...(result.error !== null && { error: result.error }),
+          ...(result.thisWeek !== null && { thisWeek: toFiguresDto(result.thisWeek) }),
+          ...(result.lastWeek !== null && { lastWeek: toFiguresDto(result.lastWeek) }),
+          postCount: result.postCount,
+          topPosts: result.topPosts.map((post) => ({
+            kind: post.kind,
+            ...(post.excerpt !== null && { excerpt: post.excerpt }),
+            ...(post.permalink !== null && { permalink: post.permalink }),
+            postedAt: post.postedAt.toISOString(),
+            ...(post.metrics !== null && { metrics: post.metrics }),
+          })),
+        })),
+      }));
     },
 
     async openLink(token) {

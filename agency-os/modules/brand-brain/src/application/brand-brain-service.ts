@@ -19,6 +19,7 @@ import {
   type BrandProfileVersion,
 } from '../domain/brand-profile.js';
 import { validateBrandTools } from '../domain/brand-tools.js';
+import { validateReportChannels } from '../domain/report-channels.js';
 import { validateBusinessModel, type BusinessModelSetting } from '../domain/business-model.js';
 import {
   bangkokDate,
@@ -118,6 +119,14 @@ export interface SetToolsCommand {
   readonly actor: Actor;
   /** Untrusted: validated against the closed list (ADR 0056). */
   readonly tools: readonly string[];
+}
+
+export interface SetReportChannelsCommand {
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly actor: Actor;
+  /** Untrusted: validated against the closed list (ADR 0080); empty means all of them. */
+  readonly channels: readonly string[];
 }
 
 /** Every promotion of a brand is listed at once (ADR 0058); a brand runs a handful a month. */
@@ -278,6 +287,11 @@ export interface BrandBrainService {
    * same transaction. It changes menus only; the data of a tool that is off stays.
    */
   setTools(command: SetToolsCommand): Promise<Result<BrandRecord, AppError>>;
+  /**
+   * Chooses the channels the brand's report is about (ADR 0080), audited as
+   * `brand.report_channels_set` in the same transaction. Collects and deletes nothing.
+   */
+  setReportChannels(command: SetReportChannelsCommand): Promise<Result<BrandRecord, AppError>>;
   /**
    * The brand's promotions with what each is today on the Bangkok calendar (ADR 0058): running,
    * upcoming, ended, then off. `NOT_FOUND` for an unknown brand.
@@ -554,6 +568,7 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
           businessModel: setting.value?.businessModel ?? null,
           claimPacks: setting.value?.claimPacks ?? [],
           tools: [],
+          reportChannels: [],
           createdAt: now,
         };
         if ((await tx.store.insertBrand(brand)) === 'duplicate_name') {
@@ -618,6 +633,29 @@ export function createBrandBrainService(deps: BrandBrainServiceDependencies): Br
           }),
         );
         return ok({ ...brand, tools: tools.value });
+      });
+    },
+
+    async setReportChannels(command) {
+      const channels = validateReportChannels(command.channels);
+      if (!channels.ok) return channels;
+      return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
+        const brand = await tx.store.findBrand(command.brandId, { forUpdate: true });
+        if (!brand) return err(notFound('Brand'));
+        await tx.store.updateReportChannels(brand.id, channels.value);
+        expectOk(
+          await tx.effects.audit({
+            occurredAt: deps.clock.now(),
+            actor: command.actor,
+            action: 'brand.report_channels_set',
+            target: { type: 'brand', id: brand.id },
+            metadata: {
+              reportChannels: [...channels.value],
+              previousReportChannels: [...brand.reportChannels],
+            },
+          }),
+        );
+        return ok({ ...brand, reportChannels: channels.value });
       });
     },
 

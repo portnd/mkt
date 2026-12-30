@@ -487,6 +487,8 @@ describe('structural guarantees (every table)', () => {
       'brand_brain.profiles',
       'brand_brain.promotions',
       'content.channel_accounts',
+      'content.channel_posts',
+      'content.channel_weeks',
       'content.idea_batches',
       'content.ideas',
       'content.item_embeddings',
@@ -688,6 +690,12 @@ describe('structural guarantees (every table)', () => {
         policy: 'bookings_reminder_scan',
         roles: ['agency_outbox_relay'],
       },
+      // The channel results schedule (migration 0094): tenant ids of active accounts.
+      {
+        table: 'content.channel_accounts',
+        policy: 'channel_accounts_results_read',
+        roles: ['agency_outbox_relay'],
+      },
       // The posting schedule (migration 0059): tenant ids of accounts that post by themselves.
       {
         table: 'content.channel_accounts',
@@ -872,8 +880,9 @@ describe('structural guarantees (every table)', () => {
       'SELECT analytics.connections(id, last_synced_at, status, tenant_id)',
       // Reminder scan (migration 0019): no customer, price or provider.
       'SELECT booking.bookings(id, starts_at, status, tenant_id)',
-      // Posting schedule (migration 0059): which tenants post by themselves, not where.
-      'SELECT content.channel_accounts(auto_post_since, tenant_id)',
+      // Posting schedule (migration 0059) and channel results schedule (0094): which tenants post
+      // by themselves or have an active account, not where.
+      'SELECT content.channel_accounts(auto_post_since, status, tenant_id)',
       // Embedding back-fill (migration 0027): which tenants have published items.
       'SELECT content.items(status, tenant_id)',
       // Insights schedule (migration 0085): which tenants have a post out lately.
@@ -1201,6 +1210,16 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, $4, $5, now())`,
           [uuidV7Generator.next(), tenant.tenantId, brandId, itemId, channelAccountId],
         );
+        await client.query(
+          `INSERT INTO content.channel_weeks (id, tenant_id, brand_id, account_id, external_id, week_start, followers, collected_at)
+           VALUES ($1, $2, $3, $4, '100', '2026-12-21', 785, now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, channelAccountId],
+        );
+        await client.query(
+          `INSERT INTO content.channel_posts (id, tenant_id, brand_id, account_id, external_id, post_external_id, kind, posted_at)
+           VALUES ($1, $2, $3, $4, '100', '100_9', 'post', now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId, channelAccountId],
+        );
         const topicId = uuidV7Generator.next();
         const questionId = uuidV7Generator.next();
         const gapDocumentId = uuidV7Generator.next();
@@ -1370,6 +1389,8 @@ describe('behavioural guarantees', () => {
     'brand_brain.profiles',
     'brand_brain.promotions',
     'content.channel_accounts',
+    'content.channel_posts',
+    'content.channel_weeks',
     'content.idea_batches',
     'content.ideas',
     'content.item_embeddings',
@@ -1667,6 +1688,8 @@ describe('behavioural guarantees', () => {
     // What was posted stays on record, for the item, account and time it was made for (0059).
     ['DELETE FROM content.channel_accounts'],
     ['DELETE FROM content.publications'],
+    ['DELETE FROM content.channel_weeks'],
+    ['DELETE FROM content.channel_posts'],
     ['UPDATE content.publications SET planned_at = now()'],
     ['UPDATE content.publications SET item_id = item_id'],
     // Signals are dismissed and lessons retired, never deleted; history is append-only (0026).
@@ -2651,6 +2674,9 @@ describe('analytics warehouse and credential vault (ADR 0028)', () => {
       ['SELECT external_id FROM content.channel_accounts'],
       ['SELECT credential_id FROM content.channel_accounts'],
       ['SELECT brand_id FROM content.channel_accounts'],
+      ['SELECT insights_error FROM content.channel_accounts'],
+      ['SELECT count(*) FROM content.channel_weeks'],
+      ['SELECT count(*) FROM content.channel_posts'],
       ['UPDATE content.channel_accounts SET auto_post_since = now()'],
       ['SELECT external_id FROM content.publications'],
       ['SELECT item_id FROM content.publications'],

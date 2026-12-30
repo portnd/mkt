@@ -48,6 +48,15 @@ export async function setBrandToolsAction(
   return finish(await handlers.setBrandTools(await requireApi('/'), tenantId, brandId, form));
 }
 
+export async function setReportChannelsAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await handlers.setReportChannels(await requireApi('/'), tenantId, brandId, form));
+}
+
 export async function setBusinessModelAction(
   tenantId: string,
   brandId: string,

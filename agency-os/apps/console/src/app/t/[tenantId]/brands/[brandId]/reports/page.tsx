@@ -10,10 +10,26 @@ import {
   reportsView,
   type AnomalyFilter,
 } from '../../../../../../server/reports/view';
+import {
+  hasResults,
+  reportChannels,
+  reportSummary,
+  socialChannels,
+} from '../../../../../../server/reports/channels';
+import { readErrorText } from '../../../../../../server/content/publishing-messages';
 import { AnomalyList } from '../../../../../../ui/anomaly-list';
-import { buttonClass, Card, EmptyState } from '../../../../../../ui/components';
+import { ChannelReport, SOCIAL_NAME } from '../../../../../../ui/channel-results';
+import {
+  buttonClass,
+  Card,
+  EmptyState,
+  GO_CLASS,
+  Icon,
+  ICON,
+} from '../../../../../../ui/components';
 import { ContentSummaryTable } from '../../../../../../ui/content-view';
-import { formatDate } from '../../../../../../ui/format';
+import { formatDate, formatDateTime } from '../../../../../../ui/format';
+import { GoogleProfileTiles } from '../../../../../../ui/portal-google-profile';
 import {
   CampaignMoversTable,
   ChannelMoversTable,
@@ -28,10 +44,13 @@ const FILTERS: readonly { readonly value: AnomalyFilter; readonly label: string 
   { value: 'all', label: 'ทั้งหมด' },
 ];
 
+/** Enough periods for the latest of each listing and the one before it. */
+const PROFILE_PERIODS = 6;
+
 /**
- * The brand's weekly summary and anomalies (ADR 0034 §6): week navigation, an incomplete-week
- * warning, freshness, the metric and mover tables, and the anomaly list with "รับทราบ". Every
- * figure is the API's own; the page formats and computes none.
+ * The brand's week, about the channels the brand chose (ADR 0080): the website's summary and
+ * movers (ADR 0034 §6), each social account with its best posts, the Google profile, the results of
+ * our content and the anomaly list with "รับทราบ". Every figure is the API's own.
  */
 export default async function ReportsPage({
   params,
@@ -52,15 +71,23 @@ export default async function ReportsPage({
         : base;
   const [api, { permissions }] = await Promise.all([requireApi(here), membershipOf(tenantId)]);
   const window = recentWindow(now, 90);
-  const [summary, anomalies, content] = await load(here, () =>
+  const [brand, week, results, anomalies, content, profile] = await load(here, () =>
     Promise.all([
+      api.getBrand(tenantId, brandId),
       api.weeklySummary(tenantId, brandId, shown.weekStart),
+      api.contentPublishing.results(tenantId, brandId, shown.weekStart),
       api.listAnomalies(tenantId, brandId, shown.anomalies === 'open' ? 'open' : undefined),
       permissions.includes('content.read')
         ? api.contentSummary(tenantId, brandId, window.from, window.to)
         : undefined,
+      permissions.includes('local_search.read')
+        ? api.localSearch.listPerformance(tenantId, brandId, PROFILE_PERIODS)
+        : undefined,
     ]),
   );
+  const channels = reportChannels(brand);
+  const web = channels.includes('web');
+  const summary = { ...week, ...reportSummary(week, channels) };
   const next = nextWeekStart(summary.week.start, now);
 
   return (
@@ -85,26 +112,36 @@ export default async function ReportsPage({
         </span>
       </div>
 
-      <Card title="สรุปรายสัปดาห์">
-        <div className="space-y-4">
-          {summary.complete ? null : (
-            <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
-              ข้อมูลสัปดาห์นี้ยังไม่ครบ บางแหล่งยังดึงข้อมูลไม่ถึงวันสุดท้ายของสัปดาห์ ตัวเลขอาจเปลี่ยนเมื่อซิงก์ครบ
+      {web || summary.metrics.length > 0 ? (
+        <Card title={web ? 'เว็บและโฆษณา' : 'โฆษณา'}>
+          <div className="space-y-4">
+            {!summary.lagging ? null : (
+              <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
+                ข้อมูลสัปดาห์นี้ยังไม่ครบ บางแหล่งยังดึงข้อมูลไม่ถึงวันสุดท้ายของสัปดาห์ ตัวเลขอาจเปลี่ยนเมื่อซิงก์ครบ
+              </p>
+            )}
+            {summary.freshness.length === 0 ? null : (
+              <FreshnessList freshness={summary.freshness} />
+            )}
+            {summary.metrics.length === 0 ? (
+              <div className="space-y-3">
+                <EmptyState>ยังไม่ได้เชื่อมข้อมูลเว็บ</EmptyState>
+                <Link href={`/t/${tenantId}/brands/${brandId}/data`} className={GO_CLASS}>
+                  <Icon path={ICON.add} />
+                  เชื่อมข้อมูลเว็บ
+                </Link>
+              </div>
+            ) : (
+              <WeeklyMetricsTable metrics={summary.metrics} />
+            )}
+            <p className="text-xs text-muted">
+              เทียบกับสัปดาห์ {formatDate(summary.previousWeek.start)} –{' '}
+              {formatDate(summary.previousWeek.end)} และค่าเฉลี่ยรายสัปดาห์ของ{' '}
+              {formatDate(summary.averageWeeks.start)} – {formatDate(summary.averageWeeks.end)}
             </p>
-          )}
-          {summary.freshness.length === 0 ? null : <FreshnessList freshness={summary.freshness} />}
-          {summary.metrics.length === 0 ? (
-            <EmptyState>ยังไม่ได้เชื่อมแหล่งข้อมูล เชื่อมได้ที่ ตั้งค่า &gt; เชื่อมข้อมูล</EmptyState>
-          ) : (
-            <WeeklyMetricsTable metrics={summary.metrics} />
-          )}
-          <p className="text-xs text-muted">
-            เทียบกับสัปดาห์ {formatDate(summary.previousWeek.start)} –{' '}
-            {formatDate(summary.previousWeek.end)} และค่าเฉลี่ยรายสัปดาห์ของ{' '}
-            {formatDate(summary.averageWeeks.start)} – {formatDate(summary.averageWeeks.end)}
-          </p>
-        </div>
-      </Card>
+          </div>
+        </Card>
+      ) : null}
 
       {summary.channels.length === 0 ? null : (
         <Card title="ช่องทางที่เปลี่ยนมากที่สุด">
@@ -114,6 +151,53 @@ export default async function ReportsPage({
       {summary.campaigns.length === 0 ? null : (
         <Card title="แคมเปญที่เปลี่ยนมากที่สุด">
           <CampaignMoversTable campaigns={summary.campaigns} />
+        </Card>
+      )}
+
+      {socialChannels(channels).map((channel) => {
+        const result = results.channels.find((row) => row.channel === channel);
+        return (
+          <Card key={channel} title={SOCIAL_NAME[channel]}>
+            {result === undefined ? (
+              <div className="space-y-3">
+                <EmptyState>
+                  ยังไม่ได้เชื่อม {SOCIAL_NAME[channel]} เชื่อมแล้วระบบจะดึงตัวเลขและโพสต์มาให้เอง
+                </EmptyState>
+                {permissions.includes('content.read') ? (
+                  <Link
+                    href={`/t/${tenantId}/brands/${brandId}/content/channels`}
+                    className={GO_CLASS}
+                  >
+                    <Icon path={ICON.add} />
+                    เชื่อม {SOCIAL_NAME[channel]}
+                  </Link>
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <p className="text-sm text-muted">
+                  {result.name}
+                  {result.readAt === undefined
+                    ? ' · รอระบบดึงข้อมูลรอบแรก'
+                    : ` · ดึงล่าสุด ${formatDateTime(result.readAt)}`}
+                </p>
+                {result.error === undefined ? null : (
+                  <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
+                    {readErrorText(result.error)}
+                  </p>
+                )}
+                {hasResults(result) ? (
+                  <ChannelReport result={result} postDays={results.postDays} />
+                ) : null}
+              </div>
+            )}
+          </Card>
+        );
+      })}
+
+      {profile === undefined || profile.comparisons.length === 0 ? null : (
+        <Card title="โปรไฟล์ร้านบน Google">
+          <GoogleProfileTiles view={profile} />
         </Card>
       )}
 
@@ -130,7 +214,7 @@ export default async function ReportsPage({
               key={filter.value}
               href={reportsHref(base, summary.week.start, filter.value)}
               aria-current={filter.value === shown.anomalies ? 'page' : undefined}
-              className={`rounded px-3 py-1 text-sm ${
+              className={`inline-flex min-h-11 items-center rounded-full border border-ink/35 px-4 text-sm ${
                 filter.value === shown.anomalies
                   ? 'bg-ink text-paper'
                   : 'bg-panel text-ink transition-colors hover:bg-ink/25'

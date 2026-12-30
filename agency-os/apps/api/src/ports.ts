@@ -1,5 +1,6 @@
 import type {
   BrandTool,
+  ReportChannel,
   BrandProfile,
   DocumentInput,
   DocumentKind,
@@ -19,6 +20,7 @@ import type {
   Verdict as ProgressVerdict,
 } from '@agency-os/reporting/contract';
 import type {
+  ChannelPostKind,
   CheckedField,
   ContentAction,
   MediaMimeType,
@@ -312,6 +314,8 @@ export interface BrandView {
   readonly claimPacks: ClaimPack[];
   /** Extra tools in this brand's menus (ADR 0056). */
   readonly tools: BrandTool[];
+  /** Channels the brand's report is about (ADR 0080); empty = all of them. */
+  readonly reportChannels: ReportChannel[];
   readonly createdAt: string;
 }
 
@@ -388,6 +392,11 @@ export interface BrandBrainPort {
     scope: TenantAccessScope,
     brandId: string,
     setting: { readonly businessModel: string; readonly claimPacks: readonly string[] },
+  ): Promise<Result<BrandView, AppError>>;
+  setReportChannels(
+    scope: TenantAccessScope,
+    brandId: string,
+    channels: readonly string[],
   ): Promise<Result<BrandView, AppError>>;
   setTools(
     scope: TenantAccessScope,
@@ -1948,6 +1957,44 @@ export interface ItemPublishingDto {
 }
 
 /** Posting to a brand's channels as the HTTP layer sees it (ADR 0053 §4). */
+/** Totals of one account and week; a number the platform did not give is absent. */
+export interface ChannelFiguresDto {
+  readonly followers?: number;
+  readonly reach?: number;
+  readonly views?: number;
+  readonly engagements?: number;
+  readonly profileViews?: number;
+  readonly linkClicks?: number;
+}
+export interface ChannelPostDto {
+  readonly kind: ChannelPostKind;
+  readonly excerpt?: string;
+  readonly permalink?: string;
+  readonly postedAt: string;
+  readonly metrics?: {
+    readonly reach: number;
+    readonly engagements: number;
+    readonly saves: number;
+    readonly shares: number;
+  };
+}
+export interface ChannelResultsDto {
+  readonly week: { readonly start: string; readonly end: string };
+  readonly previousWeek: { readonly start: string; readonly end: string };
+  readonly postDays: number;
+  readonly channels: {
+    readonly channel: PostingChannel;
+    readonly name: string;
+    readonly status: 'active' | 'needs_attention';
+    readonly readAt?: string;
+    readonly error?: string;
+    readonly thisWeek?: ChannelFiguresDto;
+    readonly lastWeek?: ChannelFiguresDto;
+    readonly postCount: number;
+    readonly topPosts: ChannelPostDto[];
+  }[];
+}
+
 export interface ContentPublishingPort {
   listChannels(scope: TenantAccessScope, brandId: string): Promise<Result<ChannelsDto, AppError>>;
   connect(
@@ -1971,6 +2018,12 @@ export interface ContentPublishingPort {
     brandId: string,
     itemId: string,
   ): Promise<Result<PublicationDto, AppError>>;
+  /** What the brand's Page and Instagram account did in a week, with their best posts (ADR 0080). */
+  channelResults(
+    scope: TenantAccessScope,
+    brandId: string,
+    weekStart: string | undefined,
+  ): Promise<Result<ChannelResultsDto, AppError>>;
   /** The image behind a signed link, for a platform that has no sign-in here. */
   openLink(token: string): Promise<AsyncIterable<Uint8Array> | undefined>;
 }

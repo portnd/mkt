@@ -359,6 +359,10 @@ export interface BrandBrainBrands {
   created_at: Generated<Timestamp>;
   id: string;
   name: string;
+  /**
+   * Channels the brand's report is about (ADR 0080); empty = all of them.
+   */
+  report_channels: Generated<string[]>;
   tenant_id: string;
   /**
    * Extra tools shown in the menus of this brand (ADR 0056); empty = the core menus only.
@@ -461,10 +465,57 @@ export interface ContentChannelAccounts {
   display_name: string;
   external_id: string;
   id: string;
+  /**
+   * Why the last reading of the account's numbers stopped, as a code; null when it went well.
+   */
+  insights_error: string | null;
+  /**
+   * When the worker last tried to read the account's numbers; null when it never has.
+   */
+  insights_read_at: Timestamp | null;
   last_error: string | null;
   status: Generated<string>;
   tenant_id: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface ContentChannelPosts {
+  account_id: string;
+  asked_at: Timestamp | null;
+  brand_id: string;
+  collected_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  engagements: Int8 | null;
+  excerpt: string | null;
+  external_id: string;
+  id: string;
+  kind: string;
+  permalink: string | null;
+  post_external_id: string;
+  posted_at: Timestamp;
+  reach: Int8 | null;
+  saves: Int8 | null;
+  shares: Int8 | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ContentChannelWeeks {
+  account_id: string;
+  brand_id: string;
+  collected_at: Timestamp;
+  created_at: Generated<Timestamp>;
+  engagements: Int8 | null;
+  external_id: string;
+  followers: Int8 | null;
+  id: string;
+  link_clicks: Int8 | null;
+  profile_views: Int8 | null;
+  reach: Int8 | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  views: Int8 | null;
+  week_start: Timestamp;
 }
 
 export interface ContentIdeaBatches {
@@ -2150,6 +2201,8 @@ export interface DB {
   'brand_brain.profiles': BrandBrainProfiles;
   'brand_brain.promotions': BrandBrainPromotions;
   'content.channel_accounts': ContentChannelAccounts;
+  'content.channel_posts': ContentChannelPosts;
+  'content.channel_weeks': ContentChannelWeeks;
   'content.idea_batches': ContentIdeaBatches;
   'content.ideas': ContentIdeas;
   'content.item_embeddings': ContentItemEmbeddings;

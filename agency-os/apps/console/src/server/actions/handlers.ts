@@ -10,6 +10,7 @@ import {
   parseDocumentForm,
   parseErasureForm,
   parseConnectionForm,
+  parseReportChannelsForm,
   parseRequirementStatusForm,
   parseSearchForm,
   profileVersion,
@@ -99,6 +100,24 @@ export async function setBrandTools(
   const state = await attempt(async () => {
     await api.setBrandTools(tenantId, brandId, input.data);
   }, 'บันทึกแล้ว เมนูของแบรนด์นี้เปลี่ยนตามทันที');
+  return { state, revalidate: `${brandPath(tenantId, brandId)}/settings` };
+}
+
+/** Chooses the channels the brand's report is about (ADR 0080); it changes the page, never data. */
+export async function setReportChannels(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseReportChannelsForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const state = await attempt(async () => {
+    await api.setReportChannels(tenantId, brandId, input.data);
+  }, 'บันทึกแล้ว หน้ารายงานเปลี่ยนตามทันที');
   return { state, revalidate: `${brandPath(tenantId, brandId)}/settings` };
 }
 

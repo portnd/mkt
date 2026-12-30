@@ -221,6 +221,7 @@ describe('insight over MCP', () => {
         id: BRAND,
         name: 'Solar',
         businessModel: 'quote_project' as const,
+        reportChannels: [],
         claimPacks: ['financial_return' as const],
       });
     const { client } = await connect(api);

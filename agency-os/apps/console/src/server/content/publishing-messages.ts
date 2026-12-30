@@ -40,6 +40,17 @@ export const postProblemText = (problem: NonNullable<ItemPublishing['problem']>)
 
 export const postErrorText = (code: string): string => ERRORS[code] ?? 'โพสต์ไม่สำเร็จ';
 
+/** Why the numbers of an account could not be read (ADR 0080); posting's own words do not fit. */
+const READ_ERRORS: Readonly<Record<string, string>> = {
+  token_refused: 'สิทธิ์ที่เชื่อมไว้ใช้ไม่ได้แล้ว กรุณาเชื่อมเพจใหม่',
+  permission_missing: 'สิทธิ์ที่เชื่อมไว้ยังดูตัวเลขไม่ได้ กรุณาเชื่อมเพจใหม่ด้วยสิทธิ์ที่ครบ',
+  unreachable: 'ติดต่อแพลตฟอร์มไม่ได้ ระบบจะลองใหม่เอง',
+  rate_limited: 'แพลตฟอร์มให้รอก่อน ระบบจะลองใหม่เอง',
+};
+
+export const readErrorText = (code: string): string =>
+  READ_ERRORS[code] ?? 'ดึงตัวเลขล่าสุดไม่สำเร็จ ระบบจะลองใหม่เอง';
+
 /** What each refusal of the connect form means. */
 const REFUSALS: Readonly<Record<string, string>> = {
   token_refused: 'Facebook ไม่รับโทเค็นนี้ อาจหมดอายุหรือคัดลอกมาไม่ครบ',

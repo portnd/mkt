@@ -1,5 +1,6 @@
 import {
   BRAND_TOOLS,
+  REPORT_CHANNELS,
   brandProfileSchema,
   DEFAULT_PAGE_SIZE,
   DEFAULT_SEARCH_LIMIT,
@@ -41,6 +42,9 @@ const brandView = z.object({
     .array(z.enum(CLAIM_PACKS))
     .describe('Regulated claim families its copy can touch; empty = none applies'),
   tools: z.array(z.enum(BRAND_TOOLS)).describe('Extra tools in its menus (ADR 0056)'),
+  reportChannels: z
+    .array(z.enum(REPORT_CHANNELS))
+    .describe('Channels its report is about (ADR 0080); empty means all of them'),
   createdAt: z.iso.datetime(),
 });
 
@@ -95,6 +99,9 @@ const updatePromotionBody = z
   })
   .refine((body) => Object.keys(body).length > 0, { error: 'Nothing to change' });
 
+const reportChannelsBody = z.strictObject({
+  channels: z.array(z.enum(REPORT_CHANNELS)).max(REPORT_CHANNELS.length),
+});
 const toolsBody = z.strictObject({
   tools: z.array(z.enum(BRAND_TOOLS)).max(BRAND_TOOLS.length),
 });
@@ -322,6 +329,31 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{
           requireTenantScope(request.principal),
           request.params.brandId,
           request.body.tools,
+        ),
+      ),
+  );
+
+  app.put(
+    '/v1/tenants/:tenantId/brands/:brandId/report-channels',
+    {
+      config: { access: access.tenant('brand.profile.approve') },
+      schema: {
+        summary: "Choose the channels the brand's report is about (ADR 0080)",
+        description:
+          'Its website (`web`), Instagram, Facebook, or several; an empty list means all of them. ' +
+          'It changes what the report shows, not what is collected. Audited.',
+        tags: ['brand-brain'],
+        params: brandParams,
+        body: reportChannelsBody,
+        response: { 200: brandView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await brandBrain.setReportChannels(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body.channels,
         ),
       ),
   );

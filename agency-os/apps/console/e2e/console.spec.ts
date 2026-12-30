@@ -166,7 +166,7 @@ test('a team member connects Search Console to a brand, then pauses and resumes 
 
   // The report tab: nothing synced yet, so the week is flagged incomplete and nothing is anomalous.
   await page.getByRole('link', { name: 'ผลลัพธ์', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'สรุปรายสัปดาห์' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'เว็บและโฆษณา' })).toBeVisible();
   await expect(page.getByText('ข้อมูลสัปดาห์นี้ยังไม่ครบ', { exact: false })).toBeVisible();
   await expect(page.getByText('ยังไม่มีข้อมูล', { exact: true })).toHaveCount(2);
   await expect(page.getByRole('rowheader', { name: 'คลิกจาก Google Search' })).toBeVisible();
@@ -266,7 +266,7 @@ test('a client approver lands in the portal, reads the brand and downloads its r
   // Reports, and both downloads: UTF-8 with a byte-order mark for Excel, Thai headers.
   await page.getByRole('link', { name: 'รายงาน', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'รายงาน', level: 2 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'ตัวเลขสำคัญ' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'เว็บและโฆษณา' })).toBeVisible();
   await expect(page.getByText('สัปดาห์นี้ไม่มีอะไรผิดปกติ')).toBeVisible();
   const [weeklyName, weekly] = await downloaded(page, () =>
     page.getByRole('link', { name: 'ดาวน์โหลดสรุปสัปดาห์' }).click(),
@@ -638,4 +638,33 @@ test('a post goes from files to the team, the client and the ready files', async
   expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK');
   expect(bytes.length).toBeGreaterThan(video.length);
   expect(violations).toEqual([]);
+});
+
+test("a brand's report is about the channels chosen in its settings", async ({ page }) => {
+  await signIn(page);
+  await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}$/);
+  const brandName = `แบรนด์ไอจี ${String(Date.now())}`;
+  await page.getByLabel('ชื่อแบรนด์').fill(brandName);
+  await page.getByRole('button', { name: 'สร้างแบรนด์' }).click();
+  await page.getByRole('link', { name: brandName }).click();
+  await expect(page).toHaveURL(/\/brands\/[0-9a-f-]{36}/);
+  const brand = /^.*\/brands\/[0-9a-f-]{36}/.exec(page.url())?.[0] ?? '';
+
+  await page.goto(`${brand}/reports`);
+  for (const name of ['เว็บและโฆษณา', 'Instagram', 'Facebook']) {
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+
+  await page.goto(`${brand}/settings`);
+  const chooser = page.getByRole('form', { name: 'ช่องทางในรายงาน' });
+  await chooser.getByRole('checkbox', { name: /^เว็บ/ }).uncheck();
+  await chooser.getByRole('checkbox', { name: /^Facebook/ }).uncheck();
+  await chooser.getByRole('button', { name: 'บันทึก' }).click();
+  await expect(chooser.getByRole('status')).toBeVisible();
+
+  await page.goto(`${brand}/reports`);
+  await expect(page.getByRole('heading', { name: 'Instagram', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Facebook', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'เว็บและโฆษณา' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'เชื่อม Instagram' })).toBeVisible();
 });

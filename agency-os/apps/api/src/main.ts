@@ -54,6 +54,7 @@ import {
   createProductionHelperService,
   createKyselyHelperKeys,
   timerPause,
+  createChannelResultsService,
   createPublishingService,
   createKyselyContentUnitOfWork,
   createContentReportingFacts,
@@ -483,6 +484,12 @@ const channelPublishing = createPublishingService({
   ids: uuidV7Generator,
   clock: systemClock,
 });
+/** What the accounts did (ADR 0080), from what the worker read; no token is needed here. */
+const channelResults = createChannelResultsService({
+  uow: contentUow,
+  brands: createContentBrandSource(brandBrain),
+  clock: systemClock,
+});
 const mediaLinks =
   config.MEDIA_LINK_KEY === undefined
     ? undefined
@@ -672,7 +679,7 @@ const app = await buildApp({
     }),
   ),
   contentWorkshop: createContentWorkshopAdapter(workshop),
-  contentPublishing: createContentPublishingAdapter(channelPublishing, {
+  contentPublishing: createContentPublishingAdapter(channelPublishing, channelResults, {
     links: mediaLinks,
     store: mediaStore,
   }),

@@ -164,6 +164,7 @@ export const brandView = (id = BRAND_1): BrandView => ({
   businessModel: null,
   claimPacks: [],
   tools: [],
+  reportChannels: [],
   createdAt: '2026-12-01T03:00:00.000Z',
 });
 
@@ -256,6 +257,8 @@ export function fakeBrandBrain(): BrandBrainPort & {
         claimPacks: ['financial_return'],
       }),
     setTools: (...args) => answer('setTools', args, { ...brandView(), tools: ['booking'] }),
+    setReportChannels: (...args) =>
+      answer('setReportChannels', args, { ...brandView(), reportChannels: ['instagram'] }),
     listPromotions: (...args) => answer('listPromotions', args, [promotionView()]),
     addPromotion: (...args) => answer('addPromotion', args, promotionView()),
     updatePromotion: (...args) =>

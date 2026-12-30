@@ -136,6 +136,7 @@ describe('MCP server over HTTP', () => {
       'get_account',
       'get_baseline',
       'get_brand_profile',
+      'get_channel_results',
       'get_client_read',
       'get_content_calendar',
       'get_content_item',
@@ -398,7 +399,15 @@ describe('MCP server over HTTP', () => {
     });
     const brands = await client.callTool({ name: 'list_brands', arguments: { tenantId: TENANT } });
     expect(brands.structuredContent).toEqual({
-      brands: [{ id: BRAND, name: 'บ้านเสียงบำบัด', businessModel: null, claimPacks: [] }],
+      brands: [
+        {
+          id: BRAND,
+          name: 'บ้านเสียงบำบัด',
+          businessModel: null,
+          claimPacks: [],
+          reportChannels: ['instagram'],
+        },
+      ],
     });
     const connections = await client.callTool({
       name: 'list_data_connections',
@@ -468,6 +477,15 @@ describe('MCP server over HTTP', () => {
     const client = await connect(token);
     api.calls.length = 0;
 
+    const channels = await client.callTool({
+      name: 'get_channel_results',
+      arguments: { tenantId: TENANT, brandId: BRAND, weekStart: '2026-11-23' },
+    });
+    expect(channels.structuredContent).toMatchObject({
+      postDays: 90,
+      channels: [{ channel: 'instagram', thisWeek: { followers: 785 }, postCount: 1 }],
+    });
+
     const weekly = await client.callTool({
       name: 'get_weekly_summary',
       arguments: { tenantId: TENANT, brandId: BRAND, weekStart: '2026-11-23' },
@@ -525,6 +543,7 @@ describe('MCP server over HTTP', () => {
     expect(bad.isError).toBe(true);
 
     expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['channelResults', token, TENANT, BRAND, '2026-11-23'],
       ['weeklySummary', token, TENANT, BRAND, '2026-11-23'],
       ['weeklySummary', token, TENANT, BRAND, undefined],
       ['anomalies', token, TENANT, BRAND, 'open'],

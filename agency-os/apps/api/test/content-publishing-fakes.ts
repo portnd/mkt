@@ -1,5 +1,10 @@
 import { ok, type AppError } from '@agency-os/kernel';
-import type { ChannelAccountDto, ContentPublishingPort, PublicationDto } from '../src/ports.js';
+import type {
+  ChannelAccountDto,
+  ChannelResultsDto,
+  ContentPublishingPort,
+  PublicationDto,
+} from '../src/ports.js';
 
 export const LINK_BYTES = Buffer.from('jpeg bytes');
 export const LINK_TOKEN = 'A'.repeat(118);
@@ -19,6 +24,31 @@ export const publicationDto = (overrides: Partial<PublicationDto> = {}): Publica
   sentAt: '2026-12-17T04:01:00.000Z',
   error: 'unknown_outcome',
   ...overrides,
+});
+
+export const channelResultsDto = (): ChannelResultsDto => ({
+  week: { start: '2026-12-21', end: '2026-12-27' },
+  previousWeek: { start: '2026-12-14', end: '2026-12-20' },
+  postDays: 90,
+  channels: [
+    {
+      channel: 'instagram',
+      name: 'brand100',
+      status: 'active',
+      readAt: '2026-12-28T03:00:00.000Z',
+      thisWeek: { followers: 790, reach: 1200 },
+      postCount: 1,
+      topPosts: [
+        {
+          kind: 'reel',
+          excerpt: 'สีใหม่',
+          permalink: 'https://www.instagram.com/reel/A/',
+          postedAt: '2026-12-20T03:00:00.000Z',
+          metrics: { reach: 400, engagements: 52, saves: 21, shares: 6 },
+        },
+      ],
+    },
+  ],
 });
 
 async function* bytes(): AsyncGenerator<Uint8Array> {
@@ -70,6 +100,7 @@ export function fakeContentPublishing() {
       }),
     markNotPosted: (...args) =>
       answer('markNotPosted', args, publicationDto({ status: 'failed', error: 'not_posted' })),
+    channelResults: (...args) => answer('channelResults', args, channelResultsDto()),
     openLink: (token) => {
       port.calls.push({ method: 'openLink', args: [token] });
       return Promise.resolve(token === LINK_TOKEN ? bytes() : undefined);

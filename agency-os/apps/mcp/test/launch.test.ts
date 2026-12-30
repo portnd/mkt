@@ -136,6 +136,7 @@ describe('launch over MCP', () => {
         id: BRAND,
         name: 'Solar',
         businessModel: 'quote_project' as const,
+        reportChannels: [],
         claimPacks: ['financial_return' as const],
       });
     const { client } = await connect(api);
@@ -287,6 +288,7 @@ describe('intake pre-call checks', () => {
             name: 'Solar',
             businessModel: 'quote_project',
             claimPacks: ['financial_return'],
+            reportChannels: [],
           }),
       },
       't',

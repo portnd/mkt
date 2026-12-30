@@ -40,7 +40,7 @@ import { narrow } from './narrow.js';
 /** The vault's name for a Page token. */
 export const PAGE_CREDENTIAL_PROVIDER = 'meta_page';
 
-const ACCOUNT_COLUMNS = [
+export const ACCOUNT_COLUMNS = [
   'id',
   'tenant_id',
   'brand_id',
@@ -66,7 +66,7 @@ interface AccountRow {
   auto_post_since: Date | null;
 }
 
-const toAccount = (row: AccountRow): StoredChannelAccount => ({
+export const toAccount = (row: AccountRow): StoredChannelAccount => ({
   id: row.id as ChannelAccountId,
   tenantId: row.tenant_id as TenantId,
   brandId: row.brand_id as BrandId,

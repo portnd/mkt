@@ -176,6 +176,7 @@ describe('ports onto Brand Brain', () => {
             businessModel: null,
             claimPacks: [],
             tools: [],
+            reportChannels: [],
             createdAt: T,
           }),
         ),

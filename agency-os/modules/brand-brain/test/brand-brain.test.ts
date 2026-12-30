@@ -351,6 +351,37 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
     });
   });
 
+  describe('report channels (ADR 0080)', () => {
+    it('starts with all, stores the chosen ones, audits each change and stays in the tenant', async () => {
+      const tenant = await newTenant();
+      const other = await newTenant();
+      const brandId = await brandFor(tenant);
+      const set = (channels: readonly string[], as = tenant) =>
+        service.setReportChannels({ tenantId: as.tenantId, brandId, actor: user(as), channels });
+      const read = () => service.getBrand({ tenantId: tenant.tenantId, brandId });
+      expect(await read()).toMatchObject({ value: { reportChannels: [] } });
+      expect(await set(['facebook', 'instagram'])).toMatchObject({
+        ok: true,
+        value: { id: brandId, reportChannels: ['instagram', 'facebook'] },
+      });
+      expect(await read()).toMatchObject({ value: { reportChannels: ['instagram', 'facebook'] } });
+      expect(await set(['tiktok'])).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+      expect(await set(['web'], other)).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      expect(await set([])).toMatchObject({ value: { reportChannels: [] } });
+      const audit = await admin((client) =>
+        client.query<{ metadata: unknown }>(
+          `SELECT metadata FROM core.audit_events
+            WHERE tenant_id = $1 AND action = 'brand.report_channels_set' ORDER BY seq`,
+          [tenant.tenantId],
+        ),
+      );
+      expect(audit.rows.map((row) => row.metadata)).toEqual([
+        { reportChannels: ['instagram', 'facebook'], previousReportChannels: [] },
+        { reportChannels: [], previousReportChannels: ['instagram', 'facebook'] },
+      ]);
+    });
+  });
+
   describe('promotions (ADR 0058)', () => {
     it('adds, edits and switches promotions, audits each change and never deletes', async () => {
       clock.set('2026-12-01T03:00:00.000Z'); // 10:00 in Bangkok

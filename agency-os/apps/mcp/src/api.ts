@@ -38,6 +38,8 @@ const brandSchema = z.object({
   name: z.string(),
   businessModel: z.enum(BUSINESS_MODELS).nullable(),
   claimPacks: z.array(z.enum(CLAIM_PACKS)),
+  /** Channels its report is about (ADR 0080); empty means all of them. */
+  reportChannels: z.array(z.enum(['web', 'instagram', 'facebook'])).default([]),
 });
 const brandsSchema = z.object({
   items: z.array(brandSchema),
@@ -94,6 +96,47 @@ const weekPair = z.object({
   thisWeek: z.int(),
   lastWeek: z.int(),
   changePct: z.number().optional(),
+});
+const channelFigures = z.object({
+  followers: z.int().optional(),
+  reach: z.int().optional(),
+  views: z.int().optional(),
+  engagements: z.int().optional(),
+  profileViews: z.int().optional(),
+  linkClicks: z.int().optional(),
+});
+const channelResultsSchema = z.object({
+  week: window,
+  previousWeek: window,
+  postDays: z.int(),
+  channels: z.array(
+    z.object({
+      channel: z.string(),
+      name: z.string(),
+      status: z.string(),
+      readAt: z.string().optional(),
+      error: z.string().optional(),
+      thisWeek: channelFigures.optional(),
+      lastWeek: channelFigures.optional(),
+      postCount: z.int(),
+      topPosts: z.array(
+        z.object({
+          kind: z.string(),
+          excerpt: z.string().optional(),
+          permalink: z.string().optional(),
+          postedAt: z.string(),
+          metrics: z
+            .object({
+              reach: z.int(),
+              engagements: z.int(),
+              saves: z.int(),
+              shares: z.int(),
+            })
+            .optional(),
+        }),
+      ),
+    }),
+  ),
 });
 const weeklySummarySchema = z.object({
   week: window,
@@ -423,6 +466,7 @@ export type DataConnections = z.output<typeof connectionsSchema>['items'];
 export type MarketingDays = z.output<typeof marketingDailySchema>['items'];
 export type MetaAdsCampaignDays = z.output<typeof metaAdsDailySchema>['items'];
 export type PageTwoReport = z.output<typeof pageTwoSchema>;
+export type ChannelResults = z.output<typeof channelResultsSchema>;
 export type WeeklySummary = z.output<typeof weeklySummarySchema>;
 export type Anomalies = z.output<typeof anomaliesSchema>['items'];
 export type BrandDocuments = z.output<typeof documentsSchema>['items'];
@@ -593,6 +637,13 @@ export interface AgencyApi
     brandId: string,
     days: number,
   ): Promise<PageTwoReport>;
+  /** What the brand's Page and Instagram account did in a week (ADR 0080). */
+  channelResults(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    weekStart: string | undefined,
+  ): Promise<ChannelResults>;
   /** The week starting on `weekStart` (a Monday), or the last week that has ended. */
   weeklySummary(
     token: string,
@@ -903,6 +954,14 @@ export function createAgencyApi(deps: {
         `${brandPath(tenantId, brandId)}/reports/seo-page-two`,
         { days: String(days), limit: '100' },
         pageTwoSchema,
+      );
+    },
+    async channelResults(token, tenantId, brandId, weekStart) {
+      return get(
+        token,
+        `${brandPath(tenantId, brandId)}/reports/channels`,
+        weekStart === undefined ? {} : { weekStart },
+        channelResultsSchema,
       );
     },
     async weeklySummary(token, tenantId, brandId, weekStart) {
