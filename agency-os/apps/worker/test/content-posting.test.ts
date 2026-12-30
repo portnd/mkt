@@ -119,7 +119,7 @@ describe('contentPostingDue workflow', () => {
   }, 120_000);
 });
 
-describe('channelResultsDue workflow (ADR 0080)', () => {
+describe('channelResultsDue workflow (ADR 0081)', () => {
   it('adds up what each tenant came to, whatever happens to the others', async () => {
     const [first, second, broken] = [
       uuidV7Generator.next<'TenantId'>(),

@@ -3,7 +3,7 @@ import { bangkokDate, calendarWindow } from './calendar.js';
 import { INSIGHT_EVERY_MS } from './post-insights.js';
 
 /**
- * What a platform reports for an account over one week (ADR 0080). A number the platform did not
+ * What a platform reports for an account over one week (ADR 0081). A number the platform did not
  * give is null, never 0: 0 would read as "nobody".
  */
 export interface ChannelTotals {

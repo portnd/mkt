@@ -351,7 +351,7 @@ describe('brand brain (PostgreSQL + pgvector)', () => {
     });
   });
 
-  describe('report channels (ADR 0080)', () => {
+  describe('report channels (ADR 0081)', () => {
     it('starts with all, stores the chosen ones, audits each change and stays in the tenant', async () => {
       const tenant = await newTenant();
       const other = await newTenant();

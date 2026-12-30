@@ -39,7 +39,7 @@ function unwrap<T>(outcome: Outcome<T>): T {
 
 export interface ContentPublishingClient {
   readonly channels: (tenantId: string, brandId: string) => Promise<Channels>;
-  /** What the accounts did in a week: the one asked for, or the last that has ended (ADR 0080). */
+  /** What the accounts did in a week: the one asked for, or the last that has ended (ADR 0081). */
   readonly results: (
     tenantId: string,
     brandId: string,

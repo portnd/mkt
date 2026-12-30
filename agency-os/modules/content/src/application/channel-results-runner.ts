@@ -63,7 +63,7 @@ const stopsAccount = (failure: PostingFailure): boolean =>
   isAccountFailure(failure.error) || failure.error === 'rate_limited';
 
 /**
- * Reads what Facebook and Instagram report for a brand's whole account (ADR 0080): followers, each
+ * Reads what Facebook and Instagram report for a brand's whole account (ADR 0081): followers, each
  * week's totals, and every post with its numbers, also the ones posted by hand. The platform is
  * never called inside a database transaction. What was read before a stop stays saved.
  */

@@ -1,4 +1,4 @@
-/** What whole accounts did, against PostgreSQL 17 and a pretend platform (ADR 0080). */
+/** What whole accounts did, against PostgreSQL 17 and a pretend platform (ADR 0081). */
 import { Secret } from '@agency-os/config';
 import { createDatabase, type Database } from '@agency-os/db';
 import { AppError, err, ok, uuidV7Generator, type Result, type TenantId } from '@agency-os/kernel';

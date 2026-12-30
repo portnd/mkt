@@ -40,7 +40,7 @@ export interface ChannelResults {
   readonly channels: readonly ChannelResult[];
 }
 
-/** What a brand's Facebook Page and Instagram account did (ADR 0080), from what the worker read. */
+/** What a brand's Facebook Page and Instagram account did (ADR 0081), from what the worker read. */
 export interface ChannelResultsService {
   /** Without `weekStart` (a Monday), the last week that has ended, Bangkok time. */
   results(

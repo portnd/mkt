@@ -125,7 +125,7 @@ export interface SetReportChannelsCommand {
   readonly tenantId: TenantId;
   readonly brandId: BrandId;
   readonly actor: Actor;
-  /** Untrusted: validated against the closed list (ADR 0080); empty means all of them. */
+  /** Untrusted: validated against the closed list (ADR 0081); empty means all of them. */
   readonly channels: readonly string[];
 }
 
@@ -288,7 +288,7 @@ export interface BrandBrainService {
    */
   setTools(command: SetToolsCommand): Promise<Result<BrandRecord, AppError>>;
   /**
-   * Chooses the channels the brand's report is about (ADR 0080), audited as
+   * Chooses the channels the brand's report is about (ADR 0081), audited as
    * `brand.report_channels_set` in the same transaction. Collects and deletes nothing.
    */
   setReportChannels(command: SetReportChannelsCommand): Promise<Result<BrandRecord, AppError>>;

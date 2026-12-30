@@ -38,7 +38,7 @@ const brandSchema = z.object({
   name: z.string(),
   businessModel: z.enum(BUSINESS_MODELS).nullable(),
   claimPacks: z.array(z.enum(CLAIM_PACKS)),
-  /** Channels its report is about (ADR 0080); empty means all of them. */
+  /** Channels its report is about (ADR 0081); empty means all of them. */
   reportChannels: z.array(z.enum(['web', 'instagram', 'facebook'])).default([]),
 });
 const brandsSchema = z.object({
@@ -637,7 +637,7 @@ export interface AgencyApi
     brandId: string,
     days: number,
   ): Promise<PageTwoReport>;
-  /** What the brand's Page and Instagram account did in a week (ADR 0080). */
+  /** What the brand's Page and Instagram account did in a week (ADR 0081). */
   channelResults(
     token: string,
     tenantId: string,

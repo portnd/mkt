@@ -14,7 +14,7 @@ const CHANNEL: Readonly<Record<(typeof REPORT_CHANNELS)[number], readonly [strin
   facebook: ['Facebook', 'ผู้ติดตาม การเข้าถึง และโพสต์ที่คนชอบ'],
 };
 
-/** Chooses the channels this brand's report is about (ADR 0080), for the team and the client. */
+/** Chooses the channels this brand's report is about (ADR 0081), for the team and the client. */
 export function ReportChannelsForm({
   action,
   channels,

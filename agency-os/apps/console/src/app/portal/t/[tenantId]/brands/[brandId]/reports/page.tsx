@@ -42,7 +42,7 @@ export const metadata: Metadata = { title: 'รายงาน' };
 const PROFILE_PERIODS = 6;
 
 /**
- * The week as the client reads it, about the channels the brand chose (ADR 0080): the website and
+ * The week as the client reads it, about the channels the brand chose (ADR 0081): the website and
  * the ads as tiles and bars, each social account with its best posts, open anomalies read-only, and
  * the downloads (this week's summary and the daily figures for a chosen range, as CSV). The room
  * takes its light from the brand's own work, like the other pages.

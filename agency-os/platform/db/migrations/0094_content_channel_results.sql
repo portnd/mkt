@@ -1,4 +1,4 @@
--- What Facebook and Instagram report for a brand's accounts (ADR 0080), owned by modules/content.
+-- What Facebook and Instagram report for a brand's accounts (ADR 0081), owned by modules/content.
 --   channel_weeks   one row per account and week (Monday to Sunday, Bangkok): the account's totals.
 --   channel_posts   one row per post of the account, whoever posted it: by hand or by the worker.
 -- Read by the worker with the token the account already has. Both name the platform's own account

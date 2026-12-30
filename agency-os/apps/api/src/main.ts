@@ -484,7 +484,7 @@ const channelPublishing = createPublishingService({
   ids: uuidV7Generator,
   clock: systemClock,
 });
-/** What the accounts did (ADR 0080), from what the worker read; no token is needed here. */
+/** What the accounts did (ADR 0081), from what the worker read; no token is needed here. */
 const channelResults = createChannelResultsService({
   uow: contentUow,
   brands: createContentBrandSource(brandBrain),

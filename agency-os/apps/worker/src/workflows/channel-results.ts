@@ -24,7 +24,7 @@ export interface ChannelResultsRunOutcome extends GrowthRunOutcome {
 }
 
 /**
- * Started every 6 hours by its schedule (ADR 0080): reads the weekly totals and the posts of every
+ * Started every 6 hours by its schedule (ADR 0081): reads the weekly totals and the posts of every
  * connected account. One tenant that keeps failing never stops the others.
  */
 export async function channelResultsDue(): Promise<ChannelResultsRunOutcome> {

@@ -314,7 +314,7 @@ export interface BrandView {
   readonly claimPacks: ClaimPack[];
   /** Extra tools in this brand's menus (ADR 0056). */
   readonly tools: BrandTool[];
-  /** Channels the brand's report is about (ADR 0080); empty = all of them. */
+  /** Channels the brand's report is about (ADR 0081); empty = all of them. */
   readonly reportChannels: ReportChannel[];
   readonly createdAt: string;
 }
@@ -2018,7 +2018,7 @@ export interface ContentPublishingPort {
     brandId: string,
     itemId: string,
   ): Promise<Result<PublicationDto, AppError>>;
-  /** What the brand's Page and Instagram account did in a week, with their best posts (ADR 0080). */
+  /** What the brand's Page and Instagram account did in a week, with their best posts (ADR 0081). */
   channelResults(
     scope: TenantAccessScope,
     brandId: string,

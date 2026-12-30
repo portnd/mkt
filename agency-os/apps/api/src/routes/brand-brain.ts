@@ -44,7 +44,7 @@ const brandView = z.object({
   tools: z.array(z.enum(BRAND_TOOLS)).describe('Extra tools in its menus (ADR 0056)'),
   reportChannels: z
     .array(z.enum(REPORT_CHANNELS))
-    .describe('Channels its report is about (ADR 0080); empty means all of them'),
+    .describe('Channels its report is about (ADR 0081); empty means all of them'),
   createdAt: z.iso.datetime(),
 });
 
@@ -338,7 +338,7 @@ export const brandBrainRoutes: FastifyPluginCallbackZod<{
     {
       config: { access: access.tenant('brand.profile.approve') },
       schema: {
-        summary: "Choose the channels the brand's report is about (ADR 0080)",
+        summary: "Choose the channels the brand's report is about (ADR 0081)",
         description:
           'Its website (`web`), Instagram, Facebook, or several; an empty list means all of them. ' +
           'It changes what the report shows, not what is collected. Audited.',

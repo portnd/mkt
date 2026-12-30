@@ -21,7 +21,7 @@ import {
 } from './meta-graph.js';
 
 /**
- * Account insights of Facebook Pages and Instagram accounts (ADR 0080). Read against Meta's
+ * Account insights of Facebook Pages and Instagram accounts (ADR 0081). Read against Meta's
  * documentation on 2026-12-30; not yet tried on a real account.
  */
 type MetricNames = Readonly<Record<keyof ChannelTotals, string>>;

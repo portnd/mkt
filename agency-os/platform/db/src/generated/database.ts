@@ -360,7 +360,7 @@ export interface BrandBrainBrands {
   id: string;
   name: string;
   /**
-   * Channels the brand's report is about (ADR 0080); empty = all of them.
+   * Channels the brand's report is about (ADR 0081); empty = all of them.
    */
   report_channels: Generated<string[]>;
   tenant_id: string;

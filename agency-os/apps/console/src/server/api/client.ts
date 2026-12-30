@@ -287,7 +287,7 @@ export interface ApiClient {
     brandId: string,
     tools: readonly Brand['tools'][number][],
   ) => Promise<Brand>;
-  /** The channels the brand's report is about (ADR 0080). */
+  /** The channels the brand's report is about (ADR 0081). */
   readonly setReportChannels: (
     tenantId: string,
     brandId: string,

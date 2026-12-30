@@ -245,7 +245,7 @@ export const contentPublishingRoutes: FastifyPluginCallbackZod<{
     {
       config: { access: access.tenant('analytics.read') },
       schema: {
-        summary: "What the brand's Facebook Page and Instagram account did in a week (ADR 0080)",
+        summary: "What the brand's Facebook Page and Instagram account did in a week (ADR 0081)",
         description:
           'Weeks run Monday to Sunday; without `weekStart`, the last week that has ended ' +
           "(Asia/Bangkok). Figures are the platform's own; one it did not give is absent, never 0. " +

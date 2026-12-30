@@ -30,7 +30,7 @@ export interface BrandRecord {
   readonly claimPacks: readonly ClaimPack[];
   /** Extra tools in this brand's menus (ADR 0056). */
   readonly tools: readonly BrandTool[];
-  /** Channels the brand's report is about (ADR 0080); empty = all of them. */
+  /** Channels the brand's report is about (ADR 0081); empty = all of them. */
   readonly reportChannels: readonly ReportChannel[];
   readonly createdAt: Date;
 }

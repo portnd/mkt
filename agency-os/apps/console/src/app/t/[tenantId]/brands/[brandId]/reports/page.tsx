@@ -48,7 +48,7 @@ const FILTERS: readonly { readonly value: AnomalyFilter; readonly label: string 
 const PROFILE_PERIODS = 6;
 
 /**
- * The brand's week, about the channels the brand chose (ADR 0080): the website's summary and
+ * The brand's week, about the channels the brand chose (ADR 0081): the website's summary and
  * movers (ADR 0034 §6), each social account with its best posts, the Google profile, the results of
  * our content and the anomaly list with "รับทราบ". Every figure is the API's own.
  */

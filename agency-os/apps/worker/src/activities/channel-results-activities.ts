@@ -30,7 +30,7 @@ function idOf(value: string): TenantId {
 }
 
 /**
- * Reading what whole accounts did (ADR 0080). `runner` is undefined where the worker has no vault
+ * Reading what whole accounts did (ADR 0081). `runner` is undefined where the worker has no vault
  * key: then no tenant is listed, so nothing fails and nothing is read.
  */
 export function createChannelResultsActivities(deps: {

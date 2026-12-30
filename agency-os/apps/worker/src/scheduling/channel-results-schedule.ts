@@ -7,7 +7,7 @@ import {
 export const CHANNEL_RESULTS_SCHEDULE_ID = 'channel-results-every-6-hours';
 
 /**
- * Creates the schedule that reads whole accounts if it does not exist yet (ADR 0080): every 6
+ * Creates the schedule that reads whole accounts if it does not exist yet (ADR 0081): every 6
  * hours, so a new account fills in within a day and each number is read about once a day. Safe to call on every worker start; an
  * existing schedule, possibly paused by an operator, is left as it is.
  */

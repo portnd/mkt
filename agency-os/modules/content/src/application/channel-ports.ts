@@ -10,7 +10,7 @@ import type { PlatformMetrics } from '../domain/post-insights.js';
 import type { ChannelAccountId, PostingFailure } from '../domain/publishing.js';
 import type { PostTarget, StoredChannelAccount } from './publishing-ports.js';
 
-/** Reads what a platform reports for a whole account (ADR 0080). Nothing here writes to it. */
+/** Reads what a platform reports for a whole account (ADR 0081). Nothing here writes to it. */
 export interface ChannelReader {
   /** How many people follow the account now; null when the platform does not say. */
   followers(target: PostTarget): Promise<Result<number | null, PostingFailure>>;

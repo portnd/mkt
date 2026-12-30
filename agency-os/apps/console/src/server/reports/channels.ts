@@ -1,7 +1,7 @@
 import type { Brand, ReportChannel, WeeklySummary } from '../api/client';
 import type { ChannelResult } from '../api/content-publishing-client';
 
-/** Which channels a brand's report is about, and what of each there is to show (ADR 0080). */
+/** Which channels a brand's report is about, and what of each there is to show (ADR 0081). */
 
 const ALL: readonly ReportChannel[] = ['web', 'instagram', 'facebook'];
 

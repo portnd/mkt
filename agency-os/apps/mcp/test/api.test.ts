@@ -157,7 +157,7 @@ describe('Agency OS API client', () => {
     expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
   });
 
-  it('reads what the channels did, for the week asked for or the last one (ADR 0080)', async () => {
+  it('reads what the channels did, for the week asked for or the last one (ADR 0081)', async () => {
     const results = {
       week: { start: '2026-11-23', end: '2026-11-29' },
       previousWeek: { start: '2026-11-16', end: '2026-11-22' },

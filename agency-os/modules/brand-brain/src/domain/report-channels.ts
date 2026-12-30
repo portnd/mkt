@@ -1,7 +1,7 @@
 import { AppError, err, ok, type Result } from '@agency-os/kernel';
 
 /**
- * The channels a brand's report can be about (ADR 0080). None chosen means all of them. Leaving
+ * The channels a brand's report can be about (ADR 0081). None chosen means all of them. Leaving
  * one out hides it from the report; its numbers are still collected and kept.
  */
 export const REPORT_CHANNELS = ['web', 'instagram', 'facebook'] as const;

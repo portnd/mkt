@@ -1,4 +1,4 @@
--- The channels a brand's report is about (ADR 0080): its website, Instagram, Facebook, or all of
+-- The channels a brand's report is about (ADR 0081): its website, Instagram, Facebook, or all of
 -- them. A shop that lives on Instagram should not open its report on an empty website table.
 -- Nothing is deleted or stops being collected when a channel is left out; it only leaves the report.
 
@@ -17,4 +17,4 @@ ALTER TABLE brand_brain.brands
     );
 
 COMMENT ON COLUMN brand_brain.brands.report_channels IS
-  'Channels the brand''s report is about (ADR 0080); empty = all of them.';
+  'Channels the brand''s report is about (ADR 0081); empty = all of them.';

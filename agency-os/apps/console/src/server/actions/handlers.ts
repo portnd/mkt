@@ -103,7 +103,7 @@ export async function setBrandTools(
   return { state, revalidate: `${brandPath(tenantId, brandId)}/settings` };
 }
 
-/** Chooses the channels the brand's report is about (ADR 0080); it changes the page, never data. */
+/** Chooses the channels the brand's report is about (ADR 0081); it changes the page, never data. */
 export async function setReportChannels(
   api: ApiClient,
   rawTenantId: unknown,
