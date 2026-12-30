@@ -484,7 +484,7 @@ export function registerLocalSearchTools(server: McpServer, api: AgencyApi, toke
     'list_gbp_performance',
     {
       title: "List the brand's Google profile performance",
-      description: `The brand's Google Business Profile performance periods, newest first, and per listing its latest period against the one before (profile views = Search and Maps, phone and computer, summed; calls, directions, website clicks, bookings, with the change and the percent). topTerms are the most seen search terms of each listing's latest period: ${UNTRUSTED_TERMS} stale is true when the newest period ended more than staleAfterDays days ago: tell the user the monthly Insights file is due and ask for it.`,
+      description: `The brand's Google Business Profile performance periods, newest first, and per listing its latest period against the one before (profile views = Search and Maps, phone and computer, summed; calls, directions, website clicks, bookings, with the change and the percent). topTerms are the most seen search terms of each listing's latest period: ${UNTRUSTED_TERMS} stale is true when the newest period ended more than staleAfterDays days ago: tell the user the next Insights file is due (staleAfterDays is one period of the same length plus ten days) and ask for it.`,
       inputSchema: {
         tenantId,
         brandId,
