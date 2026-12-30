@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ActorRef, BrandId, LocationId, PerformancePeriodId } from './ids.js';
 import {
   COUNT_KEYS,
+  COMPARABLE_LENGTH_RATIO,
+  comparableLengths,
   comparePerformance,
   daysBetween,
   headline,
@@ -196,6 +198,41 @@ describe('figures and comparison', () => {
     });
     expect(b).toMatchObject({ locationId: 'b', previous: null, figures: null });
     expect(comparePerformance([])).toEqual([]);
+  });
+
+  it('does not compare periods of very different lengths: a week against a quarter', () => {
+    const [comparison] = comparePerformance([
+      period('a', '2026-12-21', '2026-12-27', { calls: 15 }),
+      period('a', '2026-09-20', '2026-12-18', { calls: 179 }),
+    ]);
+    // The previous period is still named, so the Console can say why there is no comparison.
+    expect(comparison?.previous?.periodEnd).toBe('2026-12-18');
+    expect(comparison?.figures).toBeNull();
+  });
+
+  it('compares a week with a week and a month with a month', () => {
+    const [weeks] = comparePerformance([
+      period('a', '2026-12-21', '2026-12-27', { calls: 15 }),
+      period('a', '2026-12-14', '2026-12-20', { calls: 12 }),
+    ]);
+    expect(weeks?.figures?.calls.change).toBe(3);
+    const [months] = comparePerformance([
+      period('a', '2026-12-01', '2026-12-31', { calls: 40 }),
+      period('a', '2026-11-01', '2026-11-30', { calls: 36 }),
+    ]);
+    expect(months?.figures?.calls.change).toBe(4);
+  });
+
+  it('allows the longer period to be up to 15% longer than the shorter', () => {
+    expect(COMPARABLE_LENGTH_RATIO).toBe(1.15);
+    const days = (n: number) => ({
+      periodStart: '2026-01-01',
+      periodEnd: `2026-01-${String(n).padStart(2, '0')}`,
+    });
+    expect(comparableLengths(days(20), days(23))).toBe(true); // 23 <= 23
+    expect(comparableLengths(days(23), days(20))).toBe(true);
+    expect(comparableLengths(days(20), days(24))).toBe(false); // 24 > 23
+    expect(comparableLengths(days(7), days(7))).toBe(true);
   });
 
   it('is overdue one period plus ten days after the newest one ends, never under 17', () => {

@@ -203,6 +203,9 @@ export const FIGURE_ORDER: readonly HeadlineFigure[] = [
   'bookings',
 ];
 
+/** Shown instead of a change when the previous period is of a very different length. */
+export const NOT_COMPARABLE = 'ช่วงก่อนหน้ายาวต่างกัน ยังเทียบไม่ได้';
+
 /** What changed against the previous period, in words (never colour alone). */
 export function formatFigureChange(figure: {
   readonly change: number;

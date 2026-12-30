@@ -119,6 +119,24 @@ describe('GoogleProfileTiles', () => {
     expect(screen.getByText('ช่วง 1 พ.ย. 2569 – 30 พ.ย. 2569')).toBeTruthy();
   });
 
+  it('says the earlier period cannot be compared when it is of a different length', () => {
+    const week = period('p-week', '2026-12-21', '2026-12-27', 281);
+    const quarter = period('p-q', '2026-09-20', '2026-12-18', 2318);
+    render(
+      <GoogleProfileTiles
+        view={view({
+          periods: [week, quarter],
+          comparisons: [{ locationId: LOC, currentPeriodId: 'p-week', previousPeriodId: 'p-q' }],
+        })}
+      />,
+    );
+    expect(screen.getAllByText('ช่วงก่อนหน้ายาวต่างกัน ยังเทียบไม่ได้')).toHaveLength(4);
+    expect(
+      screen.getByText('ช่วง 21 ธ.ค. 2569 – 27 ธ.ค. 2569 · ช่วงก่อนหน้ายาวต่างกัน ยังเทียบไม่ได้'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/ลดลง/u)).toBeNull();
+  });
+
   it('leads with the listing whose latest period is newest', () => {
     render(
       <GoogleProfileTiles

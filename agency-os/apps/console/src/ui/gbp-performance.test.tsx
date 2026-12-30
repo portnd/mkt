@@ -176,6 +176,28 @@ describe('GbpPerformance', () => {
     expect(screen.queryByRole('img')).toBeNull();
   });
 
+  it('says why there is no comparison when the previous period is of a different length', () => {
+    const week = period('p-week', '2026-12-21', '2026-12-27', 281);
+    const quarter = period('p-q', '2026-09-20', '2026-12-18', 2318);
+    render(
+      <GbpPerformance
+        view={view({
+          periods: [week, quarter],
+          comparisons: [{ locationId: LOC, currentPeriodId: 'p-week', previousPeriodId: 'p-q' }],
+          topTerms: [],
+        })}
+        locations={locations}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'ช่วงล่าสุด 21 ธ.ค. 2569 – 27 ธ.ค. 2569 · ช่วงก่อนหน้า 20 ก.ย. 2569 – 18 ธ.ค. 2569 ยาวต่างกัน ยังเทียบไม่ได้',
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText('ช่วงก่อนหน้ายาวต่างกัน ยังเทียบไม่ได้')).toHaveLength(5);
+    expect(screen.queryByText(/ลดลง/u)).toBeNull();
+  });
+
   it('keeps each listing’s numbers and terms apart, and names them when there are several', () => {
     const other = period('p-other', '2026-11-01', '2026-11-30', 99, {}, LOC_2);
     render(

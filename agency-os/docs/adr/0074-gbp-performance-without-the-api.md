@@ -205,3 +205,16 @@ change: the file reaches Agency OS through the chat (`import_gbp_insights`).
 - **A reporting subscriber** (ADR 0052's progress report) reading `local_search.performance_recorded`.
 - **PDPA retention work resumes:** erasure and retention for search terms with the other Local Search
   text.
+
+## Amendments
+
+### 2026-12-30: the file's language, and comparing only like with like
+
+- **Column names follow the downloader's language.** A Thai account's report has Thai column names
+  ("การโทร", "เส้นทาง"). The reader accepts the English and the Thai names of the sixteen columns (compared
+  after Unicode compatibility folding) and refuses any other language as an unknown report. The weekly
+  download is also made with the page in English (`?hl=en`), which gives the English file.
+- **A period is compared only with one of a similar length** (the longer at most 15% longer): a month with
+  a month, a week with a week. A week against a quarter would read as a collapse that is not there. The
+  comparison names the previous period but carries no figures; both cards say the earlier period is of a
+  different length and cannot be compared (ADR 0080 allows periods of 1 to 100 days).
