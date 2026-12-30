@@ -177,7 +177,7 @@ export function formatShareDelta(value: number | null): string {
 // ---- Google profile performance (ADR 0074) -----------------------------------------------------
 
 export const PERFORMANCE_NOTE =
-  'ตัวเลขมาจากรายงาน Insights ที่ดาวน์โหลดจากตัวจัดการโปรไฟล์ธุรกิจของ Google เดือนละครั้ง ' +
+  'ตัวเลขมาจากรายงาน Insights ที่ดาวน์โหลดจากตัวจัดการโปรไฟล์ธุรกิจของ Google ตามรอบ (สัปดาห์ละครั้งหรือเดือนละครั้ง) ' +
   '(ยังไม่ได้ต่อ API) ส่งไฟล์ให้ Claude นำเข้า ระบบเก็บเฉพาะตัวเลข ไม่เก็บชื่อหรือที่อยู่ในไฟล์';
 
 export const PERFORMANCE_EMPTY =
