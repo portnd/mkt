@@ -13,6 +13,7 @@ import {
   FIGURE_ORDER,
   formatFigureChange,
   formatImpressions,
+  NOT_COMPARABLE,
   PERFORMANCE_EMPTY,
   PERFORMANCE_NOTE,
   TERMS_NOTE,
@@ -108,7 +109,11 @@ function Figures({
     <div className="space-y-2">
       <p className="text-sm text-muted">
         {`ช่วงล่าสุด ${formatPeriod(current)}`}
-        {previous === undefined ? ' · ยังไม่มีช่วงก่อนหน้าให้เทียบ' : ` · เทียบกับ ${formatPeriod(previous)}`}
+        {previous === undefined
+          ? ' · ยังไม่มีช่วงก่อนหน้าให้เทียบ'
+          : comparison.figures === undefined
+            ? ` · ช่วงก่อนหน้า ${formatPeriod(previous)} ยาวต่างกัน ยังเทียบไม่ได้`
+            : ` · เทียบกับ ${formatPeriod(previous)}`}
       </p>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {FIGURE_ORDER.map((key) => {
@@ -118,7 +123,11 @@ function Figures({
               <dt className="text-xs text-muted">{FIGURE_LABELS[key]}</dt>
               <dd className="text-2xl font-semibold text-ink">{formatNumber(now[key])}</dd>
               <dd className="text-xs text-muted">
-                {figure === undefined ? 'ไม่มีช่วงก่อนหน้า' : formatFigureChange(figure)}
+                {figure !== undefined
+                  ? formatFigureChange(figure)
+                  : previous === undefined
+                    ? 'ไม่มีช่วงก่อนหน้า'
+                    : NOT_COMPARABLE}
               </dd>
             </div>
           );

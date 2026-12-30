@@ -16,6 +16,43 @@ const file = (...rows: string[]) => [HEADER, DESCRIPTION, ...rows].join('\n');
 const messageOf = (result: Result<unknown, AppError>) =>
   result.ok ? undefined : result.error.message;
 
+/** The header row a Thai account gets (the real report's column names). */
+const THAI_HEADER =
+  'รหัสร้านค้า,ชื่อธุรกิจ,ที่อยู่,ป้ายกำกับ,"google search - มือถือ","google search - เดสก์ท็อป","google maps - มือถือ","google maps - เดสก์ท็อป",การโทร,ข้อความ,การจอง,เส้นทาง,การคลิกในเว็บไซต์,คำสั่งซื้ออาหาร,การคลิกเมนูอาหาร,การจองโรงแรม';
+/** The Thai description row: skipped like the English one. */
+const THAI_DESCRIPTION =
+  ',,,,"จํานวนผู้ที่ดู Business Profile ของคุณ","คอม","มือถือ","คอม","การโทร","ข้อความ","การจอง","เส้นทาง","เว็บไซต์","อาหาร","เมนู","โรงแรม"';
+
+describe('readInsightsReport in Thai', () => {
+  it('reads the report a Thai account downloads, the same as the English one', () => {
+    const thai = readInsightsReport([THAI_HEADER, THAI_DESCRIPTION, ROW].join('\n'));
+    const english = readInsightsReport(file(ROW));
+    expect(thai.ok && english.ok).toBe(true);
+    expect(thai.ok && thai.value).toEqual(english.ok && english.value);
+  });
+
+  it('reads Thai names written with the other form of the same vowel (ำ and ํา)', () => {
+    const decomposed = THAI_HEADER.replaceAll('\u0e33', '\u0e4d\u0e32');
+    const composed = THAI_HEADER.replaceAll('\u0e4d\u0e32', '\u0e33');
+    for (const header of [decomposed, composed]) {
+      expect(readInsightsReport([header, THAI_DESCRIPTION, ROW].join('\n')).ok).toBe(true);
+    }
+  });
+
+  it('still refuses a report in a language it does not know', () => {
+    const german = HEADER.replace('Calls', 'Anrufe');
+    expect(messageOf(readInsightsReport([german, DESCRIPTION, ROW].join('\n')))).toContain(
+      'unknown columns',
+    );
+  });
+
+  it('refuses a Thai header that lacks a required column', () => {
+    const header = THAI_HEADER.replace('การโทร,', '');
+    const row = ROW.replace(',179', '');
+    expect(messageOf(readInsightsReport([header, row].join('\n')))).toContain('calls');
+  });
+});
+
 describe('readInsightsReport', () => {
   it('reads one business, skipping the description row', () => {
     const read = readInsightsReport(file(ROW));

@@ -174,12 +174,31 @@ export interface FigureChange {
   readonly changePercent: number | null;
 }
 
+/**
+ * Two periods are compared only when their lengths are close: the longer is at most 15% longer than
+ * the shorter. A month (28–31 days) against a month, a week against a week; a week against a
+ * quarter is not a trend, it is a different number of days.
+ */
+export const COMPARABLE_LENGTH_RATIO = 1.15;
+
+function lengthDays(period: Pick<PerformancePeriod, 'periodStart' | 'periodEnd'>): number {
+  return daysBetween(period.periodStart, period.periodEnd) + 1;
+}
+
+export function comparableLengths(
+  a: Pick<PerformancePeriod, 'periodStart' | 'periodEnd'>,
+  b: Pick<PerformancePeriod, 'periodStart' | 'periodEnd'>,
+): boolean {
+  const [short, long] = [lengthDays(a), lengthDays(b)].sort((x, y) => x - y);
+  return long !== undefined && short !== undefined && long <= short * COMPARABLE_LENGTH_RATIO;
+}
+
 export interface PerformanceComparison {
   readonly locationId: LocationId;
   readonly current: PerformancePeriod;
   /** The listing's period before `current`, or null for the first one. */
   readonly previous: PerformancePeriod | null;
-  /** Null without a previous period. */
+  /** Null without a previous period, and when the previous one is of a different length. */
   readonly figures: Readonly<Record<HeadlineFigure, FigureChange>> | null;
 }
 
@@ -194,8 +213,9 @@ function figureChange(current: number, previous: number): FigureChange {
 
 /**
  * For each listing in `periods` (newest first by period end), its latest period against the one
- * before it. The periods are not assumed to be a month each: the previous one is simply the next
- * older period of the same listing, and the Console shows both date ranges.
+ * before it. The previous one is simply the next older period of the same listing and the Console
+ * shows both date ranges; the figures are compared only when the two periods are of a similar
+ * length (a week against a quarter would show a collapse that is not there).
  */
 export function comparePerformance(
   periods: readonly PerformancePeriod[],
@@ -212,7 +232,7 @@ export function comparePerformance(
     /* v8 ignore next -- a listing in the map has at least one period. */
     if (current === undefined) continue;
     const figures =
-      previous === undefined
+      previous === undefined || !comparableLengths(current, previous)
         ? null
         : (() => {
             const now = headline(current.counts);
