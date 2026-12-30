@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { setPortalKillSwitchAction } from '../../../../../portal-actions';
+import { reportChannels, reportSummary } from '../../../../../../server/reports/channels';
 import { portalAccess, portalBrandPath } from '../../../../../../server/portal/access';
 import {
   loadDashboard,
@@ -47,11 +48,17 @@ export default async function PortalHomePage({
   const here = portalBrandPath(tenantId, brandId);
   const access = portalAccess(await membershipOf(tenantId));
   const api = await requireApi(here);
-  const { tools } = await load(here, () => api.getBrand(tenantId, brandId));
+  const brand = await load(here, () => api.getBrand(tenantId, brandId));
+  const { tools } = brand;
+  const channels = reportChannels(brand);
   const dashboard = await load(here, () =>
     loadDashboard(api, tenantId, brandId, access, tools, new Date()),
   );
   const waiting = pendingCount(dashboard.pending);
+  const summary =
+    dashboard.summary === undefined
+      ? undefined
+      : { week: dashboard.summary.week, ...reportSummary(dashboard.summary, channels) };
 
   const killSwitch = dashboard.killSwitch;
   const showKillSwitch =
@@ -99,18 +106,19 @@ export default async function PortalHomePage({
         </section>
       ) : null}
 
-      {dashboard.summary === undefined ? null : (
+      {summary === undefined ||
+      (!channels.includes('web') && summary.metrics.length === 0) ? null : (
         <SectionCard
-          title={`ตัวเลขสำคัญ ${formatDate(dashboard.summary.week.start)} – ${formatDate(dashboard.summary.week.end)}`}
+          title={`ตัวเลขสำคัญ ${formatDate(summary.week.start)} – ${formatDate(summary.week.end)}`}
           href={`${here}/reports`}
           linkLabel="ดูรายงานฉบับเต็ม"
         >
-          {dashboard.summary.complete ? null : (
+          {!summary.lagging ? null : (
             <p className="mb-3 rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
               ข้อมูลสัปดาห์นี้ยังไม่ครบ ตัวเลขอาจเปลี่ยนเมื่อดึงข้อมูลครบ
             </p>
           )}
-          <KeyNumbers metrics={keyNumbers(dashboard.summary.metrics)} />
+          <KeyNumbers metrics={keyNumbers(summary.metrics)} />
         </SectionCard>
       )}
 

@@ -1,10 +1,10 @@
 import { Secret } from '@agency-os/config';
-import type { PublishingService } from '@agency-os/content';
+import type { ChannelResultsService, PublishingService } from '@agency-os/content';
 import { AppError, err, ok } from '@agency-os/kernel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
 import { ROLES, roleGrants, type Permission } from '../src/auth/permissions.js';
-import { LINK_BYTES, LINK_TOKEN } from './content-publishing-fakes.js';
+import { channelResultsDto, LINK_BYTES, LINK_TOKEN } from './content-publishing-fakes.js';
 import {
   ALICE,
   BRAND_ID,
@@ -28,6 +28,12 @@ interface RouteCase {
 }
 const ROUTES: readonly RouteCase[] = [
   { name: 'channels', method: 'GET', url: `${BASE}/channels`, permission: 'content.read' },
+  {
+    name: 'results',
+    method: 'GET',
+    url: `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/reports/channels`,
+    permission: 'analytics.read',
+  },
   {
     name: 'connect',
     method: 'POST',
@@ -131,6 +137,19 @@ describe('content publishing routes', () => {
     expect(bad.statusCode).toBe(400);
   });
 
+  it('reads the results of the last week, or of the week asked for', async () => {
+    const url = `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/reports/channels`;
+    expect((await send({ method: 'GET', url })).json()).toEqual(channelResultsDto());
+    await send({ method: 'GET', url: `${url}?weekStart=2026-12-14` });
+    expect(calls().map((call) => call.args)).toEqual([
+      [SCOPE, BRAND_ID, undefined],
+      [SCOPE, BRAND_ID, '2026-12-14'],
+    ]);
+    for (const query of ['weekStart=monday', 'brand=1']) {
+      expect((await send({ method: 'GET', url: `${url}?${query}` })).statusCode).toBe(400);
+    }
+  });
+
   it('opens a signed image link without a sign-in, and nothing for any other token', async () => {
     const url = (value: string) => `/v1/public/media/${value}`;
     const image = await send({ method: 'GET', url: url(LINK_TOKEN) }, false);
@@ -167,13 +186,95 @@ describe('content publishing adapter', () => {
     liveUrl: 'https://www.facebook.com/1',
     error: null,
   };
-  const adapter = (service: object, links = true) =>
-    createContentPublishingAdapter(service as PublishingService, {
+  const adapter = (service: object, links = true, results: object = {}) =>
+    createContentPublishingAdapter(service as PublishingService, results as ChannelResultsService, {
       links: links
         ? { open: (token) => (token === 'good' ? ({ file: 1 } as never) : undefined) }
         : undefined,
       store: { open: () => Promise.resolve(undefined) },
     });
+
+  it('leaves out every number the platform did not give', async () => {
+    const week = { start: '2026-12-21', end: '2026-12-27' };
+    const none = { reach: null, views: null, engagements: null, profileViews: null };
+    const metrics = { reach: 4, engagements: 3, saves: 2, shares: 1 };
+    const post = { externalId: '1', kind: 'image', excerpt: null, permalink: null, postedAt: AT };
+    const channel = {
+      channel: 'instagram',
+      name: 'ร้าน',
+      status: 'active',
+      readAt: null,
+      error: null,
+      thisWeek: null,
+      lastWeek: null,
+      postCount: 0,
+      topPosts: [],
+    };
+    const results = vi.fn(() =>
+      Promise.resolve(
+        ok({
+          week,
+          previousWeek: week,
+          postDays: 90,
+          channels: [
+            channel,
+            {
+              ...channel,
+              readAt: AT,
+              error: 'token_refused',
+              thisWeek: { ...none, followers: 9, linkClicks: 0 },
+              lastWeek: { ...none, followers: 8, linkClicks: null },
+              topPosts: [
+                { ...post, metrics: null },
+                { ...post, excerpt: 'คำ', permalink: 'https://x.test/1', metrics },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    const answer = await adapter({}, true, { results }).channelResults(SCOPE, BRAND_ID, undefined);
+    const bare = {
+      channel: 'instagram',
+      name: 'ร้าน',
+      status: 'active',
+      postCount: 0,
+      topPosts: [],
+    };
+    const at = AT.toISOString();
+    expect(answer).toEqual(
+      ok({
+        week,
+        previousWeek: week,
+        postDays: 90,
+        channels: [
+          bare,
+          {
+            ...bare,
+            readAt: at,
+            error: 'token_refused',
+            thisWeek: { followers: 9, linkClicks: 0 },
+            lastWeek: { followers: 8 },
+            topPosts: [
+              { kind: 'image', postedAt: at },
+              {
+                kind: 'image',
+                excerpt: 'คำ',
+                permalink: 'https://x.test/1',
+                postedAt: at,
+                metrics,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(results).toHaveBeenCalledWith({
+      tenantId: TENANT_A,
+      brandId: BRAND_ID,
+      weekStart: undefined,
+    });
+  });
 
   it('wraps the token so it cannot be logged, and leaves out what is empty', async () => {
     const connect = vi.fn(() => Promise.resolve(ok({ kind: 'connected', accounts: [account] })));

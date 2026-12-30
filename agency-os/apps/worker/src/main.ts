@@ -28,6 +28,9 @@ import {
   createItemEmbeddingService,
   createKyselyContentUnitOfWork,
   createMediaLinks,
+  createChannelResultsRunner,
+  createChannelTenantDirectory,
+  createMetaChannelReader,
   createMetaInsightsReader,
   createMetaPublisher,
   createInsightsRunner,
@@ -93,6 +96,7 @@ import { createApprovalActivities } from './activities/approval-activities.js';
 import { createBookingActivities } from './activities/booking-activities.js';
 import { createBrandBrainActivities } from './activities/brand-brain-activities.js';
 import { createContentEmbeddingActivities } from './activities/content-embedding-activities.js';
+import { createChannelResultsActivities } from './activities/channel-results-activities.js';
 import { createContentInsightsActivities } from './activities/content-insights-activities.js';
 import { createContentPostingActivities } from './activities/content-posting-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
@@ -110,6 +114,7 @@ import { loadGoogleServiceAccountKey } from './google-key.js';
 import { createTemporalEventPublisher } from './publishing/temporal-publisher.js';
 import { ensureAnalyticsSchedule } from './scheduling/analytics-schedule.js';
 import { ensureBookingReminderSchedule } from './scheduling/booking-reminder-schedule.js';
+import { ensureChannelResultsSchedule } from './scheduling/channel-results-schedule.js';
 import { ensureContentInsightsSchedule } from './scheduling/content-insights-schedule.js';
 import { ensureContentPostingSchedule } from './scheduling/content-posting-schedule.js';
 import { ensureGrowthSchedules } from './scheduling/growth-schedule.js';
@@ -283,6 +288,23 @@ const insightsRunner =
         clock: systemClock,
       });
 
+// Reading what the brands' whole accounts did (ADR 0081), with the same key and tokens.
+const channelResultsRunner =
+  config.VAULT_PRIVATE_KEYS === undefined
+    ? undefined
+    : createChannelResultsRunner({
+        uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+        tokens: createChannelTokenReader({
+          db,
+          keys: config.VAULT_PRIVATE_KEYS,
+          ids: uuidV7Generator,
+          clock: systemClock,
+        }),
+        channels: createMetaChannelReader(),
+        posts: createMetaInsightsReader(),
+        clock: systemClock,
+      });
+
 if (config.ANTHROPIC_API_KEY === undefined) {
   logger.info(
     'ANTHROPIC_API_KEY is not set: server-side profile extraction is off; draft profiles in agent chat over MCP',
@@ -443,6 +465,10 @@ const worker = await Worker.create({
       runner: insightsRunner,
       tenants: createInsightsTenantDirectory(relayDb, systemClock),
     }),
+    ...createChannelResultsActivities({
+      runner: channelResultsRunner,
+      tenants: createChannelTenantDirectory(relayDb),
+    }),
     ...createInsightActivities({ insight }),
     ...createWebActivities({ measurer: performanceMeasurer }),
     ...createLocalSearchActivities({ localSearch, bookings: bookingsForReviews }),
@@ -487,6 +513,8 @@ if (config.CONTENT_POSTING_SCHEDULE_ENABLED) {
   logger.info({ schedule }, 'content posting schedule ready');
   const insights = await ensureContentInsightsSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedule: insights }, 'content insights schedule ready');
+  const channels = await ensureChannelResultsSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule: channels }, 'channel results schedule ready');
 }
 if (config.BOOKING_REMINDER_SCHEDULE_ENABLED) {
   const schedule = await ensureBookingReminderSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);

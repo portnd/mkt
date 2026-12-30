@@ -314,6 +314,8 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/progress/report',
       '/v1/tenants/{tenantId}/brands/{brandId}/promotions',
       '/v1/tenants/{tenantId}/brands/{brandId}/promotions/{promotionId}',
+      '/v1/tenants/{tenantId}/brands/{brandId}/report-channels',
+      '/v1/tenants/{tenantId}/brands/{brandId}/reports/channels',
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/marketing-daily',
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/meta-ads-daily',
       '/v1/tenants/{tenantId}/brands/{brandId}/reports/seo-page-two',

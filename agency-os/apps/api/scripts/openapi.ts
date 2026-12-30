@@ -47,6 +47,7 @@ const app = await buildApp({
     getBrand: unused,
     setBusinessModel: unused,
     setTools: unused,
+    setReportChannels: unused,
     listPromotions: unused,
     addPromotion: unused,
     updatePromotion: unused,
@@ -211,6 +212,7 @@ const app = await buildApp({
     setAutoPost: unused,
     itemPublishing: unused,
     markNotPosted: unused,
+    channelResults: unused,
     openLink: unused,
   },
   clientRead: {

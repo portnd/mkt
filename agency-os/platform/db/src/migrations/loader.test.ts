@@ -136,6 +136,8 @@ describe('loadMigrations', () => {
       'content_production_learn_validate',
       'content_production_learn_index',
       'web_client_read',
+      'brand_report_channels',
+      'content_channel_results',
     ]);
   });
 });

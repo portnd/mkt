@@ -88,7 +88,7 @@ export function weeklyReportPrompt(
   return `Write the weekly report for brand ${brandId} in workspace ${tenantId} ${week}, using the Agency OS tools.
 
 Steps:
-1. Call get_weekly_summary. Note the week's dates, whether it is complete, and which sources lag (freshness).
+1. Call list_brands and read the brand's reportChannels: the report is about those channels only (empty means all of them). For instagram or facebook, call get_channel_results for the same week and lead with it. For web, call get_weekly_summary; without web, use only its Meta ads figures (meta_*). Note the week's dates, whether it is complete, and which sources lag (freshness).
 2. Call list_anomalies with status "all" and keep the anomalies whose date falls inside the week.
 3. To explain a change, call get_marketing_daily and get_meta_ads_daily for the week and the week before, and list_data_connections if you need to know which sources are connected.
 4. Write the report in Thai for the client, with exactly these three sections:

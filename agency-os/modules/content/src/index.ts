@@ -353,6 +353,32 @@ export {
   type InsightsRunner,
 } from './application/insights-runner.js';
 export {
+  createChannelResultsRunner,
+  type ChannelResultsOutcome,
+  type ChannelResultsRunner,
+} from './application/channel-results-runner.js';
+export {
+  createChannelResultsService,
+  TOP_POSTS,
+  type ChannelFigures,
+  type ChannelResult,
+  type ChannelResults,
+  type ChannelResultsService,
+} from './application/channel-results-service.js';
+export type {
+  ChannelReader,
+  ChannelTenantDirectory,
+  StoredPost,
+} from './application/channel-ports.js';
+export {
+  CHANNEL_POST_KINDS,
+  TOP_POSTS_DAYS,
+  type ChannelPostKind,
+  type ChannelTotals,
+} from './domain/channel-results.js';
+export { createChannelTenantDirectory } from './infrastructure/kysely-channel-results.js';
+export { createMetaChannelReader } from './infrastructure/meta-channel.js';
+export {
   INSIGHT_EVERY_MS,
   INSIGHT_WINDOW_MS,
   METRIC_SOURCES,

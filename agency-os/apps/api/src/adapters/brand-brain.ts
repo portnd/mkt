@@ -51,6 +51,7 @@ export function toBrandView(brand: BrandRecord): BrandView {
     businessModel: brand.businessModel,
     claimPacks: [...brand.claimPacks],
     tools: [...brand.tools],
+    reportChannels: [...brand.reportChannels],
     createdAt: brand.createdAt.toISOString(),
   };
 }
@@ -177,6 +178,16 @@ export function createBrandBrainAdapter(service: BrandBrainService): BrandBrainP
         brandId: brandId(id),
         actor: actorOf(scope),
         tools,
+      });
+      return map(result, toBrandView);
+    },
+
+    async setReportChannels(scope, id, channels) {
+      const result = await service.setReportChannels({
+        tenantId: scope.tenantId,
+        brandId: brandId(id),
+        actor: actorOf(scope),
+        channels,
       });
       return map(result, toBrandView);
     },

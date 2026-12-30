@@ -13,6 +13,7 @@ import {
   requestProfileExtraction,
   searchBrand,
   setBrandTools,
+  setReportChannels,
   setBusinessModel,
   setRequirementStatus,
 } from './handlers';
@@ -29,6 +30,7 @@ function stubApi(overrides: Partial<Record<keyof ApiClient, unknown>> = {}): Api
     createBrand: vi.fn(ok),
     setBusinessModel: vi.fn(ok),
     setBrandTools: vi.fn(ok),
+    setReportChannels: vi.fn(ok),
     addDocument: vi.fn(ok),
     eraseDocument: vi.fn(ok),
     search: vi.fn(() => Promise.resolve([])),
@@ -154,6 +156,44 @@ describe('setBrandTools', () => {
     expect(api.setBrandTools).not.toHaveBeenCalled();
     const refused = stubApi({ setBrandTools: vi.fn(forbidden) });
     expect((await setBrandTools(refused, T, B, ticked())).state.status).toBe('error');
+  });
+});
+
+describe('setReportChannels', () => {
+  const ticked = (...channels: readonly string[]) => {
+    const data = new FormData();
+    for (const channel of channels) data.append('channels', channel);
+    return data;
+  };
+
+  it('saves the ticked channels', async () => {
+    const api = stubApi();
+    const outcome = await setReportChannels(api, T, B, ticked('instagram', 'facebook'));
+    expect(api.setReportChannels).toHaveBeenCalledWith(T, B, ['instagram', 'facebook']);
+    expect(outcome).toMatchObject({
+      state: { status: 'success' },
+      revalidate: `/t/${T}/brands/${B}/settings`,
+    });
+  });
+
+  it('refuses none, an unknown one, a file and a tampered id, and explains the API', async () => {
+    const api = stubApi();
+    const file = new FormData();
+    file.append('channels', new Blob(['x']));
+    expect((await setReportChannels(api, T, B, ticked())).state).toMatchObject({
+      status: 'error',
+      fieldErrors: { form: 'เลือกอย่างน้อย 1 ช่องทาง' },
+    });
+    for (const outcome of [
+      await setReportChannels(api, T, B, ticked('tiktok')),
+      await setReportChannels(api, T, B, file),
+      await setReportChannels(api, T, 'nope', ticked('web')),
+    ]) {
+      expect(outcome.state.status).toBe('error');
+    }
+    expect(api.setReportChannels).not.toHaveBeenCalled();
+    const refused = stubApi({ setReportChannels: vi.fn(forbidden) });
+    expect((await setReportChannels(refused, T, B, ticked('web'))).state.status).toBe('error');
   });
 });
 

@@ -20,6 +20,10 @@ export type ChannelAccount = Channels['accounts'][number];
 export type PostingChannel = ChannelAccount['channel'];
 export type PostingProblem = Channels['problems'][number];
 export type ConnectOutcome = Json<`${typeof C}/channels`, 'post'>;
+const RESULTS = '/v1/tenants/{tenantId}/brands/{brandId}/reports/channels' as const;
+export type ChannelResults = Json<typeof RESULTS, 'get'>;
+export type ChannelResult = ChannelResults['channels'][number];
+export type ChannelPost = ChannelResult['topPosts'][number];
 export type ItemPublishing = Json<`${typeof C}/items/{itemId}/publishing`, 'get'>;
 
 interface Outcome<T> {
@@ -35,6 +39,12 @@ function unwrap<T>(outcome: Outcome<T>): T {
 
 export interface ContentPublishingClient {
   readonly channels: (tenantId: string, brandId: string) => Promise<Channels>;
+  /** What the accounts did in a week: the one asked for, or the last that has ended (ADR 0081). */
+  readonly results: (
+    tenantId: string,
+    brandId: string,
+    weekStart: string | undefined,
+  ) => Promise<ChannelResults>;
   /** Connects the Page the token reaches, or answers which Pages there are to choose from. */
   readonly connect: (
     tenantId: string,
@@ -57,6 +67,10 @@ export function createContentPublishingClient(client: Client<paths>): ContentPub
     async channels(tenantId, brandId) {
       const params = { path: { tenantId, brandId } };
       return unwrap(await client.GET(`${C}/channels`, { params }));
+    },
+    async results(tenantId, brandId, weekStart) {
+      const query = weekStart === undefined ? {} : { weekStart };
+      return unwrap(await client.GET(RESULTS, { params: { path: { tenantId, brandId }, query } }));
     },
     async connect(tenantId, brandId, token, pageId) {
       const params = { path: { tenantId, brandId } };

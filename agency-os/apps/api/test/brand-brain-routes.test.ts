@@ -68,6 +68,14 @@ const ROUTES: readonly RouteCase[] = [
     status: 200,
   },
   {
+    name: 'set report channels',
+    method: 'PUT',
+    url: `${BASE}/${BRAND_1}/report-channels`,
+    permission: 'brand.profile.approve',
+    payload: { channels: ['instagram'] },
+    status: 200,
+  },
+  {
     name: 'list promotions',
     method: 'GET',
     url: `${BASE}/${BRAND_1}/promotions`,
@@ -359,6 +367,7 @@ describe('Brand Brain routes', () => {
             businessModel: null,
             claimPacks: [],
             tools: [],
+            reportChannels: [],
             createdAt: '2026-12-01T03:00:00.000Z',
           },
         ],
@@ -448,6 +457,19 @@ describe('Brand Brain routes', () => {
       expect((await set({ tools: ['booking'] })).json()).toMatchObject({ tools: ['booking'] });
       expect(api.brandBrainPort.calls.at(-1)?.args.slice(1)).toEqual([BRAND_1, ['booking']]);
       for (const payload of [{}, { tools: ['solar'] }, { tools: [], extra: 1 }]) {
+        expect((await set(payload)).statusCode).toBe(400);
+      }
+      expect(api.brandBrainPort.calls).toHaveLength(1);
+    });
+
+    it('chooses report channels and refuses a name off the list', async () => {
+      const set = (payload: Record<string, unknown>) =>
+        send({ method: 'PUT', url: `${BASE}/${BRAND_1}/report-channels`, payload });
+      expect((await set({ channels: ['instagram'] })).json()).toMatchObject({
+        reportChannels: ['instagram'],
+      });
+      expect(api.brandBrainPort.calls.at(-1)?.args.slice(1)).toEqual([BRAND_1, ['instagram']]);
+      for (const payload of [{}, { channels: ['tiktok'] }, { channels: [], extra: 1 }]) {
         expect((await set(payload)).statusCode).toBe(400);
       }
       expect(api.brandBrainPort.calls).toHaveLength(1);

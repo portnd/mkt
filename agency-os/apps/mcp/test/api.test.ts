@@ -76,6 +76,7 @@ describe('Agency OS API client', () => {
               name: 'B',
               businessModel: 'quote_project',
               claimPacks: ['financial_return'],
+              reportChannels: ['instagram'],
               createdAt: '2026-12-01T00:00:00.000Z',
             },
           ],
@@ -97,13 +98,20 @@ describe('Agency OS API client', () => {
       { tenantId: TENANT, tenantName: 'A', role: 'strategist' },
     ]);
     expect(await client.brands('t1', TENANT)).toEqual([
-      { id: BRAND, name: 'B', businessModel: 'quote_project', claimPacks: ['financial_return'] },
+      {
+        id: BRAND,
+        name: 'B',
+        businessModel: 'quote_project',
+        claimPacks: ['financial_return'],
+        reportChannels: ['instagram'],
+      },
     ]);
     expect(await client.brand('t1', TENANT, BRAND)).toEqual({
       id: BRAND,
       name: 'B',
       businessModel: null,
       claimPacks: [],
+      reportChannels: [],
     });
     await client.dataConnections('t1', TENANT, BRAND);
     await client.marketingDaily('t1', TENANT, BRAND, { from: '2026-11-01', to: '2026-11-28' });
@@ -147,6 +155,22 @@ describe('Agency OS API client', () => {
       `/v1/tenants/${TENANT}/brands/${BRAND}/anomalies?limit=100`,
     ]);
     expect(new Set(requests.map((r) => r.authorization))).toEqual(new Set(['Bearer t1']));
+  });
+
+  it('reads what the channels did, for the week asked for or the last one (ADR 0081)', async () => {
+    const results = {
+      week: { start: '2026-11-23', end: '2026-11-29' },
+      previousWeek: { start: '2026-11-16', end: '2026-11-22' },
+      postDays: 90,
+      channels: [],
+    };
+    const { requests, client } = api(() => Response.json(results));
+    expect(await client.channelResults('t1', TENANT, BRAND, '2026-11-23')).toEqual(results);
+    await client.channelResults('t1', TENANT, BRAND, undefined);
+    expect(requests.map((r) => `${r.url.pathname}${r.url.search}`)).toEqual([
+      `/v1/tenants/${TENANT}/brands/${BRAND}/reports/channels?weekStart=2026-11-23`,
+      `/v1/tenants/${TENANT}/brands/${BRAND}/reports/channels`,
+    ]);
   });
 
   it('refuses a weekly summary that breaks the contract', async () => {

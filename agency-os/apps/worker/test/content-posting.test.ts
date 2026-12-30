@@ -5,16 +5,20 @@
  */
 import type { PostingOutcome, PostingRunner } from '@agency-os/content';
 import { uuidV7Generator, type TenantId } from '@agency-os/kernel';
+import { ApplicationFailure } from '@temporalio/common';
 import { Client, Connection } from '@temporalio/client';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createChannelResultsActivities } from '../src/activities/channel-results-activities.js';
 import { createContentPostingActivities } from '../src/activities/content-posting-activities.js';
 import {
   CONTENT_POSTING_SCHEDULE_ID,
   ensureContentPostingSchedule,
 } from '../src/scheduling/content-posting-schedule.js';
+import { ensureChannelResultsSchedule } from '../src/scheduling/channel-results-schedule.js';
+import { channelResultsDue } from '../src/workflows/channel-results.js';
 import { contentPostingDue } from '../src/workflows/content-posting.js';
 import { testWorkflowBundle } from './workflow-bundle.js';
 
@@ -113,6 +117,53 @@ describe('contentPostingDue workflow', () => {
       ).resolves.toBeUndefined();
     });
   }, 120_000);
+});
+
+describe('channelResultsDue workflow (ADR 0081)', () => {
+  it('adds up what each tenant came to, whatever happens to the others', async () => {
+    const [first, second, broken] = [
+      uuidV7Generator.next<'TenantId'>(),
+      uuidV7Generator.next<'TenantId'>(),
+      uuidV7Generator.next<'TenantId'>(),
+    ];
+    const taskQueue = 'channel-results-tests';
+    const worker = await Worker.create({
+      connection: native,
+      namespace: NAMESPACE,
+      taskQueue,
+      workflowBundle: await testWorkflowBundle(),
+      shutdownGraceTime: '1s',
+      shutdownForceTime: '5s',
+      activities: createChannelResultsActivities({
+        runner: {
+          collect: (tenantId) =>
+            tenantId === broken
+              ? Promise.reject(ApplicationFailure.nonRetryable('database went away'))
+              : Promise.resolve({ accounts: 2, stopped: 1, weeks: 12, posts: 40 }),
+        },
+        tenants: { withAccounts: () => Promise.resolve([first, broken, second]) },
+      }),
+    });
+    await worker.runUntil(async () => {
+      const handle = await client.workflow.start(channelResultsDue, {
+        taskQueue,
+        workflowId: 'channel-results-test',
+      });
+      expect(await handle.result()).toMatchObject({
+        tenants: 3,
+        failed: 1,
+        accounts: 4,
+        stopped: 2,
+        weeks: 24,
+        posts: 80,
+      });
+    });
+  }, 120_000);
+
+  it('gets its schedule once, and it is left alone afterwards', async () => {
+    expect(await ensureChannelResultsSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('created');
+    expect(await ensureChannelResultsSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('exists');
+  });
 });
 
 describe('ensureContentPostingSchedule', () => {

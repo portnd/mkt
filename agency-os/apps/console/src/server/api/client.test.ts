@@ -117,6 +117,14 @@ describe('createApiClient', () => {
     expect(calls[0]?.body).toEqual({ tools: ['booking'] });
   });
 
+  it("chooses the channels of a brand's report", async () => {
+    const { api, calls } = fakeApi(() => Response.json(brand));
+    expect(await api.setReportChannels(TENANT, BRAND, ['instagram'])).toEqual(brand);
+    expect(calls[0]?.method).toBe('PUT');
+    expect(calls[0]?.url.pathname).toBe(`/v1/tenants/${TENANT}/brands/${BRAND}/report-channels`);
+    expect(calls[0]?.body).toEqual({ channels: ['instagram'] });
+  });
+
   it("lists, adds and switches a brand's promotions", async () => {
     const promotion = { id: DOC, name: 'บัตรของขวัญ', state: 'running' };
     const { api, calls } = fakeApi((request) =>

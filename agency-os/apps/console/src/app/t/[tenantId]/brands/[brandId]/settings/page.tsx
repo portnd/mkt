@@ -5,6 +5,7 @@ import {
   connectHelperAction,
   disconnectHelperAction,
   setBrandToolsAction,
+  setReportChannelsAction,
   setBusinessModelAction,
 } from '../../../../../actions';
 import { brandSettingsAccess } from '../../../../../../server/brand/access';
@@ -13,6 +14,7 @@ import { load, membershipOf, requireApi } from '../../../../../../server/request
 import { BusinessModelSummary } from '../../../../../../ui/business-model-view';
 import { Card, CHIP_CLASS, Icon, ICON } from '../../../../../../ui/components';
 import { BrandToolsForm } from '../../../../../../ui/forms/brand-tools-form';
+import { ReportChannelsForm } from '../../../../../../ui/forms/report-channels-form';
 import { BusinessModelForm } from '../../../../../../ui/forms/business-model-form';
 import { ConnectHelperForm } from '../../../../../../ui/forms/helper-forms';
 import { HelperList } from '../../../../../../ui/production-helpers';
@@ -58,6 +60,17 @@ export default async function BrandSettingsPage({
           <BrandToolsForm
             action={setBrandToolsAction.bind(null, tenantId, brandId)}
             tools={brand.tools}
+          />
+        </Card>
+      ) : null}
+      {access.setBusinessModel ? (
+        <Card title="รายงานเน้นช่องทางไหน">
+          <p className="mb-4 text-sm text-muted">
+            หน้ารายงานของทีมและของลูกค้าจะแสดงเฉพาะช่องทางที่เลือก ตัวเลขของช่องทางอื่นยังเก็บไว้ครบ
+          </p>
+          <ReportChannelsForm
+            action={setReportChannelsAction.bind(null, tenantId, brandId)}
+            channels={brand.reportChannels}
           />
         </Card>
       ) : null}

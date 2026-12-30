@@ -4,6 +4,7 @@ import type { BusinessModel, ClaimPack } from '@agency-os/onboarding/contract';
 import type { OutboxEventId, OutboxEventInput } from '@agency-os/outbox';
 import type { BrandProfileVersion } from '../domain/brand-profile.js';
 import type { BrandTool } from '../domain/brand-tools.js';
+import type { ReportChannel } from '../domain/report-channels.js';
 import type { PromotionFields, PromotionId, PromotionOrigin } from '../domain/promotion.js';
 import type { ProfileExtraction, ProfileExtractionId } from '../domain/profile-extraction.js';
 import type {
@@ -29,6 +30,8 @@ export interface BrandRecord {
   readonly claimPacks: readonly ClaimPack[];
   /** Extra tools in this brand's menus (ADR 0056). */
   readonly tools: readonly BrandTool[];
+  /** Channels the brand's report is about (ADR 0081); empty = all of them. */
+  readonly reportChannels: readonly ReportChannel[];
   readonly createdAt: Date;
 }
 
@@ -123,6 +126,8 @@ export interface BrandBrainStore {
   ): Promise<void>;
   /** Stores the brand's extra tools; the brand must exist (locked). */
   updateTools(brandId: BrandId, tools: readonly BrandTool[]): Promise<void>;
+  /** Stores the channels the brand's report is about; the brand must exist (locked). */
+  updateReportChannels(brandId: BrandId, channels: readonly ReportChannel[]): Promise<void>;
   listBrands(page: IdPage): Promise<BrandRecord[]>;
 
   listPromotions(brandId: BrandId, limit: number): Promise<PromotionRecord[]>;

@@ -17,6 +17,7 @@ import type {
 import type { MediaAssetId } from '../domain/media.js';
 import type { MediaAssetStore, MediaReviewStore } from './media-ports.js';
 import type { IdeaStore, ProductionHelperStore, ProductionJobStore } from './production-ports.js';
+import type { ChannelResultsStore } from './channel-ports.js';
 import type { ChannelCredentials, PublishingStore } from './publishing-ports.js';
 import type { WorkshopFileStore } from './workshop-ports.js';
 import type { BrandModelFacts } from '@agency-os/onboarding/contract';
@@ -231,6 +232,7 @@ export interface ContentTransaction {
   readonly workshop: WorkshopFileStore;
   readonly ideas: IdeaStore;
   readonly publishing: PublishingStore;
+  readonly channels: ChannelResultsStore;
   readonly credentials: ChannelCredentials;
   readonly effects: ContentEffects;
 }

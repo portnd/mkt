@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '../../server/actions/form-state';
 import { BrandToolsForm } from './brand-tools-form';
+import { ReportChannelsForm } from './report-channels-form';
 import { TeamDecisionForm } from './team-decision-form';
 
 afterEach(cleanup);
@@ -89,5 +90,27 @@ describe('BrandToolsForm', () => {
     await user.click(screen.getByRole('button', { name: 'บันทึก' }));
     await screen.findByRole('status');
     expect(sent(action)).toEqual([['tools', 'ads']]);
+  });
+});
+
+describe('ReportChannelsForm', () => {
+  it('ticks all when none was chosen yet, and sends the ones left ticked', async () => {
+    const user = userEvent.setup();
+    const action = actionReturning(OK);
+    render(<ReportChannelsForm action={action} channels={[]} />);
+    await user.click(screen.getByRole('checkbox', { name: /^เว็บ/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^Facebook/ }));
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }));
+    await screen.findByRole('status');
+    expect(sent(action)).toEqual([['channels', 'instagram']]);
+  });
+
+  it('starts from the saved choice', () => {
+    render(<ReportChannelsForm action={actionReturning(OK)} channels={['instagram']} />);
+    const ticked = screen
+      .getAllByRole<HTMLInputElement>('checkbox')
+      .filter((box) => box.checked)
+      .map((box) => box.value);
+    expect(ticked).toEqual(['instagram']);
   });
 });

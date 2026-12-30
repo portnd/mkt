@@ -273,6 +273,8 @@ export interface ApiClientOptions {
   readonly fetch?: (request: Request) => Promise<Response>;
 }
 
+export type ReportChannel = Brand['reportChannels'][number];
+
 /** What the console uses from the API. Plain functions: safe to pass around unbound. */
 export interface ApiClient {
   readonly me: () => Promise<Me>;
@@ -284,6 +286,12 @@ export interface ApiClient {
     tenantId: string,
     brandId: string,
     tools: readonly Brand['tools'][number][],
+  ) => Promise<Brand>;
+  /** The channels the brand's report is about (ADR 0081). */
+  readonly setReportChannels: (
+    tenantId: string,
+    brandId: string,
+    channels: readonly ReportChannel[],
   ) => Promise<Brand>;
   readonly setBusinessModel: (
     tenantId: string,
@@ -697,6 +705,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/tools', {
           params: brandPath(tenantId, brandId),
           body: { tools: [...tools] },
+        }),
+      );
+    },
+    async setReportChannels(tenantId, brandId, channels): Promise<Brand> {
+      return unwrap(
+        await client.PUT('/v1/tenants/{tenantId}/brands/{brandId}/report-channels', {
+          params: brandPath(tenantId, brandId),
+          body: { channels: [...channels] },
         }),
       );
     },

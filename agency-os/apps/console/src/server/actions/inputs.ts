@@ -239,6 +239,25 @@ export function parseBrandToolsForm(form: FormData): ReturnType<typeof brandTool
   );
 }
 
+export const REPORT_CHANNELS = [
+  'web',
+  'instagram',
+  'facebook',
+] as const satisfies readonly Brand['reportChannels'][number][];
+
+const reportChannelsForm = z
+  .array(z.enum(REPORT_CHANNELS, { error: 'ช่องทางไม่ถูกต้อง' }))
+  .min(1, { error: 'เลือกอย่างน้อย 1 ช่องทาง' });
+
+/** The ticked channels (checkboxes named `channels`); a report about nothing is refused. */
+export function parseReportChannelsForm(
+  form: FormData,
+): ReturnType<typeof reportChannelsForm.safeParse> {
+  return reportChannelsForm.safeParse(
+    form.getAll('channels').map((value) => (typeof value === 'string' ? value : '')),
+  );
+}
+
 /** The business model and the ticked claim packs (checkboxes named `claimPacks`). */
 export function parseBusinessModelForm(
   form: FormData,

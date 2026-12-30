@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BRAND, ITEM, TENANT } from '../../../test/content-media-fixtures';
-import { account } from '../../../test/content-publishing-fixtures';
+import { account, channelResults } from '../../../test/content-publishing-fixtures';
 import { createApiClient } from './client';
 
 const C = `/v1/tenants/${TENANT}/brands/${BRAND}/content`;
@@ -11,8 +11,8 @@ function fakeApi(body: unknown, status = 200) {
     baseUrl: new URL('http://api.internal:8080/'),
     accessToken: 'token-123',
     fetch: async (request: Request) => {
-      const { pathname } = new URL(request.url);
-      calls.push(`${request.method} ${pathname} ${await request.text()}`.trim());
+      const { pathname, search } = new URL(request.url);
+      calls.push(`${request.method} ${pathname}${search} ${await request.text()}`.trim());
       return Response.json(body, { status });
     },
   });
@@ -25,6 +25,14 @@ describe('content publishing client', () => {
     expect((await api.channels(TENANT, BRAND)).accounts).toEqual([account()]);
     await api.item(TENANT, BRAND, ITEM);
     expect(calls).toEqual([`GET ${C}/channels`, `GET ${C}/items/${ITEM}/publishing`]);
+  });
+
+  it('reads what the accounts did', async () => {
+    const { api, calls } = fakeApi(channelResults());
+    expect(await api.results(TENANT, BRAND, undefined)).toEqual(channelResults());
+    await api.results(TENANT, BRAND, '2026-12-21');
+    const path = `GET /v1/tenants/${TENANT}/brands/${BRAND}/reports/channels`;
+    expect(calls).toEqual([path, `${path}?weekStart=2026-12-21`]);
   });
 
   it('connects with and without a chosen Page, switches and settles', async () => {
