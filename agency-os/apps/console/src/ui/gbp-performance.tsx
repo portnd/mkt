@@ -39,7 +39,7 @@ export function StaleNotice({ view }: { readonly view: PerformanceView }): React
   const updated = view.lastUpdatedAt === undefined ? '-' : formatOnDay(view.lastUpdatedAt);
   return (
     <p role="note" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
-      {`อัปเดตล่าสุด ${updated} · ยังไม่ได้รับข้อมูลของเดือนก่อน (ข้อมูลล่าสุดถึง ${formatDate(view.newestPeriodEnd)}) ดาวน์โหลดรายงาน Insights ของเดือนล่าสุดแล้วส่งให้ Claude นำเข้า`}
+      {`อัปเดตล่าสุด ${updated} · ยังไม่ได้รับข้อมูลช่วงล่าสุด (ข้อมูลล่าสุดถึง ${formatDate(view.newestPeriodEnd)}) ดาวน์โหลดรายงาน Insights ช่วงล่าสุดแล้วส่งให้ Claude นำเข้า`}
     </p>
   );
 }
