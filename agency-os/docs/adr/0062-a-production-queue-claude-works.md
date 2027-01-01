@@ -43,6 +43,12 @@ own computer, at no added cost.
    item still an idea is moved to draft in the same transaction), because review is entered only
    from a draft and the worker has no tool to start one: the first trial was blocked there.
 
+   _Amended 1 Jan 2027:_ the order for ideas also reads the whole Instagram and Facebook account
+   (`get_channel_results`, ADR 0081) and the Google profile (`list_gbp_performance`, `list_reviews`
+   themes and counts only), so a brand without a website or Meta ads, such as Faculty Nails, is
+   judged on the channels its customers use. A figure the platform did not give is "not known",
+   never 0, and an account that is not connected is named in the gaps.
+
    _Amended 20 Dec 2026 (ADR 0066):_ the helper that started Claude on an order renews its lease
    too, once a minute while Claude runs, under the same hand-out number check.
 
