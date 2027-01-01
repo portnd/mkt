@@ -203,7 +203,8 @@ describe('accounts and contacts', () => {
       target_id: second,
       metadata: { fields: ['fitReason', 'fitScore', 'status'] },
     });
-    expect(JSON.stringify(audit)).not.toContain('800');
+    // Words, not digits: a random UUID in the audit rows can contain any number.
+    expect(JSON.stringify(audit)).not.toContain('พนักงาน');
   });
 
   it('refuses a duplicate account name, unknown ids and invalid changes', async () => {
