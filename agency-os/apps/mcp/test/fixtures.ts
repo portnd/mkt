@@ -1004,6 +1004,13 @@ export const PROGRESS_REPORT = {
   declined: [],
 };
 
+export const INBOX_QUESTION = {
+  id: '01938f3e-0000-7000-8000-0000000000e9',
+  question: 'เดือนนี้อยากเน้นเล็บทรงไหน',
+  status: 'open',
+  askedAt: '2027-01-02T03:00:00.000Z',
+};
+
 export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[] }[] } {
   const calls: { method: string; args: unknown[] }[] = [];
   const record = <T>(method: string, args: unknown[], value: T) => {
@@ -1506,6 +1513,21 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       }),
     setInspirationLinkStatus: (...args) =>
       record('setInspirationLinkStatus', args, { ...INSPIRATION_LINK, status: 'unreadable' }),
+    inboxQuestions: (...args) => record('inboxQuestions', args, [INBOX_QUESTION]),
+    askInboxQuestion: (...args) => record('askInboxQuestion', args, INBOX_QUESTION),
+    withdrawInboxQuestion: (...args) =>
+      record('withdrawInboxQuestion', args, { ...INBOX_QUESTION, status: 'withdrawn' }),
+    botSendLinks: (...args) =>
+      record('botSendLinks', args, { added: 1, duplicates: 2, restored: 1, rejected: [] }),
+    botQuestions: (...args) =>
+      record('botQuestions', args, [
+        {
+          id: INBOX_QUESTION.id,
+          question: INBOX_QUESTION.question,
+          askedAt: INBOX_QUESTION.askedAt,
+        },
+      ]),
+    botAnswer: (...args) => record('botAnswer', args, undefined),
     growthScorecard: (...args) => record('growthScorecard', args, SCORECARD),
     lessons: (...args) =>
       record('lessons', args, [

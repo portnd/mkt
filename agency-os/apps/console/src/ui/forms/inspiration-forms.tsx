@@ -5,6 +5,7 @@ import type { InboxKeyState } from '../../server/actions/growth-handlers';
 import {
   DEFAULT_INBOX_KEY_LABEL,
   INBOX_KEY_LABEL_MAX,
+  INBOX_QUESTION_MAX,
   INSPIRATION_NOTE_MAX,
   INSPIRATION_TEXT_MAX,
 } from '../../server/actions/growth-inputs';
@@ -72,6 +73,9 @@ export function AddInspirationForm({
 /** Where a bot sends links: the public inbox route of the API (ADR 0077). */
 export const INBOX_URL = 'https://api.agency.how.co.th/v1/public/inspiration-inbox';
 
+/** The connector (MCP server) a client's bot such as Grok Bot is pointed at (ADR 0083). */
+export const CONNECTOR_URL = 'https://mcp.agency.how.co.th/bot';
+
 /** What to paste into a terminal, Postman or a bot's instructions; the key is only on screen now. */
 export function inboxExample(secret: string): string {
   return [
@@ -127,7 +131,23 @@ export function InboxKeyNotice({ state }: { readonly state: InboxKeyState }): Re
         />
         <CopyButton text={state.secret} label="คัดลอกกุญแจ" />
       </div>
-      <p>ตัวอย่างคำสั่งส่งลิงก์ (ใช้ใน Postman, curl หรือสั่งให้บอตทำตาม):</p>
+      <div className="space-y-2">
+        <p className="font-semibold">ต่อกับ Grok Bot (ทำครั้งเดียว ในแอปบนคอมพิวเตอร์)</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>เปิด Connect apps แล้วเลือก Add a custom connector</li>
+          <li>ช่อง Name ใส่ Agency OS และช่อง Type เลือก Remote HTTPS</li>
+          <li>
+            ช่อง Server URL ใส่ <span className="font-mono break-all">{CONNECTOR_URL}</span>
+          </li>
+          <li>ช่อง HTTP headers ใส่ชื่อ Authorization และวางค่าที่คัดลอกจากปุ่มด้านล่าง</li>
+          <li>กด Add plugin</li>
+        </ol>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton text={CONNECTOR_URL} label="คัดลอก Server URL" />
+          <CopyButton text={`Bearer ${state.secret}`} label="คัดลอกค่า Authorization" />
+        </div>
+      </div>
+      <p>ถ้าใช้บอตอื่นหรือ Postman ใช้คำสั่งนี้ส่งลิงก์ได้:</p>
       <pre className="overflow-x-auto rounded-md border border-line bg-paper p-3 font-mono text-xs text-ink">
         {example}
       </pre>
@@ -166,10 +186,60 @@ export function CreateInboxKeyForm({
           {...describedBy('inbox-key-label', error)}
         />
       </Field>
+      <label className="flex min-h-11 items-start gap-3 py-2 text-sm">
+        <input
+          type="checkbox"
+          name="answersQuestions"
+          className="mt-0.5 size-5 accent-accent"
+          aria-describedby="inbox-key-questions-hint"
+        />
+        <span>
+          <span className="block font-medium text-ink">ให้บอตรับคำถามและส่งคำตอบได้ด้วย</span>
+          <span id="inbox-key-questions-hint" className="block text-muted">
+            ถ้าไม่เลือก บอตส่งลิงก์ได้อย่างเดียว เปลี่ยนทีหลังไม่ได้ ต้องสร้างกุญแจใหม่
+          </span>
+        </span>
+      </label>
       <InboxKeyNotice state={state} />
       <Button type="submit" disabled={pending}>
         {pending ? 'กำลังสร้าง…' : 'สร้างกุญแจ'}
       </Button>
+    </form>
+  );
+}
+
+/** Leaves one question for the client's bot; nothing is sent until a bot comes for it (ADR 0083). */
+export function AskBotForm({ action }: { readonly action: FormAction<FormState> }): ReactNode {
+  const { state, pending, formRef, onSubmit } = useActionForm(action);
+  const error = fieldError(state, 'question');
+  return (
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      className="space-y-3"
+      aria-label="ฝากคำถามให้บอต"
+      noValidate
+    >
+      <Field
+        id="inbox-question"
+        label="คำถาม"
+        hint="ถามทีละเรื่อง ไม่ใส่เบอร์โทร อีเมล หรือเรื่องภายใน เพราะบอตเป็นของบริษัทอื่น"
+        error={error}
+      >
+        <input
+          id="inbox-question"
+          name="question"
+          type="text"
+          maxLength={INBOX_QUESTION_MAX}
+          placeholder="เช่น เดือนนี้อยากเน้นเล็บทรงไหน"
+          className={INPUT_CLASS}
+          {...describedBy('inbox-question', error)}
+        />
+      </Field>
+      <Button type="submit" disabled={pending}>
+        {pending ? 'กำลังฝาก…' : 'ฝากคำถาม'}
+      </Button>
+      <FormNotice state={state} />
     </form>
   );
 }

@@ -518,6 +518,7 @@ describe('structural guarantees (every table)', () => {
       'feedback.gap_documents',
       'feedback.gap_topics',
       'feedback.questions',
+      'growth.inbox_questions',
       'growth.inspiration_keys',
       'growth.inspiration_links',
       'growth.lessons',
@@ -1284,6 +1285,11 @@ describe('behavioural guarantees', () => {
           ],
         );
         await client.query(
+          `INSERT INTO growth.inbox_questions (id, tenant_id, brand_id, question, asked_by_type, asked_by_id, asked_at)
+           VALUES ($1, $2, $3, 'ชอบทรงไหน', 'system', 'seed', now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
+        await client.query(
           `INSERT INTO growth.inspiration_links (id, tenant_id, brand_id, url, url_key, host, platform, added_via, added_by_type, added_by_id)
            VALUES ($1, $2, $3, 'https://www.instagram.com/p/AAA/', 'instagram.com/p/aaa', 'www.instagram.com', 'instagram', 'page', 'system', 'seed')`,
           [uuidV7Generator.next(), tenant.tenantId, brandId],
@@ -1427,6 +1433,7 @@ describe('behavioural guarantees', () => {
     'feedback.gap_documents',
     'feedback.gap_topics',
     'feedback.questions',
+    'growth.inbox_questions',
     'growth.inspiration_keys',
     'growth.inspiration_links',
     'growth.lessons',
@@ -1712,6 +1719,10 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM growth.trend_signals'],
     ['DELETE FROM growth.inspiration_links'],
     ['DELETE FROM growth.inspiration_keys'],
+    // What a key may do is fixed when it is made; a question's words and its history stay (0096).
+    ['UPDATE growth.inspiration_keys SET answers_questions = true'],
+    ['DELETE FROM growth.inbox_questions'],
+    ["UPDATE growth.inbox_questions SET question = 'x'"],
     ['DELETE FROM growth.trend_observations'],
     ['DELETE FROM growth.lessons'],
     ['DELETE FROM growth.settings'],

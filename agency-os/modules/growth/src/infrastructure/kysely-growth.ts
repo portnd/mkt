@@ -8,6 +8,7 @@ import { appendAuditEvent } from '@agency-os/audit';
 import {
   withAccessScope,
   type Database,
+  type GrowthInboxQuestions,
   type GrowthInspirationKeys,
   type GrowthInspirationLinks,
   type GrowthLessons,
@@ -20,6 +21,7 @@ import { sql, type Selectable } from 'kysely';
 import type {
   GrowthTransaction,
   GrowthUnitOfWork,
+  InboxQuestionStore,
   InspirationKeyLookup,
   InspirationKeyStore,
   InspirationStore,
@@ -30,6 +32,12 @@ import type {
   TrendSignalStore,
 } from '../application/ports.js';
 import type { InspirationKey, InspirationKeyId } from '../domain/inbox-key.js';
+import {
+  INBOX_QUESTION_STATUSES,
+  MAX_OPEN_QUESTIONS,
+  type InboxQuestion,
+  type InboxQuestionId,
+} from '../domain/inbox-question.js';
 import {
   INSPIRATION_PLATFORMS,
   INSPIRATION_SOURCES,
@@ -816,6 +824,7 @@ const keyColumns = [
   'tenant_id',
   'brand_id',
   'label',
+  'answers_questions',
   'created_by',
   'created_at',
   'last_used_at',
@@ -830,6 +839,7 @@ function toInspirationKey(
     tenantId: row.tenant_id as TenantId,
     brandId: row.brand_id as BrandId,
     label: row.label,
+    answersQuestions: row.answers_questions,
     createdBy: row.created_by,
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
@@ -853,6 +863,7 @@ function inspirationKeyStore(trx: ScopedTransaction, tenantId: TenantId): Inspir
           tenant_id: tenantId,
           brand_id: key.brandId,
           label: key.label,
+          answers_questions: key.answersQuestions,
           token_sha256: Buffer.from(tokenSha256, 'hex'),
           created_by: key.createdBy,
           created_at: key.createdAt,
@@ -904,6 +915,120 @@ function inspirationKeyStore(trx: ScopedTransaction, tenantId: TenantId): Inspir
   };
 }
 
+const questionColumns = [
+  'id',
+  'tenant_id',
+  'brand_id',
+  'question',
+  'status',
+  'asked_by_type',
+  'asked_by_id',
+  'asked_at',
+  'fetched_at',
+  'answer',
+  'answered_at',
+  'answered_key_id',
+] as const;
+
+function toInboxQuestion(
+  row: Pick<Selectable<GrowthInboxQuestions>, (typeof questionColumns)[number]>,
+): InboxQuestion {
+  return {
+    id: row.id as InboxQuestionId,
+    tenantId: row.tenant_id as TenantId,
+    brandId: row.brand_id as BrandId,
+    question: row.question,
+    status: narrow(INBOX_QUESTION_STATUSES, row.status, 'inbox question status'),
+    askedBy: actor(row.asked_by_type, row.asked_by_id),
+    askedAt: row.asked_at,
+    fetchedAt: row.fetched_at,
+    answer: row.answer,
+    answeredAt: row.answered_at,
+    answeredKeyId: row.answered_key_id as InspirationKeyId | null,
+  };
+}
+
+function inboxQuestionStore(trx: ScopedTransaction, tenantId: TenantId): InboxQuestionStore {
+  const scoped = (brandId: BrandId) =>
+    trx
+      .selectFrom('growth.inbox_questions')
+      .select(questionColumns)
+      .where('tenant_id', '=', tenantId)
+      .where('brand_id', '=', brandId);
+  return {
+    async insert(question) {
+      await trx
+        .insertInto('growth.inbox_questions')
+        .values({
+          id: question.id,
+          tenant_id: tenantId,
+          brand_id: question.brandId,
+          question: question.question,
+          status: question.status,
+          asked_by_type: question.askedBy.type,
+          asked_by_id: question.askedBy.id,
+          asked_at: question.askedAt,
+        })
+        .execute();
+    },
+    async findForUpdate(brandId, id) {
+      const row = await scoped(brandId).where('id', '=', id).forUpdate().executeTakeFirst();
+      return row === undefined ? undefined : toInboxQuestion(row);
+    },
+    async list(brandId, limit) {
+      const rows = await scoped(brandId)
+        .orderBy('asked_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map(toInboxQuestion);
+    },
+    async countOpen(brandId) {
+      const row = await trx
+        .selectFrom('growth.inbox_questions')
+        .select(sql<number>`count(*)::int`.as('open'))
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('status', '=', 'open')
+        .executeTakeFirstOrThrow();
+      return row.open;
+    },
+    async fetchOpen(brandId, at) {
+      await trx
+        .updateTable('growth.inbox_questions')
+        .set({ fetched_at: at })
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', brandId)
+        .where('status', '=', 'open')
+        .where('fetched_at', 'is', null)
+        .execute();
+      const rows = await scoped(brandId)
+        .where('status', '=', 'open')
+        .orderBy('asked_at')
+        .orderBy('id')
+        .limit(MAX_OPEN_QUESTIONS)
+        .execute();
+      return rows.map(toInboxQuestion);
+    },
+    async close(question) {
+      await trx
+        .updateTable('growth.inbox_questions')
+        .set({
+          status: question.status,
+          fetched_at: question.fetchedAt,
+          answer: question.answer,
+          answered_at: question.answeredAt,
+          answered_key_id: question.answeredKeyId,
+        })
+        .where('tenant_id', '=', tenantId)
+        .where('brand_id', '=', question.brandId)
+        .where('id', '=', question.id)
+        .where('status', '=', 'open')
+        .executeTakeFirstOrThrow();
+    },
+  };
+}
+
 /**
  * Finds a key outside any tenant: the transaction presents the key's hash and RLS
  * (inspiration_keys_token_lookup, 0088) shows exactly that row, nothing else.
@@ -917,7 +1042,7 @@ export function createKyselyInspirationKeyLookup(db: Database): InspirationKeyLo
         );
         const row = await trx
           .selectFrom('growth.inspiration_keys')
-          .select(['id', 'tenant_id', 'brand_id', 'revoked_at'])
+          .select(['id', 'tenant_id', 'brand_id', 'revoked_at', 'answers_questions'])
           .where('token_sha256', '=', Buffer.from(tokenSha256, 'hex'))
           .executeTakeFirst();
         return row === undefined
@@ -927,6 +1052,7 @@ export function createKyselyInspirationKeyLookup(db: Database): InspirationKeyLo
               tenantId: row.tenant_id as TenantId,
               brandId: row.brand_id as BrandId,
               revoked: row.revoked_at !== null,
+              answersQuestions: row.answers_questions,
             };
       }),
   };
@@ -945,6 +1071,7 @@ export function createKyselyGrowthUnitOfWork(deps: {
           signals: signalStore(trx, scope.tenantId, deps.ids),
           inspiration: inspirationStore(trx, scope.tenantId),
           inspirationKeys: inspirationKeyStore(trx, scope.tenantId),
+          inboxQuestions: inboxQuestionStore(trx, scope.tenantId),
           lessons: lessonStore(trx, scope.tenantId),
           settings: settingsStore(trx, scope.tenantId),
           gate: lessonGate(trx, scope, deps.ids, deps.clock),

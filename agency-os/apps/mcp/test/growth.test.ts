@@ -303,6 +303,40 @@ describe('growth over MCP', () => {
     await client.close();
   });
 
+  it('leaves, lists and takes back questions for the client’s bot', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+    const questionId = '01938f3e-0000-7000-8000-0000000000e9';
+    const asked = await client.callTool({
+      name: 'ask_client_bot',
+      arguments: { ...brand, question: 'ชอบทรงไหน' },
+    });
+    expect(asked.structuredContent).toMatchObject({ id: questionId, status: 'open' });
+    const listed = await client.callTool({
+      name: 'list_client_bot_questions',
+      arguments: { ...brand },
+    });
+    expect(listed.structuredContent).toMatchObject({ questions: [{ id: questionId }] });
+    const back = await client.callTool({
+      name: 'withdraw_client_bot_question',
+      arguments: { ...brand, questionId },
+    });
+    expect(back.structuredContent).toMatchObject({ status: 'withdrawn' });
+    expect(api.calls.map((call) => [call.method, ...call.args])).toEqual([
+      ['askInboxQuestion', token, TENANT, BRAND, 'ชอบทรงไหน'],
+      ['inboxQuestions', token, TENANT, BRAND, 50],
+      ['withdrawInboxQuestion', token, TENANT, BRAND, questionId],
+    ]);
+    api.calls.length = 0;
+    const blank = await client.callTool({
+      name: 'ask_client_bot',
+      arguments: { ...brand, question: '  ' },
+    });
+    expect(blank.isError).toBe(true);
+    expect(api.calls).toEqual([]);
+    await client.close();
+  });
+
   it('refuses inspiration input before the API is called', async () => {
     const api = fakeApi();
     const { client } = await connect(api);

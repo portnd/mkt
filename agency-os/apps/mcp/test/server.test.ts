@@ -114,6 +114,7 @@ describe('MCP server over HTTP', () => {
       'add_inspiration_links',
       'add_promotion',
       'add_workshop_file',
+      'ask_client_bot',
       'assign_gap_topic',
       'capture_baseline',
       'capture_geo_baseline',
@@ -169,6 +170,7 @@ describe('MCP server over HTTP', () => {
       'list_brand_documents',
       'list_brand_profiles',
       'list_brands',
+      'list_client_bot_questions',
       'list_content',
       'list_content_media',
       'list_data_connections',
@@ -240,6 +242,7 @@ describe('MCP server over HTTP', () => {
       'update_content_draft',
       'update_gbp_location',
       'update_promotion',
+      'withdraw_client_bot_question',
     ]);
     // Approving and marking published stay in the Ops Console, with a person (ADR 0037).
     const names = tools.map((tool) => tool.name);
@@ -255,6 +258,8 @@ describe('MCP server over HTTP', () => {
       ),
     ).toEqual([]);
     const writers = [
+      'ask_client_bot',
+      'withdraw_client_bot_question',
       'add_inspiration_links',
       'record_inspiration_learning',
       'set_inspiration_link_status',

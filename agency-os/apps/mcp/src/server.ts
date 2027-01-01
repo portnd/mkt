@@ -1,8 +1,14 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+} from 'fastify';
 import type { AgencyApi } from './api.js';
+import { BOT_INSTRUCTIONS, botKey, registerBotTools } from './bot-tools.js';
 import { bearerChallenge, type VerifyResult } from './auth.js';
 import { registerPrompts } from './prompts.js';
 import { registerTools } from './tools.js';
@@ -23,8 +29,28 @@ export interface McpServerDependencies {
 }
 
 export const MCP_PATH = '/mcp';
+/** The connector for a client's own bot (ADR 0083): a key instead of a sign-in, three tools. */
+export const BOT_PATH = '/bot';
 const DEFAULT_RATE_LIMIT = { max: 120, timeWindowMs: 60_000 } as const;
 const METADATA_PATH = '/.well-known/oauth-protected-resource';
+
+/** Answers one request with its own protocol server (stateless: no session, JSON replies). */
+async function answer(
+  server: McpServer,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<FastifyReply> {
+  // No sessionIdGenerator: stateless mode. JSON responses: every tool answers in one reply.
+  const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
+  reply.hijack();
+  reply.raw.on('close', () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport);
+  await transport.handleRequest(request.raw, reply.raw, request.body);
+  return reply;
+}
 
 /**
  * The MCP endpoint (ADR 0029): Streamable HTTP, stateless (a fresh protocol server per request,
@@ -86,25 +112,35 @@ export async function buildMcpServer(deps: McpServerDependencies): Promise<Fasti
     const server = new McpServer({ name: 'agency-os', version: deps.version });
     registerTools(server, deps.api, verified.caller.token);
     registerPrompts(server);
-    // No sessionIdGenerator: stateless mode. JSON responses: every tool answers in one reply.
-    const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
-    reply.hijack();
-    reply.raw.on('close', () => {
-      void transport.close();
-      void server.close();
-    });
-    await server.connect(transport);
-    await transport.handleRequest(request.raw, reply.raw, request.body);
-    return reply;
+    return answer(server, request, reply);
+  });
+
+  app.post(BOT_PATH, async (request, reply) => {
+    const key = botKey(request.headers.authorization);
+    if (key === undefined) {
+      // No resource metadata here: a bot signs in with its key, never through the login page.
+      return reply
+        .code(401)
+        .header('www-authenticate', 'Bearer error="invalid_token"')
+        .send({ error: 'invalid_token', error_description: 'An Agency OS bot key is required' });
+    }
+    const server = new McpServer(
+      { name: 'agency-os-bot', version: deps.version },
+      { instructions: BOT_INSTRUCTIONS },
+    );
+    registerBotTools(server, deps.api, { key, clientIp: request.ip });
+    return answer(server, request, reply);
   });
 
   // Stateless: no server-sent event stream to open and no session to end.
-  app.route({
-    method: ['GET', 'DELETE'],
-    url: MCP_PATH,
-    handler: (_request, reply) =>
-      reply.code(405).header('allow', 'POST').send({ error: 'method_not_allowed' }),
-  });
+  for (const url of [MCP_PATH, BOT_PATH]) {
+    app.route({
+      method: ['GET', 'DELETE'],
+      url,
+      handler: (_request, reply) =>
+        reply.code(405).header('allow', 'POST').send({ error: 'method_not_allowed' }),
+    });
+  }
 
   return app;
 }

@@ -1268,6 +1268,165 @@ https://www.instagram.com/p/W3/`,
     });
   });
 
+  describe('questions for the client’s bot (ADR 0083)', () => {
+    const GAM = ids.next<'UserId'>();
+    const gam = { type: 'user' as const, id: GAM };
+    const PERSON = gam;
+    const keyFor = async (ref: Ref, answersQuestions = true) => {
+      await admin(
+        `INSERT INTO core.users (id, idp_subject, email, display_name) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO NOTHING`,
+        [GAM, `idp|${GAM}`, `${GAM}@example.com`, 'Gam'],
+      );
+      return value(await service.createInspirationKey(ref, 'Grok', gam, { answersQuestions }));
+    };
+    const ask = async (ref: Ref, question = 'ชอบทรงไหน') =>
+      value(await service.askInboxQuestion(ref, question, PERSON));
+
+    it('carries a question to the bot of its own brand and one answer back', async () => {
+      const mine = await brand(null);
+      const other = await brand(null);
+      const { key, secret } = await keyFor(mine);
+      expect(key.answersQuestions).toBe(true);
+      const first = await ask(mine, '  ชอบทรง\nไหน ');
+      expect(first).toMatchObject({ question: 'ชอบทรง ไหน', status: 'open', fetchedAt: null });
+      clock.advance(60_000);
+      const second = await ask(mine, 'สีไหน');
+      await ask(other, 'ของแบรนด์อื่น');
+
+      const readAt = clock.now();
+      const got = value(await service.questionsForKey(secret));
+      expect(got.map((row) => [row.id, row.fetchedAt])).toEqual([
+        [first.id, readAt],
+        [second.id, readAt],
+      ]);
+      clock.advance(60_000);
+      // Reading again keeps when it was first read.
+      expect(value(await service.questionsForKey(secret))[0]?.fetchedAt).toEqual(readAt);
+
+      const answered = value(await service.answerFromKey(secret, first.id, 'ทรงอัลมอนด์'));
+      expect(answered).toMatchObject({
+        status: 'answered',
+        answer: 'ทรงอัลมอนด์',
+        answeredKeyId: key.id,
+        answeredAt: clock.now(),
+      });
+      expect(value(await service.answerFromKey(secret, first.id, 'ทรงอัลมอนด์')).id).toBe(first.id);
+      expect(await service.answerFromKey(secret, first.id, 'เปลี่ยนใจ')).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'already_answered' } },
+      });
+      expect(await service.withdrawInboxQuestion(mine, first.id, PERSON)).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'already_answered' } },
+      });
+      expect(value(await service.questionsForKey(secret)).map((row) => row.id)).toEqual([
+        second.id,
+      ]);
+      expect(
+        value(await service.listInboxQuestions(mine, 10)).map((row) => [row.id, row.status]),
+      ).toEqual([
+        [second.id, 'open'],
+        [first.id, 'answered'],
+      ]);
+      const audit = await admin<{ action: string; actor: unknown }>(
+        `SELECT action, metadata FROM core.audit_events
+          WHERE tenant_id = $1 AND action LIKE 'growth.inbox_question_%' ORDER BY seq`,
+        [mine.tenantId],
+      );
+      expect(audit.map((event) => event.action)).toEqual([
+        'growth.inbox_question_asked',
+        'growth.inbox_question_asked',
+        'growth.inbox_question_answered',
+      ]);
+      expect(JSON.stringify(audit)).not.toContain('ทรง');
+    });
+
+    it('gives a key that only adds links, or no longer works, nothing', async () => {
+      const ref = await brand(null);
+      const question = await ask(ref);
+      const { key, secret } = await keyFor(ref);
+      const plain = value(await service.createInspirationKey(ref, 'links', gam));
+      expect(plain.key.answersQuestions).toBe(false);
+      for (const refused of [
+        await service.questionsForKey(plain.secret),
+        await service.answerFromKey(plain.secret, question.id, 'x'),
+      ]) {
+        expect(refused).toMatchObject({
+          ok: false,
+          error: { code: 'FORBIDDEN', details: { reason: 'key_sends_only' } },
+        });
+      }
+      value(await service.revokeInspirationKey(ref, key.id, gam));
+      for (const refused of [
+        await service.questionsForKey(secret),
+        await service.answerFromKey(secret, question.id, 'x'),
+        await service.questionsForKey('nope'),
+      ]) {
+        expect(refused).toMatchObject({ ok: false, error: { code: 'UNAUTHENTICATED' } });
+      }
+      expect(value(await service.listInboxQuestions(ref, 10))[0]).toMatchObject({
+        status: 'open',
+        fetchedAt: null,
+      });
+    });
+
+    it('never reaches another brand’s or tenant’s question', async () => {
+      const mine = await brand(null);
+      const theirs = await brand(null);
+      const { secret } = await keyFor(mine);
+      const question = await ask(theirs);
+      const missing = { ok: false, error: { code: 'NOT_FOUND' } };
+      expect(await service.answerFromKey(secret, question.id, 'x')).toMatchObject(missing);
+      expect(await service.withdrawInboxQuestion(mine, question.id, PERSON)).toMatchObject(missing);
+      expect(value(await service.listInboxQuestions(mine, 10))).toEqual([]);
+      const stranger = { ...mine, brandId: ids.next<'BrandId'>() };
+      expect(await service.askInboxQuestion(stranger, 'x', PERSON)).toMatchObject(missing);
+      expect(await service.listInboxQuestions(stranger, 10)).toMatchObject(missing);
+    });
+
+    it('refuses personal data both ways, blank words, and a twenty-first open question', async () => {
+      const ref = await brand(null);
+      const { secret } = await keyFor(ref);
+      const leak = { ok: false, error: { details: { reason: 'personal_data' } } };
+      expect(await service.askInboxQuestion(ref, 'โทร 0812345678 ไหม', PERSON)).toMatchObject(leak);
+      expect(await service.askInboxQuestion(ref, '  ', PERSON)).toMatchObject({
+        ok: false,
+        error: { code: 'VALIDATION_FAILED' },
+      });
+      const question = await ask(ref);
+      expect(await service.answerFromKey(secret, question.id, 'a@b.com')).toMatchObject(leak);
+      for (let index = 1; index < 20; index += 1) await ask(ref, `ข้อ ${String(index)}`);
+      expect(await service.askInboxQuestion(ref, 'อีกข้อ', PERSON)).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'too_many_questions' } },
+      });
+      // Taking one back makes room, twice is once, and the bot can no longer answer it.
+      expect(value(await service.withdrawInboxQuestion(ref, question.id, PERSON)).status).toBe(
+        'withdrawn',
+      );
+      value(await service.withdrawInboxQuestion(ref, question.id, PERSON));
+      expect(await service.answerFromKey(secret, question.id, 'ช้าไป')).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'question_withdrawn' } },
+      });
+      await ask(ref, 'อีกข้อ');
+    });
+
+    it('takes one answer when two arrive at once, and the schema keeps the invariants', async () => {
+      const ref = await brand(null);
+      const { secret } = await keyFor(ref);
+      const question = await ask(ref);
+      const both = await Promise.all(
+        ['ก', 'ข'].map((answer) => service.answerFromKey(secret, question.id, answer)),
+      );
+      expect(both.filter((done) => done.ok)).toHaveLength(1);
+      await expect(
+        admin("UPDATE growth.inbox_questions SET status = 'open' WHERE id = $1", [question.id]),
+      ).rejects.toThrow('inbox_questions_answer_complete');
+    });
+  });
+
   describe('the inspiration inbox keys (ADR 0077)', () => {
     const GAM = ids.next<'UserId'>();
     const gam = { type: 'user' as const, id: GAM };
@@ -1415,6 +1574,7 @@ https://www.instagram.com/p/W3/`,
         tenantId: mine.tenantId,
         brandId: mine.brandId,
         revoked: false,
+        answersQuestions: false,
       });
       expect(await lookup.find('0'.repeat(64))).toBeUndefined();
       // Another tenant's scope sees no keys of this one.

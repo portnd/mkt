@@ -3,20 +3,24 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
   addInspirationAction,
+  askInboxQuestionAction,
   createInboxKeyAction,
   requestInspirationReadingAction,
   revokeInboxKeyAction,
   setInspirationStatusAction,
+  withdrawInboxQuestionAction,
 } from '../../../../../actions';
 import { load, membershipOf, requireApi } from '../../../../../../server/request';
 import { Card, GO_CLASS, Icon, ICON } from '../../../../../../ui/components';
 import { ActionButton } from '../../../../../../ui/forms/action-button';
 import {
   AddInspirationForm,
+  AskBotForm,
   CreateInboxKeyForm,
 } from '../../../../../../ui/forms/inspiration-forms';
 import {
   InboxKeyList,
+  InboxQuestionList,
   InspirationBoard,
   mayAskToRead,
   readingLine,
@@ -44,16 +48,18 @@ export default async function InspirationPage({
   const keys = membership.permissions.includes('growth.inbox.manage')
     ? await load(here, () => api.growth.listInspirationKeys(tenantId, brandId))
     : null;
-  const [links, reading, presence] = await load(here, () =>
+  const [links, reading, questions, presence] = await load(here, () =>
     Promise.all([
       api.growth.listInspiration(tenantId, brandId),
       api.growth.inspirationReading(tenantId, brandId),
+      api.growth.listInboxQuestions(tenantId, brandId),
       // Whether a computer with Claude is on is the team's to know.
       membership.permissions.includes('content.draft.read')
         ? api.contentProduction.presence(tenantId)
         : undefined,
     ]),
   );
+  const mayWrite = membership.permissions.includes('growth.write');
   const waiting = links.filter((link) => link.status === 'new').length;
   const line = readingLine(reading, waiting);
   const held =
@@ -80,7 +86,7 @@ export default async function InspirationPage({
         {line === undefined ? null : (
           <div className="mb-4 flex flex-wrap items-center gap-3" role="status">
             <p className="text-sm">{held ?? line}</p>
-            {mayAskToRead(reading, waiting) && membership.permissions.includes('growth.write') ? (
+            {mayAskToRead(reading, waiting) && mayWrite ? (
               <ActionButton
                 action={requestInspirationReadingAction.bind(null, tenantId, brandId)}
                 label="ให้ Claude เรียนรู้ตอนนี้"
@@ -108,12 +114,38 @@ export default async function InspirationPage({
           }
         />
       </Card>
-      {keys === null ? null : (
-        <Card title="กุญแจสำหรับบอต (ส่งลิงก์เข้าระบบเอง)">
+      {questions.length === 0 && !mayWrite ? null : (
+        <Card title="ถามลูกค้าผ่านบอตของเขา">
           <div className="space-y-4">
             <p className="max-w-3xl text-sm text-muted">
-              ถ้าบอตของคุณ (เช่น Grok Bot) ส่งคำขอออกเว็บได้ ให้มันส่งลิงก์เข้ามาที่นี่เองได้ด้วยกุญแจนี้
-              กุญแจทำได้อย่างเดียวคือเพิ่มลิงก์เข้าคลังของแบรนด์นี้ อ่านข้อมูลหรืออนุมัติอะไรไม่ได้ เพิกถอนได้ทุกเมื่อ
+              ฝากคำถามไว้ที่นี่ บอตของลูกค้า (เช่น Grok Bot) จะมารับไปถามแล้วส่งคำตอบกลับ
+              ต้องมีกุญแจที่เปิดให้รับคำถามก่อน
+            </p>
+            {mayWrite ? (
+              <AskBotForm action={askInboxQuestionAction.bind(null, tenantId, brandId)} />
+            ) : null}
+            <InboxQuestionList
+              questions={questions}
+              withdraw={(question) =>
+                mayWrite ? (
+                  <ActionButton
+                    action={withdrawInboxQuestionAction.bind(null, tenantId, brandId, question.id)}
+                    label="ถอนคำถาม"
+                    pendingLabel="กำลังถอน…"
+                    variant="secondary"
+                  />
+                ) : null
+              }
+            />
+          </div>
+        </Card>
+      )}
+      {keys === null ? null : (
+        <Card title="กุญแจสำหรับบอต">
+          <div className="space-y-4">
+            <p className="max-w-3xl text-sm text-muted">
+              ใช้ต่อบอตของคุณ (เช่น Grok Bot) เข้ากับแบรนด์นี้ บอตส่งลิงก์เข้ามาได้
+              และรับคำถามไปถามแล้วตอบกลับได้ถ้าเลือกไว้ตอนสร้าง อ่านข้อมูลอื่นหรืออนุมัติอะไรไม่ได้ เพิกถอนได้ทุกเมื่อ
               และเห็นตัวกุญแจได้ครั้งเดียวตอนสร้าง
             </p>
             <InboxKeyList

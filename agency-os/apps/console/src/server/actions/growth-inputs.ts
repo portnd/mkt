@@ -110,7 +110,24 @@ export const inspirationStatus = z.enum(INSPIRATION_SET_STATUSES);
 export const INBOX_KEY_LABEL_MAX = 60;
 export const DEFAULT_INBOX_KEY_LABEL = 'Grok Bot';
 
+/** A question left for the client's bot (ADR 0083), as the API checks it. */
+export const INBOX_QUESTION_MAX = 500;
+const inboxQuestionForm = z.object({
+  question: z
+    .string()
+    .trim()
+    .min(1, 'พิมพ์คำถามก่อน')
+    .max(INBOX_QUESTION_MAX, `คำถามยาวได้ไม่เกิน ${String(INBOX_QUESTION_MAX)} ตัวอักษร`),
+});
+
+export function parseInboxQuestionForm(
+  form: FormData,
+): ReturnType<typeof inboxQuestionForm.safeParse> {
+  return inboxQuestionForm.safeParse({ question: field(form, 'question') });
+}
+
 const inboxKeyForm = z.object({
+  answersQuestions: z.boolean(),
   label: z
     .string()
     .trim()
@@ -119,5 +136,8 @@ const inboxKeyForm = z.object({
 });
 
 export function parseInboxKeyForm(form: FormData): ReturnType<typeof inboxKeyForm.safeParse> {
-  return inboxKeyForm.safeParse({ label: field(form, 'label') });
+  return inboxKeyForm.safeParse({
+    label: field(form, 'label'),
+    answersQuestions: form.get('answersQuestions') === 'on',
+  });
 }

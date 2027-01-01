@@ -6,6 +6,7 @@ import {
   BRAND_ID,
   INBOX_KEY,
   KEY_1,
+  QUESTION_1,
   LINK_1,
   createTestApi,
   nextTestsDto,
@@ -160,6 +161,26 @@ const ROUTES: readonly RouteCase[] = [
     status: 204,
   },
   {
+    name: 'list questions for the bot',
+    method: 'GET',
+    url: `${BASE}/inspiration/questions`,
+    permission: 'growth.read',
+  },
+  {
+    name: 'ask the bot',
+    method: 'POST',
+    url: `${BASE}/inspiration/questions`,
+    permission: 'growth.write',
+    payload: { question: 'เดือนนี้อยากเน้นเล็บทรงไหน' },
+    status: 201,
+  },
+  {
+    name: 'take a question back',
+    method: 'POST',
+    url: `${BASE}/inspiration/questions/${QUESTION_1}/withdraw`,
+    permission: 'growth.write',
+  },
+  {
     name: 'learn inspiration',
     method: 'POST',
     url: `${BASE}/inspiration/${LINK_1}/learned`,
@@ -300,6 +321,103 @@ describe('growth routes', () => {
       expect(statuses.filter((status) => status === 200)).toHaveLength(30);
       expect(statuses.slice(30)).toEqual([429, 429]);
       expect((await from('203.0.113.10')).statusCode).toBe(200);
+    });
+  });
+
+  describe('questions for the client’s bot (ADR 0083)', () => {
+    const QUESTIONS = '/v1/public/inspiration-inbox/questions';
+    const bot = (method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) =>
+      api.app.inject({
+        method,
+        url,
+        headers: { authorization: `Bearer ${INBOX_KEY}` },
+        ...(payload !== undefined && { payload }),
+      });
+
+    it('makes a key that only adds links unless asked for more', async () => {
+      for (const extra of [{}, { answersQuestions: true }]) {
+        await send({
+          method: 'POST',
+          url: `${BASE}/inspiration/keys`,
+          payload: { label: 'Grok', ...extra },
+        });
+      }
+      expect(api.growthPort.calls.map((call) => call.args[2])).toEqual([
+        { label: 'Grok', answersQuestions: false },
+        { label: 'Grok', answersQuestions: true },
+      ]);
+    });
+
+    it('shows a bot the words of the open questions and nothing about who asked', async () => {
+      const response = await bot('GET', QUESTIONS);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        questions: [
+          {
+            id: QUESTION_1,
+            question: 'เดือนนี้อยากเน้นเล็บทรงไหน',
+            askedAt: '2027-01-02T03:00:00.000Z',
+          },
+        ],
+      });
+      expect(api.growthPort.calls).toEqual([{ method: 'questionsForKey', args: [INBOX_KEY] }]);
+    });
+
+    it('takes one answer', async () => {
+      const response = await bot('POST', `${QUESTIONS}/${QUESTION_1}/answer`, {
+        answer: 'ทรงอัลมอนด์',
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ answered: true });
+      expect(api.growthPort.calls).toEqual([
+        { method: 'answerFromKey', args: [INBOX_KEY, QUESTION_1, 'ทรงอัลมอนด์'] },
+      ]);
+    });
+
+    it('passes on why a key or an answer was refused', async () => {
+      api.growthPort.next = err(
+        new AppError('FORBIDDEN', 'x', { details: { reason: 'key_sends_only' } }),
+      );
+      expect((await bot('GET', QUESTIONS)).statusCode).toBe(403);
+      api.growthPort.next = err(new AppError('UNAUTHENTICATED', 'Unknown inspiration key'));
+      expect((await bot('GET', QUESTIONS)).statusCode).toBe(401);
+      api.growthPort.next = err(
+        new AppError('CONFLICT', 'x', { details: { reason: 'already_answered' } }),
+      );
+      const twice = await bot('POST', `${QUESTIONS}/${QUESTION_1}/answer`, { answer: 'อื่น' });
+      expect(twice.statusCode).toBe(409);
+      expect(twice.json()).toMatchObject({ details: { reason: 'already_answered' } });
+    });
+
+    it('refuses a bad id, an empty or long answer and extra fields before the module', async () => {
+      const answer = `${QUESTIONS}/${QUESTION_1}/answer`;
+      for (const [url, payload] of [
+        [`${QUESTIONS}/nope/answer`, { answer: 'x' }],
+        [answer, {}],
+        [answer, { answer: '' }],
+        [answer, { answer: 'ก'.repeat(4_001) }],
+        [answer, { answer: 'x', brandId: BRAND_ID }],
+      ] as const) {
+        expect((await bot('POST', url, payload)).statusCode).toBe(400);
+      }
+      expect(api.growthPort.calls).toHaveLength(0);
+    });
+
+    it('counts calls per address and per route', async () => {
+      const from = (url: string, method: 'GET' | 'POST') =>
+        api.app.inject({
+          method,
+          url,
+          remoteAddress: '203.0.113.20',
+          headers: { authorization: `Bearer ${INBOX_KEY}` },
+          ...(method === 'POST' && { payload: { answer: 'x' } }),
+        });
+      const statuses: number[] = [];
+      for (let call = 0; call < 31; call += 1) {
+        statuses.push((await from(QUESTIONS, 'GET')).statusCode);
+      }
+      expect(statuses.slice(29)).toEqual([200, 429]);
+      expect((await from(`${QUESTIONS}/${QUESTION_1}/answer`, 'POST')).statusCode).toBe(200);
     });
   });
 

@@ -8,6 +8,7 @@ import { BUSINESS_MODELS, CLAIM_PACKS } from '@agency-os/onboarding/contract';
 import { z } from 'zod';
 import { authorizationHeader } from './auth.js';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
+import { createBotApi, type BotApi } from './bot-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createInsightApi, type InsightApi } from './insight-api.js';
 import { createClientReadApi, type ClientReadApi } from './client-read-api.js';
@@ -597,7 +598,7 @@ export class ApiError extends Error {
  * Loop part in feedback-api.ts, the Growth Content Loop part in growth-api.ts, the Media
  * Engine part in media-api.ts, the insight part in insight-api.ts, the website launch part in
  * launch-api.ts, the client read part in client-read-api.ts, the brand research part in research-api.ts, Local Search in
- * local-search-api.ts, progress reporting in reporting-api.ts, the media library in
+ * local-search-api.ts, the client's bot in bot-api.ts, progress reporting in reporting-api.ts, the media library in
  * content-media-api.ts and the production queue in content-production-api.ts.
  */
 export interface AgencyApi
@@ -605,6 +606,7 @@ export interface AgencyApi
     PipelineApi,
     FeedbackApi,
     GrowthApi,
+    BotApi,
     MediaApi,
     InsightApi,
     LaunchApi,
@@ -821,6 +823,8 @@ interface ApiRequest {
   readonly body?: unknown;
   /** For the few calls that take longer than TIMEOUT_MS. */
   readonly timeoutMs?: number;
+  /** Passed on as X-Forwarded-For, so one caller cannot use up another's rate limit. */
+  readonly clientIp?: string | undefined;
 }
 
 /** Brands per request; a workspace with more brands than this is not expected in phase 1. */
@@ -851,6 +855,7 @@ export function createAgencyApi(deps: {
       accept: 'application/json',
     };
     if (request.body !== undefined) headers['content-type'] = 'application/json';
+    if (request.clientIp !== undefined) headers['x-forwarded-for'] = request.clientIp;
     const response = await doFetch(url, {
       method: request.method,
       headers,
@@ -901,6 +906,7 @@ export function createAgencyApi(deps: {
     ...createPipelineApi(call),
     ...createFeedbackApi(call),
     ...createGrowthApi(call),
+    ...createBotApi(call),
     ...createMediaApi(call),
     ...createInsightApi(call),
     ...createLaunchApi(call),

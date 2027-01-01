@@ -1057,7 +1057,27 @@ export interface FeedbackQuestions {
   updated_at: Generated<Timestamp>;
 }
 
+export interface GrowthInboxQuestions {
+  answer: string | null;
+  answered_at: Timestamp | null;
+  answered_key_id: string | null;
+  asked_at: Timestamp;
+  asked_by_id: string;
+  asked_by_type: string;
+  brand_id: string;
+  fetched_at: Timestamp | null;
+  id: string;
+  question: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface GrowthInspirationKeys {
+  /**
+   * True when the key may also read the brand's open questions and answer them (ADR 0083).
+   */
+  answers_questions: Generated<boolean>;
   brand_id: string;
   created_at: Timestamp;
   created_by: string;
@@ -2246,6 +2266,7 @@ export interface DB {
   'feedback.gap_documents': FeedbackGapDocuments;
   'feedback.gap_topics': FeedbackGapTopics;
   'feedback.questions': FeedbackQuestions;
+  'growth.inbox_questions': GrowthInboxQuestions;
   'growth.inspiration_keys': GrowthInspirationKeys;
   'growth.inspiration_links': GrowthInspirationLinks;
   'growth.lessons': GrowthLessons;

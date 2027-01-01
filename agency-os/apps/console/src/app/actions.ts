@@ -646,6 +646,27 @@ export async function createInboxKeyAction(
   return outcome.state;
 }
 
+export async function askInboxQuestionAction(
+  tenantId: string,
+  brandId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return finish(await growth.askInboxQuestion(await requireApi('/'), tenantId, brandId, form));
+}
+
+export async function withdrawInboxQuestionAction(
+  tenantId: string,
+  brandId: string,
+  questionId: string,
+  _previous: FormState,
+  _form: FormData,
+): Promise<FormState> {
+  return finish(
+    await growth.withdrawInboxQuestion(await requireApi('/'), tenantId, brandId, questionId),
+  );
+}
+
 export async function revokeInboxKeyAction(
   tenantId: string,
   brandId: string,

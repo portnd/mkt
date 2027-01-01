@@ -139,6 +139,7 @@ describe('loadMigrations', () => {
       'brand_report_channels',
       'content_channel_results',
       'content_weekly_idea_settings',
+      'growth_inbox_questions',
     ]);
   });
 });

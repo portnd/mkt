@@ -37,6 +37,7 @@ export type InspirationPlatform = InspirationLink['platform'];
 export type InspirationAdded = Json<`${typeof G}/inspiration`, 'post', 200>;
 export type InspirationReading = Json<`${typeof G}/inspiration/reading`, 'post', 200>;
 export type InspirationKey = Json<`${typeof G}/inspiration/keys`, 'get', 200>['items'][number];
+export type InboxQuestion = Json<`${typeof G}/inspiration/questions`, 'get', 200>['items'][number];
 export type MadeInspirationKey = Json<`${typeof G}/inspiration/keys`, 'post', 201>;
 export type Lesson = Json<`${typeof G}/lessons`, 'get', 200>['items'][number];
 export type LessonStatus = Lesson['status'];
@@ -105,10 +106,25 @@ export interface GrowthClient {
     brandId: string,
   ) => Promise<readonly InspirationKey[]>;
   /** Makes a key; its secret is in this answer only. */
+  /** Questions left for the client's bot, newest first (ADR 0083). */
+  readonly listInboxQuestions: (
+    tenantId: string,
+    brandId: string,
+  ) => Promise<readonly InboxQuestion[]>;
+  readonly askInboxQuestion: (
+    tenantId: string,
+    brandId: string,
+    question: string,
+  ) => Promise<InboxQuestion>;
+  readonly withdrawInboxQuestion: (
+    tenantId: string,
+    brandId: string,
+    questionId: string,
+  ) => Promise<InboxQuestion>;
   readonly createInspirationKey: (
     tenantId: string,
     brandId: string,
-    label: string,
+    input: { readonly label: string; readonly answersQuestions: boolean },
   ) => Promise<MadeInspirationKey>;
   readonly revokeInspirationKey: (
     tenantId: string,
@@ -212,11 +228,34 @@ export function createGrowthClient(client: Client<paths>): GrowthClient {
       );
       return page.items;
     },
-    async createInspirationKey(tenantId, brandId, label) {
+    async listInboxQuestions(tenantId, brandId) {
+      const page = unwrap(
+        await client.GET(`${G}/inspiration/questions`, {
+          params: { ...brand(tenantId, brandId), query: {} },
+        }),
+      );
+      return page.items;
+    },
+    async askInboxQuestion(tenantId, brandId, question) {
+      return unwrap(
+        await client.POST(`${G}/inspiration/questions`, {
+          params: brand(tenantId, brandId),
+          body: { question },
+        }),
+      );
+    },
+    async withdrawInboxQuestion(tenantId, brandId, questionId) {
+      return unwrap(
+        await client.POST(`${G}/inspiration/questions/{questionId}/withdraw`, {
+          params: { path: { tenantId, brandId, questionId } },
+        }),
+      );
+    },
+    async createInspirationKey(tenantId, brandId, input) {
       return unwrap(
         await client.POST(`${G}/inspiration/keys`, {
           params: brand(tenantId, brandId),
-          body: { label },
+          body: input,
         }),
       );
     },

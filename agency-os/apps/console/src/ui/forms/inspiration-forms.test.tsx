@@ -6,6 +6,8 @@ import type { FormState } from '../../server/actions/form-state';
 import type { InboxKeyState } from '../../server/actions/growth-handlers';
 import {
   AddInspirationForm,
+  AskBotForm,
+  CONNECTOR_URL,
   CreateInboxKeyForm,
   INBOX_URL,
   inboxExample,
@@ -69,6 +71,9 @@ describe('inbox keys', () => {
     expect(screen.getByLabelText('กุญแจ')).toHaveProperty('value', SECRET);
     expect(screen.getByText(/เห็นครั้งเดียว/)).toBeTruthy();
     expect(document.querySelector('pre')?.textContent).toContain(`Bearer ${SECRET}`);
+    expect(screen.getByText(CONNECTOR_URL)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'คัดลอกค่า Authorization' }));
+    expect(await navigator.clipboard.readText()).toBe(`Bearer ${SECRET}`);
     await user.click(screen.getByRole('button', { name: 'คัดลอกกุญแจ' }));
   });
 
@@ -96,5 +101,26 @@ describe('inbox keys', () => {
     await user.click(screen.getByRole('button', { name: 'สร้างกุญแจ' }));
     expect(await screen.findByLabelText('กุญแจ')).toHaveProperty('value', SECRET);
     expect(seen[0]).toEqual({ label: 'Grok Bot ของแกม' });
+    await user.click(screen.getByRole('checkbox', { name: /รับคำถาม/ }));
+    await user.click(screen.getByRole('button', { name: 'สร้างกุญแจ' }));
+    await vi.waitFor(() => {
+      expect(seen[1]).toMatchObject({ answersQuestions: 'on' });
+    });
+  });
+});
+
+describe('AskBotForm', () => {
+  it('sends the question and shows what the server says', async () => {
+    const user = userEvent.setup();
+    const seen: Record<string, FormDataEntryValue>[] = [];
+    const action = vi.fn((_previous: FormState, form: FormData) => {
+      seen.push(Object.fromEntries(form.entries()));
+      return Promise.resolve<FormState>({ status: 'success', message: 'ฝากคำถามแล้ว' });
+    });
+    render(<AskBotForm action={action} />);
+    await user.type(screen.getByLabelText(/คำถาม/, { selector: 'input' }), 'ชอบทรงไหน');
+    await user.click(screen.getByRole('button', { name: 'ฝากคำถาม' }));
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'ฝากคำถามแล้ว');
+    expect(seen[0]).toEqual({ question: 'ชอบทรงไหน' });
   });
 });

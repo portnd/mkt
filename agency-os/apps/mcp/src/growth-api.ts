@@ -55,6 +55,17 @@ const inspirationAddedSchema = z.object({
   rejected: z.array(z.object({ input: z.string(), reason: z.string() })),
 });
 
+export const inboxQuestionSchema = z.object({
+  id: uuid,
+  question: z.string(),
+  status: z.string(),
+  askedAt: z.string(),
+  fetchedAt: z.string().optional(),
+  answer: z.string().optional(),
+  answeredAt: z.string().optional(),
+});
+const inboxQuestionsSchema = z.object({ items: z.array(inboxQuestionSchema) });
+
 const evaluationSchema = z.object({
   outcome: z.string(),
   from: isoDate,
@@ -340,6 +351,7 @@ export interface NewLesson {
 }
 
 export type InspirationLink = z.infer<typeof inspirationLinkSchema>;
+export type InboxQuestion = z.infer<typeof inboxQuestionSchema>;
 export type InspirationAdded = z.infer<typeof inspirationAddedSchema>;
 
 export interface GrowthApi {
@@ -391,6 +403,24 @@ export interface GrowthApi {
     linkId: string,
     status: 'new' | 'unreadable' | 'dismissed',
   ): Promise<InspirationLink>;
+  inboxQuestions(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    limit: number,
+  ): Promise<readonly InboxQuestion[]>;
+  askInboxQuestion(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    question: string,
+  ): Promise<InboxQuestion>;
+  withdrawInboxQuestion(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    questionId: string,
+  ): Promise<InboxQuestion>;
   growthScorecard(
     token: string,
     tenantId: string,
@@ -515,6 +545,40 @@ export function createGrowthApi(send: Send): GrowthApi {
           body: { status },
         },
         inspirationLinkSchema,
+      ),
+
+    inboxQuestions: async (token, tenantId, brandId, limit) =>
+      (
+        await send(
+          token,
+          {
+            method: 'GET',
+            path: `${base(tenantId, brandId)}/inspiration/questions`,
+            query: { limit: String(limit) },
+          },
+          inboxQuestionsSchema,
+        )
+      ).items,
+
+    askInboxQuestion: async (token, tenantId, brandId, question) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/inspiration/questions`,
+          body: { question },
+        },
+        inboxQuestionSchema,
+      ),
+
+    withdrawInboxQuestion: async (token, tenantId, brandId, questionId) =>
+      send(
+        token,
+        {
+          method: 'POST',
+          path: `${base(tenantId, brandId)}/inspiration/questions/${id(questionId)}/withdraw`,
+        },
+        inboxQuestionSchema,
       ),
 
     growthScorecard: async (token, tenantId, brandId, weeks) =>

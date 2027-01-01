@@ -1,6 +1,7 @@
 import type { Embedder } from '@agency-os/agent-runtime';
 import type { Clock, IdGenerator, TenantId } from '@agency-os/kernel';
 import { createInbox, type Inbox } from './inbox.js';
+import { createInboxQuestions, type InboxQuestions } from './inbox-questions.js';
 import {
   createInspiration,
   type Inspiration,
@@ -59,6 +60,7 @@ export interface TenantPage {
 export type GrowthService = TrendOperations &
   Inspiration &
   Inbox &
+  InboxQuestions &
   Playbook &
   Learning & {
     scorecard(ref: BrandRef, weeks: number): Promise<Result<GrowthScorecard, AppError>>;
@@ -107,6 +109,7 @@ export function createGrowthService(deps: GrowthServiceDependencies): GrowthServ
       },
       inspiration,
     ),
+    ...createInboxQuestions(deps),
     ...createPlaybook(deps),
     ...createLearning(deps),
     scorecard: createScorecard(deps),

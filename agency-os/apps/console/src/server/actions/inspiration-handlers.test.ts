@@ -4,11 +4,13 @@ import { ApiProblem } from '../api/problem';
 import {
   addedMessage,
   addInspiration,
+  askInboxQuestion,
   createInboxKey,
   inspirationPath,
   requestInspirationReading,
   revokeInboxKey,
   setInspirationStatus,
+  withdrawInboxQuestion,
 } from './growth-handlers';
 import { parseInboxKeyForm, parseInspirationForm } from './growth-inputs';
 
@@ -185,7 +187,15 @@ describe('inbox keys', () => {
       },
       revalidate: PAGE,
     });
-    expect(growth.createInspirationKey).toHaveBeenCalledWith(T, B, 'Grok Bot ของแกม');
+    expect(growth.createInspirationKey).toHaveBeenCalledWith(T, B, {
+      label: 'Grok Bot ของแกม',
+      answersQuestions: false,
+    });
+    await createInboxKey(api, T, B, form({ label: 'a', answersQuestions: 'on' }));
+    expect(growth.createInspirationKey).toHaveBeenLastCalledWith(T, B, {
+      label: 'a',
+      answersQuestions: true,
+    });
   });
 
   it('refuses a bad id or name before the API is called, and reports an API refusal', async () => {
@@ -211,5 +221,40 @@ describe('inbox keys', () => {
     });
     expect(growth.revokeInspirationKey).toHaveBeenCalledWith(T, B, X);
     expect(await revokeInboxKey(api, T, B, 'nope')).toEqual(BAD_REFERENCE);
+  });
+});
+
+describe('questions for the client’s bot', () => {
+  const questionApi = () => {
+    const growth = {
+      askInboxQuestion: vi.fn(() => Promise.resolve(undefined)),
+      withdrawInboxQuestion: vi.fn(() => Promise.resolve(undefined)),
+    };
+    return { api: { growth } as unknown as ApiClient, growth };
+  };
+
+  it('leaves a trimmed question, and refuses a blank or long one before the API', async () => {
+    const { api, growth } = questionApi();
+    for (const question of [' ', 'ก'.repeat(501)]) {
+      const refused = await askInboxQuestion(api, T, B, form({ question }));
+      expect(refused.state).toHaveProperty('fieldErrors.question');
+    }
+    expect(await askInboxQuestion(api, 'x', B, form({ question: 'a' }))).toEqual(BAD_REFERENCE);
+    expect(growth.askInboxQuestion).not.toHaveBeenCalled();
+    expect(await askInboxQuestion(api, T, B, form({ question: ' ชอบทรงไหน ' }))).toEqual({
+      state: { status: 'success', message: 'ฝากคำถามแล้ว บอตจะเห็นเมื่อเข้ามาเช็ก' },
+      revalidate: PAGE,
+    });
+    expect(growth.askInboxQuestion).toHaveBeenCalledWith(T, B, 'ชอบทรงไหน');
+  });
+
+  it('takes a question back, and refuses a bad id', async () => {
+    const { api, growth } = questionApi();
+    expect(await withdrawInboxQuestion(api, T, B, X)).toMatchObject({
+      state: { status: 'success', message: 'ถอนคำถามแล้ว' },
+      revalidate: PAGE,
+    });
+    expect(growth.withdrawInboxQuestion).toHaveBeenCalledWith(T, B, X);
+    expect(await withdrawInboxQuestion(api, T, B, 'nope')).toEqual(BAD_REFERENCE);
   });
 });

@@ -4,6 +4,8 @@ import type {
   GrowthScorecard,
   GrowthService,
   GrowthSettings,
+  InboxQuestion,
+  InboxQuestionId,
   InspirationKey,
   InspirationKeyId,
   InspirationLink,
@@ -25,6 +27,7 @@ import type {
   GrowthPort,
   GrowthScorecardDto,
   GrowthSettingsDto,
+  InboxQuestionDto,
   InspirationKeyDto,
   InspirationLinkDto,
   InspirationReadingDto,
@@ -80,8 +83,23 @@ export function toInspirationKeyDto(key: InspirationKey): InspirationKeyDto {
     id: key.id,
     brandId: key.brandId,
     label: key.label,
+    answersQuestions: key.answersQuestions,
     createdAt: key.createdAt.toISOString(),
     ...(key.lastUsedAt !== null && { lastUsedAt: key.lastUsedAt.toISOString() }),
+  };
+}
+
+export function toInboxQuestionDto(question: InboxQuestion): InboxQuestionDto {
+  return {
+    id: question.id,
+    brandId: question.brandId,
+    question: question.question,
+    status: question.status,
+    askedBy: question.askedBy,
+    askedAt: question.askedAt.toISOString(),
+    ...present('fetchedAt', question.fetchedAt?.toISOString() ?? null),
+    ...present('answer', question.answer),
+    ...present('answeredAt', question.answeredAt?.toISOString() ?? null),
   };
 }
 
@@ -368,9 +386,11 @@ export function createGrowthAdapter(
         keys.map(toInspirationKeyDto),
       );
     },
-    async createInspirationKey(scope, brandId, label) {
+    async createInspirationKey(scope, brandId, { label, answersQuestions }) {
       return map(
-        await service.createInspirationKey(brand(scope, brandId), label, user(scope)),
+        await service.createInspirationKey(brand(scope, brandId), label, user(scope), {
+          answersQuestions,
+        }),
         (made) => ({ key: toInspirationKeyDto(made.key), secret: made.secret }),
       );
     },
@@ -394,6 +414,38 @@ export function createGrowthAdapter(
           restored: outcome.restored.length,
           rejected: outcome.rejected.map((row) => ({ ...row })),
         }),
+      );
+    },
+    async listInboxQuestions(scope, brandId, limit) {
+      return map(await service.listInboxQuestions(brand(scope, brandId), limit), (questions) =>
+        questions.map(toInboxQuestionDto),
+      );
+    },
+    async askInboxQuestion(scope, brandId, question) {
+      return map(
+        await service.askInboxQuestion(brand(scope, brandId), question, user(scope)),
+        toInboxQuestionDto,
+      );
+    },
+    async withdrawInboxQuestion(scope, brandId, questionId) {
+      return map(
+        await service.withdrawInboxQuestion(
+          brand(scope, brandId),
+          questionId as InboxQuestionId,
+          user(scope),
+        ),
+        toInboxQuestionDto,
+      );
+    },
+    async questionsForKey(rawKey) {
+      return map(await service.questionsForKey(rawKey), (questions) =>
+        questions.map(toInboxQuestionDto),
+      );
+    },
+    async answerFromKey(rawKey, questionId, answer) {
+      return map(
+        await service.answerFromKey(rawKey, questionId as InboxQuestionId, answer),
+        toInboxQuestionDto,
       );
     },
     async learnInspiration(scope, brandId, linkId, learning) {

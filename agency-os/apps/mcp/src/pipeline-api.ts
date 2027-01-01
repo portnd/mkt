@@ -260,6 +260,8 @@ export type Send = <S extends z.ZodType>(
     readonly path: string;
     readonly query?: Record<string, string>;
     readonly body?: unknown;
+    /** The caller's address, where the API counts calls per address rather than per person. */
+    readonly clientIp?: string | undefined;
   },
   schema: S,
 ) => Promise<z.output<S>>;
