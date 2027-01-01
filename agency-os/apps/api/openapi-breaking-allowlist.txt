@@ -314,3 +314,7 @@ PUT /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/plan adde
 POST /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/report added the new `learn` enum value to the `kind` response property for the response status `200`
 POST /v1/tenants/{tenantId}/brands/{brandId}/content/production/{jobId}/template added the new `learn` enum value to the `kind` response property for the response status `200`
 POST /v1/tenants/{tenantId}/content/production/take added the new `learn` enum value to the `job/anyOf[subschema #1]/kind` response property for the response status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/reports/channels the response property `channels/items/topPosts/items/metrics/engagements` became optional for the status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/reports/channels the response property `channels/items/topPosts/items/metrics/reach` became optional for the status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/reports/channels the response property `channels/items/topPosts/items/metrics/saves` became optional for the status `200`
+GET /v1/tenants/{tenantId}/brands/{brandId}/reports/channels the response property `channels/items/topPosts/items/metrics/shares` became optional for the status `200`
