@@ -722,6 +722,12 @@ describe('production queue over MCP', () => {
       'The product may be found too',
       'A hand moves only in real footage',
       'Only prices, facts and services that brand.json holds',
+      // The whole-account Instagram and Facebook results and the Google profile feed the ideas.
+      'get_channel_results',
+      'list_gbp_performance',
+      'list_reviews',
+      'never 0',
+      'never copy a review',
     ]) {
       expect(IDEA_STEPS).toContain(rule);
     }
