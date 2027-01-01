@@ -1667,8 +1667,23 @@ export interface IdeaBoardDto {
   readonly research: ProductionJobDto | null;
 }
 
+/** Whether the worker orders a round of ideas for the brand every Monday (ADR 0082). */
+export interface WeeklyIdeasDto {
+  readonly enabled: boolean;
+  /** When a person last switched it; missing when nobody ever did. */
+  readonly changedAt?: string;
+  /** When the worker last ordered by it; missing when it never has. */
+  readonly lastOrderedAt?: string;
+}
+
 /** Ideas to pick from, as the HTTP layer sees them (ADR 0062). */
 export interface ContentIdeasPort {
+  weekly(scope: TenantAccessScope, brandId: string): Promise<Result<WeeklyIdeasDto, AppError>>;
+  setWeekly(
+    scope: TenantAccessScope,
+    brandId: string,
+    enabled: boolean,
+  ): Promise<Result<WeeklyIdeasDto, AppError>>;
   board(scope: TenantAccessScope, brandId: string): Promise<Result<IdeaBoardDto, AppError>>;
   research(scope: TenantAccessScope, brandId: string): Promise<Result<ProductionJobDto, AppError>>;
   cancelResearch(

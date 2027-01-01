@@ -94,6 +94,8 @@ export const workerConfigSchema = z
     PUBLIC_API_URL: url(['https:']).optional(),
     /** The 5-minute posting schedule; off where nothing may be posted. */
     CONTENT_POSTING_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
+    /** The Monday orders for ideas; it orders only for brands a person switched on (ADR 0082). */
+    WEEKLY_IDEAS_SCHEDULE_ENABLED: booleanFlag.prefault('true'),
 
     OUTBOX_BATCH_SIZE: positiveInteger.prefault('50'),
     OUTBOX_IDLE_INTERVAL_MS: positiveInteger.prefault('1000'),

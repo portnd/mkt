@@ -4764,6 +4764,104 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/tenants/{tenantId}/brands/{brandId}/content/ideas/weekly': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Whether ideas are ordered every week
+     * @description Off until a person switches it on.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /**
+               * Format: date-time
+               * @description When a person last switched it
+               */
+              changedAt?: string;
+              enabled: boolean;
+              /**
+               * Format: date-time
+               * @description When the worker last ordered by it
+               */
+              lastOrderedAt?: string;
+            };
+          };
+        };
+      };
+    };
+    /**
+     * Switch the weekly order for ideas on or off
+     * @description While it is on, the worker asks for new ideas every Monday at 08:00 in Bangkok, as a person would: an order that is still open is kept. Nothing is ordered at once.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            enabled: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /**
+               * Format: date-time
+               * @description When a person last switched it
+               */
+              changedAt?: string;
+              enabled: boolean;
+              /**
+               * Format: date-time
+               * @description When the worker last ordered by it
+               */
+              lastOrderedAt?: string;
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/tenants/{tenantId}/brands/{brandId}/content/items': {
     parameters: {
       query?: never;

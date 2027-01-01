@@ -93,6 +93,9 @@ export function fakeContentIdeas() {
     return Promise.resolve(failure ?? ok(value));
   };
   const methods: ContentIdeasPort = {
+    weekly: (...args) => answer('weekly', args, { enabled: false }),
+    setWeekly: (...args) =>
+      answer('setWeekly', args, { enabled: args[2], changedAt: '2026-12-18T03:00:00.000Z' }),
     board: (...args) => answer('board', args, port.found),
     research: (...args) => answer('research', args, ideasJobDto()),
     cancelResearch: (...args) =>

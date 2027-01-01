@@ -25,6 +25,7 @@ import {
   createChannelTokenReader,
   createContentInsightsReader,
   createFileMediaStore,
+  createIdeaResearcher,
   createItemEmbeddingService,
   createKyselyContentUnitOfWork,
   createMediaLinks,
@@ -38,6 +39,8 @@ import {
   createPostingRunner,
   createPostingTenantDirectory,
   createPublishedTenantDirectory,
+  createWeeklyIdeasRunner,
+  createWeeklyIdeasTenantDirectory,
   MAX_PENDING_BATCH,
 } from '@agency-os/content';
 import {
@@ -107,6 +110,7 @@ import {
   triggerOnlyPorts,
 } from './activities/local-search-activities.js';
 import { createReportingActivities } from './activities/reporting-activities.js';
+import { createWeeklyIdeasActivities } from './activities/weekly-ideas-activities.js';
 import { createWebActivities } from './activities/web-activities.js';
 import { workflowBundlerOptions, workflowsPath } from './bundler.js';
 import { workerConfigSchema } from './config.js';
@@ -119,6 +123,7 @@ import { ensureContentInsightsSchedule } from './scheduling/content-insights-sch
 import { ensureContentPostingSchedule } from './scheduling/content-posting-schedule.js';
 import { ensureGrowthSchedules } from './scheduling/growth-schedule.js';
 import { ensureInsightSchedule } from './scheduling/insight-schedule.js';
+import { ensureWeeklyIdeasSchedule } from './scheduling/weekly-ideas-schedule.js';
 import { ensureReportingSchedule } from './scheduling/reporting-schedule.js';
 
 const loaded = loadConfig(workerConfigSchema, readProcessEnvironment());
@@ -305,6 +310,29 @@ const channelResultsRunner =
         clock: systemClock,
       });
 
+// The weekly order for ideas of the brands a person switched on (ADR 0082). It only queues the
+// order; Claude on the agency's computer does the research.
+const contentUow = createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock });
+const weeklyIdeasRunner = createWeeklyIdeasRunner({
+  uow: contentUow,
+  ideas: createIdeaResearcher({
+    uow: contentUow,
+    brands: {
+      async brandExists(ref) {
+        const brand = await brandBrain.getBrand(ref);
+        if (!brand.ok && brand.error.code !== 'NOT_FOUND') throw brand.error;
+        return brand.ok;
+      },
+    },
+    ids: uuidV7Generator,
+    clock: systemClock,
+  }),
+  clock: systemClock,
+  onFailure: (brand, err) => {
+    logger.error({ ...brand, err }, 'weekly order for ideas could not be placed');
+  },
+});
+
 if (config.ANTHROPIC_API_KEY === undefined) {
   logger.info(
     'ANTHROPIC_API_KEY is not set: server-side profile extraction is off; draft profiles in agent chat over MCP',
@@ -469,6 +497,10 @@ const worker = await Worker.create({
       runner: channelResultsRunner,
       tenants: createChannelTenantDirectory(relayDb),
     }),
+    ...createWeeklyIdeasActivities({
+      runner: weeklyIdeasRunner,
+      tenants: createWeeklyIdeasTenantDirectory(relayDb),
+    }),
     ...createInsightActivities({ insight }),
     ...createWebActivities({ measurer: performanceMeasurer }),
     ...createLocalSearchActivities({ localSearch, bookings: bookingsForReviews }),
@@ -515,6 +547,10 @@ if (config.CONTENT_POSTING_SCHEDULE_ENABLED) {
   logger.info({ schedule: insights }, 'content insights schedule ready');
   const channels = await ensureChannelResultsSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
   logger.info({ schedule: channels }, 'channel results schedule ready');
+}
+if (config.WEEKLY_IDEAS_SCHEDULE_ENABLED) {
+  const schedule = await ensureWeeklyIdeasSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);
+  logger.info({ schedule }, 'weekly ideas schedule ready');
 }
 if (config.BOOKING_REMINDER_SCHEDULE_ENABLED) {
   const schedule = await ensureBookingReminderSchedule(client.schedule, config.TEMPORAL_TASK_QUEUE);

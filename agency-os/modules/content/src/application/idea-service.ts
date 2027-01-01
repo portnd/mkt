@@ -76,25 +76,17 @@ export interface IdeaService {
 
 const notFound = (what: string) => new AppError('NOT_FOUND', `${what} not found`);
 
-export function createIdeaService(deps: {
+/**
+ * Places the order for a round of ideas. Apart from {@link createIdeaService} so the worker, which
+ * knows nothing of customers, can place the weekly order (ADR 0082) through the same code.
+ */
+export function createIdeaResearcher(deps: {
   readonly uow: ContentUnitOfWork;
-  readonly brands: Pick<BrandSource, 'brandExists' | 'businessModel'>;
-  readonly customers: CustomerSource;
+  readonly brands: Pick<BrandSource, 'brandExists'>;
   readonly ids: IdGenerator;
   readonly clock: Clock;
-}): IdeaService {
+}): Pick<IdeaService, 'research'> {
   return {
-    async board(ref) {
-      const [exists, board] = await Promise.all([
-        deps.brands.brandExists(ref),
-        deps.uow.run({ tenantId: ref.tenantId }, async (tx) => ({
-          batch: (await tx.ideas.latest(ref.brandId)) ?? null,
-          research: (await tx.production.latestIdeas(ref.brandId)) ?? null,
-        })),
-      ]);
-      return exists ? ok(board) : err(notFound('Brand'));
-    },
-
     async research(command) {
       if (!(await deps.brands.brandExists(command))) return err(notFound('Brand'));
       return deps.uow.run({ tenantId: command.tenantId }, async (tx) => {
@@ -111,6 +103,30 @@ export function createIdeaService(deps: {
         return ok(job);
       });
     },
+  };
+}
+
+export function createIdeaService(deps: {
+  readonly uow: ContentUnitOfWork;
+  readonly brands: Pick<BrandSource, 'brandExists' | 'businessModel'>;
+  readonly customers: CustomerSource;
+  readonly ids: IdGenerator;
+  readonly clock: Clock;
+}): IdeaService {
+  const researcher = createIdeaResearcher(deps);
+  return {
+    async board(ref) {
+      const [exists, board] = await Promise.all([
+        deps.brands.brandExists(ref),
+        deps.uow.run({ tenantId: ref.tenantId }, async (tx) => ({
+          batch: (await tx.ideas.latest(ref.brandId)) ?? null,
+          research: (await tx.production.latestIdeas(ref.brandId)) ?? null,
+        })),
+      ]);
+      return exists ? ok(board) : err(notFound('Brand'));
+    },
+
+    research: (command) => researcher.research(command),
 
     cancelResearch: (command) =>
       deps.uow.run(

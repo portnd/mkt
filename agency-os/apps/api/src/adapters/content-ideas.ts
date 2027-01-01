@@ -6,6 +6,8 @@ import type {
   IdeaBatch,
   IdeaService,
   ProductionJobId,
+  WeeklyIdeas,
+  WeeklyIdeasService,
 } from '@agency-os/content';
 import type { InsightService } from '@agency-os/insight';
 import { map } from '@agency-os/kernel';
@@ -14,6 +16,7 @@ import type {
   ContentIdeasPort,
   IdeaBoardDto,
   TenantAccessScope,
+  WeeklyIdeasDto,
 } from '../ports.js';
 import { toProductionJobDto } from './content-production.js';
 
@@ -72,8 +75,17 @@ function toBatchDto(batch: IdeaBatch): NonNullable<IdeaBoardDto['batch']> {
   };
 }
 
-/** Ideas to pick from, in the composition root (ADR 0062). */
-export function createContentIdeasAdapter(service: IdeaService): ContentIdeasPort {
+const toWeeklyDto = (setting: WeeklyIdeas): WeeklyIdeasDto => ({
+  enabled: setting.enabled,
+  ...(setting.changedAt !== null && { changedAt: setting.changedAt.toISOString() }),
+  ...(setting.lastOrderedAt !== null && { lastOrderedAt: setting.lastOrderedAt.toISOString() }),
+});
+
+/** Ideas to pick from, in the composition root (ADR 0062), and their weekly order (ADR 0082). */
+export function createContentIdeasAdapter(
+  service: IdeaService,
+  weekly: WeeklyIdeasService,
+): ContentIdeasPort {
   const brand = (scope: TenantAccessScope, brandId: string) => ({
     tenantId: scope.tenantId,
     brandId: brandId as BrandId,
@@ -83,6 +95,9 @@ export function createContentIdeasAdapter(service: IdeaService): ContentIdeasPor
     actor: { type: 'user' as const, id: scope.userId },
   });
   return {
+    weekly: async (scope, brandId) => map(await weekly.get(brand(scope, brandId)), toWeeklyDto),
+    setWeekly: async (scope, brandId, enabled) =>
+      map(await weekly.set({ ...acting(scope, brandId), enabled }), toWeeklyDto),
     board: async (scope, brandId) =>
       map(await service.board(brand(scope, brandId)), ({ batch, research }) => ({
         batch: batch === null ? null : toBatchDto(batch),
