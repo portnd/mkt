@@ -27003,7 +27003,6 @@
                                       "maximum": 9007199254740991
                                     }
                                   },
-                                  "required": ["reach", "engagements", "saves", "shares"],
                                   "additionalProperties": false
                                 }
                               },

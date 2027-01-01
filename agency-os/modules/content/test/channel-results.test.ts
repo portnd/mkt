@@ -259,6 +259,32 @@ describe('channel results (PostgreSQL)', () => {
     expect((await only(ref)).topPosts.at(-1)).toMatchObject({ excerpt: 'แก้คำแล้ว' });
   });
 
+  it('keeps the numbers it got when one is refused, and never loses one it had', async () => {
+    const { ref } = await connected('facebook');
+    channels.posts.mockResolvedValue(ok([post('1', 1), post('2', 2)]));
+    const partly = { reach: 400, engagements: null, saves: 0, shares: 6 };
+    posts.read.mockImplementation((_to, asked) =>
+      Promise.resolve(ok(asked.externalId === '1' ? partly : { ...partly, shares: null })),
+    );
+    expect(await runner.collect(ref.tenantId)).toMatchObject({ accounts: 1, posts: 2 });
+    expect((await only(ref)).topPosts.map((row) => row.metrics)).toEqual([
+      partly,
+      { ...partly, shares: null },
+    ]);
+    // With the permission added the number appears; taken away again, the last one stays.
+    clock.advance(DAY);
+    posts.read.mockResolvedValue(ok({ ...partly, engagements: 30 }));
+    await runner.collect(ref.tenantId);
+    clock.advance(DAY);
+    posts.read.mockResolvedValue(ok({ ...partly, reach: 410 }));
+    await runner.collect(ref.tenantId);
+    expect((await only(ref)).topPosts[0]?.metrics).toEqual({
+      ...partly,
+      reach: 410,
+      engagements: 30,
+    });
+  });
+
   it('asks again for a post that was not answered, not for one that has no numbers', async () => {
     const { ref } = await connected();
     channels.posts.mockResolvedValue(ok([post('1', 30), post('2', 31), post('3', 32)]));

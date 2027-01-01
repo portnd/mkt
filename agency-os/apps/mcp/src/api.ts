@@ -128,10 +128,10 @@ const channelResultsSchema = z.object({
           postedAt: z.string(),
           metrics: z
             .object({
-              reach: z.int(),
-              engagements: z.int(),
-              saves: z.int(),
-              shares: z.int(),
+              reach: z.int().optional(),
+              engagements: z.int().optional(),
+              saves: z.int().optional(),
+              shares: z.int().optional(),
             })
             .optional(),
         }),

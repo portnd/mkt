@@ -76,7 +76,12 @@ const channelResultsView = z.object({
           permalink: z.string().optional(),
           postedAt: z.iso.datetime(),
           metrics: z
-            .object({ reach: count, engagements: count, saves: count, shares: count })
+            .object({
+              reach: count.optional(),
+              engagements: count.optional(),
+              saves: count.optional(),
+              shares: count.optional(),
+            })
             .optional(),
         }),
       ),

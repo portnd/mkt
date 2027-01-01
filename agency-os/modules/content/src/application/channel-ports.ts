@@ -6,7 +6,7 @@ import type {
   ListedPost,
 } from '../domain/channel-results.js';
 import type { BrandId } from '../domain/content-item.js';
-import type { PlatformMetrics } from '../domain/post-insights.js';
+import type { PostNumbers } from '../domain/post-insights.js';
 import type { ChannelAccountId, PostingFailure } from '../domain/publishing.js';
 import type { PostTarget, StoredChannelAccount } from './publishing-ports.js';
 
@@ -45,7 +45,7 @@ export interface StoredPost {
   readonly permalink: string | null;
   readonly postedAt: Date;
   /** Null until the platform gave the post's numbers. */
-  readonly metrics: PlatformMetrics | null;
+  readonly metrics: PostNumbers | null;
 }
 
 export interface PostToRead {
@@ -92,7 +92,7 @@ export interface ChannelResultsStore {
     account: AccountRef,
     externalId: string,
     at: Date,
-    answer?: { readonly metrics: PlatformMetrics | null },
+    answer?: { readonly metrics: PostNumbers | null },
   ): Promise<void>;
   /** How many posts the account made since `from`. */
   countPosts(account: AccountRef, from: Date): Promise<number>;

@@ -7,6 +7,7 @@ import type {
   ChannelTenantDirectory,
 } from '../application/channel-ports.js';
 import { CHANNEL_POST_KINDS } from '../domain/channel-results.js';
+import type { PostNumbers } from '../domain/post-insights.js';
 import { ACCOUNT_COLUMNS, toAccount } from './kysely-publishing.js';
 import { narrow } from './narrow.js';
 
@@ -14,6 +15,14 @@ import { narrow } from './narrow.js';
 const POSTS_PER_INSERT = 100;
 
 const count = (value: string | null): number | null => (value === null ? null : Number(value));
+
+/** Only the numbers that are known: one refused now does not erase one read before. */
+const known = (numbers: PostNumbers) => ({
+  ...(numbers.reach !== null && { reach: numbers.reach }),
+  ...(numbers.engagements !== null && { engagements: numbers.engagements }),
+  ...(numbers.saves !== null && { saves: numbers.saves }),
+  ...(numbers.shares !== null && { shares: numbers.shares }),
+});
 
 export function channelResultsStore(
   trx: ScopedTransaction,
@@ -201,12 +210,7 @@ export function channelResultsStore(
         .set({
           asked_at: at,
           ...(answer !== undefined && { collected_at: at }),
-          ...(metrics !== null && {
-            reach: metrics.reach,
-            engagements: metrics.engagements,
-            saves: metrics.saves,
-            shares: metrics.shares,
-          }),
+          ...(metrics !== null && known(metrics)),
         })
         .where('tenant_id', '=', tenantId)
         .where('brand_id', '=', account.brandId)
@@ -238,7 +242,7 @@ export function channelResultsStore(
           'shares',
         ])
         .where('posted_at', '>=', from)
-        .orderBy(sql`saves + shares`, (order) => order.desc().nullsLast())
+        .orderBy(sql`coalesce(saves, 0) + shares`, (order) => order.desc().nullsLast())
         .orderBy('reach', (order) => order.desc().nullsLast())
         .orderBy('posted_at', 'desc')
         .limit(limit)
@@ -249,15 +253,14 @@ export function channelResultsStore(
         excerpt: row.excerpt,
         permalink: row.permalink,
         postedAt: row.posted_at,
-        // The four are written together.
         metrics:
-          row.reach === null
+          row.reach === null && row.engagements === null && row.shares === null
             ? null
             : {
-                reach: Number(row.reach),
-                engagements: Number(row.engagements),
-                saves: Number(row.saves),
-                shares: Number(row.shares),
+                reach: count(row.reach),
+                engagements: count(row.engagements),
+                saves: count(row.saves),
+                shares: count(row.shares),
               },
       }));
     },

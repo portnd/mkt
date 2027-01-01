@@ -1987,11 +1987,12 @@ export interface ChannelPostDto {
   readonly excerpt?: string;
   readonly permalink?: string;
   readonly postedAt: string;
+  /** A number the platform did not give is absent. */
   readonly metrics?: {
-    readonly reach: number;
-    readonly engagements: number;
-    readonly saves: number;
-    readonly shares: number;
+    readonly reach?: number;
+    readonly engagements?: number;
+    readonly saves?: number;
+    readonly shares?: number;
   };
 }
 export interface ChannelResultsDto {

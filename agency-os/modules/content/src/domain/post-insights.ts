@@ -14,6 +14,9 @@ export interface PlatformMetrics {
   readonly shares: number;
 }
 
+/** The same numbers as read from the platform: null for one it refused to give, never 0 (ADR 0081). */
+export type PostNumbers = { readonly [Name in keyof PlatformMetrics]: number | null };
+
 export const PLATFORM_METRIC_NAMES = ['reach', 'engagements', 'saves', 'shares'] as const;
 
 /** Where the numbers of an item came from. */
@@ -35,10 +38,21 @@ export function insightsDue(sentAt: Date, collectedAt: Date | null, now: Date): 
   return collectedAt === null || now.getTime() - collectedAt.getTime() >= INSIGHT_EVERY_MS;
 }
 
-/** Validates what a platform answered: whole numbers, 0 up to {@link MAX_METRIC_VALUE}. */
-export function validatePlatformMetrics(input: PlatformMetrics): Result<PlatformMetrics, AppError> {
+/** The numbers when the platform gave all of them; undefined when one is not known. */
+export function completeNumbers(numbers: PostNumbers): PlatformMetrics | undefined {
+  const { reach, engagements, saves, shares } = numbers;
+  return reach === null || engagements === null || saves === null || shares === null
+    ? undefined
+    : { reach, engagements, saves, shares };
+}
+
+/** Validates what a platform answered: whole numbers, 0 up to {@link MAX_METRIC_VALUE}, or null. */
+export function validatePlatformMetrics<Numbers extends PostNumbers>(
+  input: Numbers,
+): Result<Pick<Numbers, keyof PostNumbers>, AppError> {
   for (const name of PLATFORM_METRIC_NAMES) {
     const value = input[name];
+    if (value === null) continue;
     if (!Number.isSafeInteger(value) || value < 0 || value > MAX_METRIC_VALUE) {
       return err(
         new AppError('VALIDATION_FAILED', 'Invalid platform metrics: whole numbers 0 or more', {

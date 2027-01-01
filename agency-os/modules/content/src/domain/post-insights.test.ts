@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  completeNumbers,
   INSIGHT_EVERY_MS,
   INSIGHT_FIRST_AFTER_MS,
   INSIGHT_WINDOW_MS,
@@ -48,6 +49,26 @@ describe('validatePlatformMetrics', () => {
     const answer = validatePlatformMetrics({ ...valid, [field]: value });
     expect(answer).toMatchObject({ ok: false, error: { details: { field } } });
   });
+});
+
+describe('completeNumbers', () => {
+  const all = { reach: 120, engagements: 0, saves: 9, shares: 2 };
+
+  it('is the numbers when all are known, 0 included', () => {
+    expect(completeNumbers(all)).toEqual(all);
+  });
+
+  it.each(['reach', 'engagements', 'saves', 'shares'] as const)(
+    'is undefined without %s',
+    (name) => {
+      expect(completeNumbers({ ...all, [name]: null })).toBeUndefined();
+      // A number that is not known is still a valid answer.
+      expect(validatePlatformMetrics({ ...all, [name]: null })).toEqual({
+        ok: true,
+        value: { ...all, [name]: null },
+      });
+    },
+  );
 });
 
 describe('saveRate', () => {

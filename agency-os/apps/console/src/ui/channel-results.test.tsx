@@ -54,6 +54,15 @@ describe('TopPosts', () => {
     expect(screen.getByText('แชร์')).toBeTruthy();
   });
 
+  it('says a number the platform refused is not known, and never shows it as 0', () => {
+    const [first] = channelResult().topPosts;
+    if (first === undefined) throw new Error('expected a post');
+    const posts = [{ ...first, metrics: { reach: 400, saves: 0, shares: 6 } }];
+    render(<TopPosts result={channelResult({ channel: 'facebook', topPosts: posts })} />);
+    expect(screen.getByText('มีส่วนร่วม').nextElementSibling?.textContent).toBe('ไม่ทราบ');
+    expect(screen.getByText('คนเห็น').nextElementSibling?.textContent).toBe('400');
+  });
+
   it('says when there is no post', () => {
     render(<TopPosts result={channelResult({ topPosts: [] })} />);
     expect(screen.getByText('ยังไม่มีโพสต์ในช่วงนี้')).toBeTruthy();

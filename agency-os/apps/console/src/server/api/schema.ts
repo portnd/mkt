@@ -26179,10 +26179,10 @@ export type paths = {
                   /** @enum {string} */
                   kind: 'image' | 'carousel' | 'video' | 'reel' | 'post';
                   metrics?: {
-                    engagements: number;
-                    reach: number;
-                    saves: number;
-                    shares: number;
+                    engagements?: number;
+                    reach?: number;
+                    saves?: number;
+                    shares?: number;
                   };
                   permalink?: string;
                   /** Format: date-time */

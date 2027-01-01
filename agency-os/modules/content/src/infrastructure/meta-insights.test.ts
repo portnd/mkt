@@ -113,6 +113,71 @@ describe('Facebook', () => {
     });
   });
 
+  const refused = (code: number) => ({ status: 400, body: { error: { code } } });
+  const views = { body: { data: [row('post_total_media_view_unique', 650)] } };
+  const facebookPost = { kind: 'photos', externalId: '100_9' } as const;
+
+  it('asks for each count alone when one is refused, and leaves only that one unknown', async () => {
+    const { calls, reader } = meta(
+      refused(10),
+      { body: { reactions: { summary: { total_count: 20 } } } },
+      refused(10),
+      { body: { shares: { count: 3 } } },
+      views,
+    );
+    expect(await reader.read(target('facebook'), facebookPost)).toEqual({
+      ok: true,
+      value: { reach: 650, engagements: null, saves: 0, shares: 3 },
+    });
+    expect(calls.map((call) => call.url.searchParams.get('fields'))).toEqual([
+      'reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares',
+      'reactions.summary(total_count).limit(0)',
+      'comments.summary(total_count).limit(0)',
+      'shares',
+      null,
+    ]);
+  });
+
+  it('keeps the counts when only the reach is refused, and the reach when only the counts are', async () => {
+    const counts = {
+      body: {
+        reactions: { summary: { total_count: 20 } },
+        comments: { summary: { total_count: 4 } },
+      },
+    };
+    const noReach = meta(counts, refused(200));
+    expect(await noReach.reader.read(target('facebook'), facebookPost)).toEqual({
+      ok: true,
+      value: { reach: null, engagements: 24, saves: 0, shares: 0 },
+    });
+    const noCounts = meta(refused(10), refused(10), refused(10), refused(10), views);
+    expect(await noCounts.reader.read(target('facebook'), facebookPost)).toEqual({
+      ok: true,
+      value: { reach: 650, engagements: null, saves: 0, shares: null },
+    });
+  });
+
+  it('is refused when every number is', async () => {
+    const { reader } = meta(...Array.from({ length: 5 }, () => refused(10)));
+    expect(await reader.read(target('facebook'), facebookPost)).toMatchObject({
+      ok: false,
+      error: { error: 'permission_missing' },
+    });
+  });
+
+  it.each([
+    ['at once', [refused(190)], 1],
+    ['between the counts', [refused(10), refused(190)], 2],
+    ['at the reach', [{ body: {} }, refused(190)], 2],
+  ] as const)('stops at a refused token %s', async (_when, replies, asked) => {
+    const { calls, reader } = meta(...replies);
+    expect(await reader.read(target('facebook'), facebookPost)).toMatchObject({
+      ok: false,
+      error: { error: 'token_refused' },
+    });
+    expect(calls).toHaveLength(asked);
+  });
+
   it('does not read a Reel, whose id is a video', async () => {
     const { calls, reader } = meta();
     expect(await reader.read(target('facebook'), { kind: 'reel', externalId: '5' })).toEqual({
