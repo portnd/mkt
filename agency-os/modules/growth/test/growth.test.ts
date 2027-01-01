@@ -1345,6 +1345,7 @@ https://www.instagram.com/p/W3/`,
     it('gives a key that only adds links, or no longer works, nothing', async () => {
       const ref = await brand(null);
       const question = await ask(ref);
+      const { key, secret } = await keyFor(ref);
       const plain = value(await service.createInspirationKey(ref, 'links', gam));
       expect(plain.key.answersQuestions).toBe(false);
       for (const refused of [
@@ -1356,7 +1357,6 @@ https://www.instagram.com/p/W3/`,
           error: { code: 'FORBIDDEN', details: { reason: 'key_sends_only' } },
         });
       }
-      const { key, secret } = await keyFor(ref);
       value(await service.revokeInspirationKey(ref, key.id, gam));
       for (const refused of [
         await service.questionsForKey(secret),
