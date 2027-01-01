@@ -43,10 +43,14 @@ overrides:
   # with the same runtime dependencies. Drop once eslint and execa resolve to ≥ 7.1.0 unaided.
   cross-spawn: 7.1.2
   # GHSA-3g3m-2fjr-6pw4 (glob) + GHSA-g3hv-75wg-m249 (minimatch): archiver-utils, pulled in by
-  # testcontainers (tests only), pins glob ^10, which has no fixed 10.x. glob 14.0.6 depends on
+  # testcontainers (tests only), pins glob ^10, which has no fixed 10.x. glob 15 depends on
   # minimatch ^11 (fixed ≥ 11.0.1) and keeps the `sync` API archiver-utils calls (verified in
   # platform/testing). Remove once archiver-utils widens its glob range.
-  archiver-utils>glob: 14.0.6
+  # GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3: fixed by
+  # 15.0.14; 15.0.19 is the newest release past the 3-day wait on 2027-01-01.
+  archiver-utils>glob: 15.0.19
+  # GHSA-2xrw-5p2q-h55j: js-yaml 4.3.2 is pinned exactly by two dev-tool parents; 4.3.3 is the fix.
+  js-yaml: 4.3.3
   # GHSA-g3hv-75wg-m249: Stryker (dev only, mutation testing) pins minimatch ~10.2.4; every 10.x is
   # affected. Stryker only uses the `minimatch`/`Minimatch` exports, unchanged in 11 (verified by
   # `pnpm test:mutation`). GHSA-p9q2-3w37-w9wr (medium) is fixed in 11.0.25; 11.0.28 is the newest
