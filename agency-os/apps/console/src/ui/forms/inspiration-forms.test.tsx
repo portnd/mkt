@@ -72,6 +72,10 @@ describe('inbox keys', () => {
     expect(screen.getByText(/เห็นครั้งเดียว/)).toBeTruthy();
     expect(document.querySelector('pre')?.textContent).toContain(`Bearer ${SECRET}`);
     expect(screen.getByText(CONNECTOR_URL)).toBeTruthy();
+    // The names Grok Bot shows in Thai and in English, so the steps match either screen.
+    for (const name of [/เพิ่มตัวเชื่อมต่อแบบกำหนดเอง.*Add a custom connector/, /เพิ่มปลั๊กอิน.*Add plugin/]) {
+      expect(screen.getByText(name)).toBeTruthy();
+    }
     await user.click(screen.getByRole('button', { name: 'คัดลอกค่า Authorization' }));
     expect(await navigator.clipboard.readText()).toBe(`Bearer ${SECRET}`);
     await user.click(screen.getByRole('button', { name: 'คัดลอกกุญแจ' }));

@@ -134,13 +134,20 @@ export function InboxKeyNotice({ state }: { readonly state: InboxKeyState }): Re
       <div className="space-y-2">
         <p className="font-semibold">ต่อกับ Grok Bot (ทำครั้งเดียว ในแอปบนคอมพิวเตอร์)</p>
         <ol className="list-decimal space-y-1 pl-5">
-          <li>เปิด Connect apps แล้วเลือก Add a custom connector</li>
-          <li>ช่อง Name ใส่ Agency OS และช่อง Type เลือก Remote HTTPS</li>
           <li>
-            ช่อง Server URL ใส่ <span className="font-mono break-all">{CONNECTOR_URL}</span>
+            เปิด "เชื่อมต่อแอป" (Connect apps) เลื่อนลงล่างสุด แล้วกด "เพิ่มตัวเชื่อมต่อแบบกำหนดเอง" (Add a custom
+            connector)
           </li>
-          <li>ช่อง HTTP headers ใส่ชื่อ Authorization และวางค่าที่คัดลอกจากปุ่มด้านล่าง</li>
-          <li>กด Add plugin</li>
+          <li>"ชื่อ" (Name) ใส่ Agency OS และ "ประเภท" (Type) เลือก "HTTPS ระยะไกล" (Remote HTTPS)</li>
+          <li>
+            "URL เซิร์ฟเวอร์" (Server URL) ใส่{' '}
+            <span className="font-mono break-all">{CONNECTOR_URL}</span>
+          </li>
+          <li>
+            "ส่วนหัว HTTP" (HTTP headers) ช่อง "คีย์" พิมพ์ Authorization ส่วนช่อง "ค่า" ข้างกัน
+            วางค่าที่คัดลอกจากปุ่มด้านล่าง ช่องอื่นเว้นว่าง
+          </li>
+          <li>กด "เพิ่มปลั๊กอิน" (Add plugin)</li>
         </ol>
         <div className="flex flex-wrap gap-2">
           <CopyButton text={CONNECTOR_URL} label="คัดลอก Server URL" />

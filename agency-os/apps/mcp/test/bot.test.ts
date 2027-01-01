@@ -54,6 +54,11 @@ describe('the connector for a client’s own bot (ADR 0083)', () => {
     const instructions = client.getInstructions() ?? '';
     expect(instructions).toContain('never answer for them');
     expect(instructions).toContain('passwords');
+    // A real Grok Bot put a Thai note into English and added to it: the person's words go as said.
+    expect(instructions).toContain("in the person's own words and language");
+    const described = (name: string) => tools.find((tool) => tool.name === name)?.description;
+    expect(described('send_posts')).toContain('in their own words and language');
+    expect(described('answer_question')).toContain('do not translate it');
   });
 
   it('sends posts, hands over the questions and carries the answer back with the key', async () => {
