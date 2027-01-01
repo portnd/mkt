@@ -112,11 +112,22 @@ export function TopPosts({ result }: { readonly result: ChannelResult }): ReactN
   );
 }
 
-function Count({ label, value }: { readonly label: string; readonly value: number }): ReactNode {
+/** A number of a post; the platform may refuse to give one, which is not 0. */
+function Count({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: number | undefined;
+}): ReactNode {
   return (
     <div>
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums">{formatNumber(value)}</dd>
+      {value === undefined ? (
+        <dd className="text-lg text-muted">ไม่ทราบ</dd>
+      ) : (
+        <dd className="text-lg font-semibold tabular-nums">{formatNumber(value)}</dd>
+      )}
     </div>
   );
 }

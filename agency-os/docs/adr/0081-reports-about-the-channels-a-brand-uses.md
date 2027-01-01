@@ -36,6 +36,15 @@ its report is about the web, Instagram, Facebook or all of them.
    followed by cursor, not by Meta's `next` link, which contains the token. If one metric name is
    refused, each is asked alone, so a renamed metric costs one number and not the week.
 
+## Amendment, 2 January 2027: a post's numbers are read in parts
+
+The first reading of a real Page gave its weekly totals but no post's numbers: Meta refused the call
+for reactions, comments and shares (`permission_missing`), and that stopped the account. Now, when
+that call is refused, each count is asked alone. A refused one is NULL ("ไม่ทราบ" on the page, absent
+in the API and the chat's tool), engagements are NULL unless all three are known, and the rest is
+kept. Only a refusal of every number stops the account. Which number is missing also shows which
+permission the token lacks. A post the worker published (ADR 0075) still needs all its numbers.
+
 ## Consequences
 
 - An Instagram-first brand gets a report as soon as its account is connected; no website is needed.

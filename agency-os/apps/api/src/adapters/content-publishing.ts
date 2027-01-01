@@ -7,6 +7,7 @@ import type {
   ChannelResultsService,
   ContentItemId,
   MediaStore,
+  PostNumbers,
   Publication,
   PublishingService,
 } from '@agency-os/content';
@@ -14,6 +15,7 @@ import { map } from '@agency-os/kernel';
 import type {
   ChannelAccountDto,
   ChannelFiguresDto,
+  ChannelPostDto,
   ContentPublishingPort,
   PublicationDto,
   TenantAccessScope,
@@ -41,6 +43,10 @@ const toPublicationDto = (publication: Publication): PublicationDto => ({
 /** A number the platform did not give is left out, so nobody reads it as 0. */
 function toFiguresDto(figures: ChannelFigures): ChannelFiguresDto {
   return Object.fromEntries(Object.entries(figures).filter(([, value]) => value !== null));
+}
+
+function toPostNumbersDto(numbers: PostNumbers): NonNullable<ChannelPostDto['metrics']> {
+  return Object.fromEntries(Object.entries(numbers).filter(([, value]) => value !== null));
 }
 
 /** Posting in the composition root (ADR 0053 §4). Without a key or a media folder no link opens. */
@@ -123,7 +129,7 @@ export function createContentPublishingAdapter(
             ...(post.excerpt !== null && { excerpt: post.excerpt }),
             ...(post.permalink !== null && { permalink: post.permalink }),
             postedAt: post.postedAt.toISOString(),
-            ...(post.metrics !== null && { metrics: post.metrics }),
+            ...(post.metrics !== null && { metrics: toPostNumbersDto(post.metrics) }),
           })),
         })),
       }));

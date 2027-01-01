@@ -1,7 +1,7 @@
 import { err, ok, type Result } from '@agency-os/kernel';
 import { z } from 'zod';
 import type { PostInsightsReader, PostTarget } from '../application/publishing-ports.js';
-import type { PlatformMetrics } from '../domain/post-insights.js';
+import type { PostNumbers } from '../domain/post-insights.js';
 import type { PostingFailure } from '../domain/publishing.js';
 import {
   bearer,
@@ -34,6 +34,17 @@ const facebookPost = z.object({
   comments: z.object({ summary: z.object({ total_count: z.number() }) }).optional(),
   shares: z.object({ count: z.number() }).optional(),
 });
+
+const FACEBOOK_FIELDS = {
+  reactions: 'reactions.summary(total_count).limit(0)',
+  comments: 'comments.summary(total_count).limit(0)',
+  shares: 'shares',
+} as const;
+type FacebookField = keyof typeof FACEBOOK_FIELDS;
+
+/** A refusal of what was asked for, not of the token or the moment: the rest may still answer. */
+const withheld = (refusal: PostingFailure): boolean =>
+  refusal.error === 'permission_missing' || refusal.error === 'rejected';
 
 /** The numbers of an insights answer by metric name; a metric Meta left out is absent. */
 function valuesOf(body: z.infer<typeof insightsBody>): ReadonlyMap<string, number> {
@@ -68,7 +79,7 @@ export function createMetaInsightsReader(
   async function instagram(
     to: PostTarget,
     externalId: string,
-  ): Promise<Result<PlatformMetrics, PostingFailure>> {
+  ): Promise<Result<PostNumbers, PostingFailure>> {
     const body = parse(
       await get(to, `${externalId}/insights`, { metric: INSTAGRAM_METRICS }),
       insightsBody,
@@ -85,34 +96,62 @@ export function createMetaInsightsReader(
     });
   }
 
+  /**
+   * Reactions, comments and shares, asked together. Meta refuses the whole call when the token may
+   * not read one of them (people's comments need a permission of their own), so then each is asked
+   * alone and a refused one is missing.
+   */
+  async function facebookCounts(
+    to: PostTarget,
+    externalId: string,
+  ): Promise<Result<Partial<Record<FacebookField, number>>, PostingFailure>> {
+    const ask = async (names: readonly FacebookField[]) =>
+      parse(
+        await get(to, externalId, { fields: names.map((name) => FACEBOOK_FIELDS[name]).join() }),
+        facebookPost,
+      );
+    const countsOf = (post: z.infer<typeof facebookPost>): Record<FacebookField, number> => ({
+      reactions: whole(post.reactions?.summary.total_count),
+      comments: whole(post.comments?.summary.total_count),
+      shares: whole(post.shares?.count),
+    });
+    const names = ['reactions', 'comments', 'shares'] as const;
+    const all = await ask(names);
+    if (all.ok) return ok(countsOf(all.value));
+    if (!withheld(all.error)) return all;
+    const found: Partial<Record<FacebookField, number>> = {};
+    for (const name of names) {
+      const one = await ask([name]);
+      if (one.ok) found[name] = countsOf(one.value)[name];
+      else if (!withheld(one.error)) return one;
+    }
+    return Object.keys(found).length === 0 ? all : ok(found);
+  }
+
   async function facebook(
     to: PostTarget,
     externalId: string,
-  ): Promise<Result<PlatformMetrics, PostingFailure>> {
-    const post = parse(
-      await get(to, externalId, {
-        fields:
-          'reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0),shares',
-      }),
-      facebookPost,
-    );
-    if (!post.ok) return post;
+  ): Promise<Result<PostNumbers, PostingFailure>> {
+    const counts = await facebookCounts(to, externalId);
+    if (!counts.ok && !withheld(counts.error)) return counts;
     const reached = parse(
       await get(to, `${externalId}/insights`, { metric: 'post_total_media_view_unique' }),
       insightsBody,
     );
-    if (!reached.ok) return reached;
-    const reach = valuesOf(reached.value).get('post_total_media_view_unique');
+    if (!reached.ok && (!counts.ok || !withheld(reached.error))) return reached;
+    const reach = reached.ok ? valuesOf(reached.value).get('post_total_media_view_unique') : null;
     if (reach === undefined) return err(failure('retry', 'unreachable'));
-    const reactions = whole(post.value.reactions?.summary.total_count);
-    const comments = whole(post.value.comments?.summary.total_count);
-    const shares = whole(post.value.shares?.count);
-    // Facebook reports no saves for a post.
+    const { reactions, comments, shares } = counts.ok ? counts.value : {};
     return ok({
-      reach: whole(reach),
-      engagements: reactions + comments + shares,
+      reach: reach === null ? null : whole(reach),
+      // Without one of the three the sum would read as fewer people than there were.
+      engagements:
+        reactions === undefined || comments === undefined || shares === undefined
+          ? null
+          : reactions + comments + shares,
+      // Facebook reports no saves for a post.
       saves: 0,
-      shares,
+      shares: shares ?? null,
     });
   }
 

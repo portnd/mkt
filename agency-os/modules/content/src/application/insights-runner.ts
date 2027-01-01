@@ -1,10 +1,12 @@
 import { expectOk, type Clock, type TenantId } from '@agency-os/kernel';
 import type { Actor } from '../domain/content-item.js';
 import {
+  completeNumbers,
   INSIGHT_FIRST_AFTER_MS,
   INSIGHT_WINDOW_MS,
   insightsDue,
   validatePlatformMetrics,
+  type PlatformMetrics,
 } from '../domain/post-insights.js';
 import { isAccountFailure } from '../domain/publishing.js';
 import { target } from './item-moves.js';
@@ -57,7 +59,7 @@ export function createInsightsRunner(deps: {
   async function save(
     tenantId: TenantId,
     post: PublishedPost,
-    metrics: Parameters<typeof validatePlatformMetrics>[0],
+    metrics: PlatformMetrics,
   ): Promise<boolean> {
     const valid = validatePlatformMetrics(metrics);
     if (!valid.ok) return false;
@@ -123,7 +125,15 @@ export function createInsightsRunner(deps: {
           }
           continue;
         }
-        if (await save(tenantId, post, answer.value)) read += 1;
+        // An item's record holds all four numbers or none: one the token may not read stops the
+        // account here, as a refusal of them all does.
+        const metrics = completeNumbers(answer.value);
+        if (metrics === undefined) {
+          stopped.add(post.account.id);
+          refused += 1;
+          continue;
+        }
+        if (await save(tenantId, post, metrics)) read += 1;
         else unread += 1;
       }
       return { read, unread, refused };

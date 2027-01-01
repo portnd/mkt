@@ -1,7 +1,7 @@
 import type { Secret } from '@agency-os/config';
 import type { AppError, Result, TenantId } from '@agency-os/kernel';
 import type { Actor, BrandId, ContentItemId } from '../domain/content-item.js';
-import type { PlatformMetrics } from '../domain/post-insights.js';
+import type { PostNumbers } from '../domain/post-insights.js';
 import type {
   ChannelAccount,
   ChannelAccountId,
@@ -136,11 +136,12 @@ export interface PostInsightsReader {
   /**
    * The post's numbers, or why they cannot be read: `retry` for a refusal a person may fix (a
    * token or a permission) or a platform that did not answer, `stop` for a post that has none.
+   * When only some of the numbers are refused, those are null and the others are answered.
    */
   read(
     target: PostTarget,
     post: { readonly kind: PostKind; readonly externalId: string },
-  ): Promise<Result<PlatformMetrics, PostingFailure>>;
+  ): Promise<Result<PostNumbers, PostingFailure>>;
 }
 
 /** Tenants with a post out lately (the worker's scheduler role), by id. */

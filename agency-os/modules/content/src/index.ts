@@ -390,6 +390,7 @@ export {
   saveRate,
   type MetricSource,
   type PlatformMetrics,
+  type PostNumbers,
 } from './domain/post-insights.js';
 export type {
   ChannelDirectory,

@@ -666,6 +666,13 @@ describe('posting (PostgreSQL)', () => {
       expect(await metrics(ref)).toEqual([]);
     });
 
+    it('saves nothing for an item when one of its numbers is not known', async () => {
+      const ref = await postedHourAgo();
+      insights.read.mockResolvedValue(ok({ reach: 400, engagements: null, saves: 0, shares: 6 }));
+      expect(await collector.collect(ref.tenantId)).toEqual({ read: 0, unread: 0, refused: 1 });
+      expect(await metrics(ref)).toEqual([]);
+    });
+
     it('does not save numbers that are not whole', async () => {
       const ref = await postedHourAgo();
       insights.read.mockResolvedValueOnce(ok({ reach: -1, engagements: 0, saves: 0, shares: 0 }));
