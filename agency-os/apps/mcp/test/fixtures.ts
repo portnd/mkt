@@ -1568,6 +1568,8 @@ export function fakeApi(): AgencyApi & { calls: { method: string; args: unknown[
       }),
     readWorkshopFile: (...args) =>
       record('readWorkshopFile', args, { path: 'STANDARD.md', sha256: 'b'.repeat(64), text: '#' }),
+    setWeeklyIdeas: (...args) =>
+      record('setWeeklyIdeas', args, { enabled: args[3], changedAt: '2027-01-01T03:00:00.000Z' }),
     saveContentIdeas: (...args) => record('saveContentIdeas', args, { saved: 3 }),
     describeContentMedia: (...args) => record('describeContentMedia', args, MEDIA_FILE),
     setItemMedia: (...args) => record('setItemMedia', args, [MEDIA_FILE]),

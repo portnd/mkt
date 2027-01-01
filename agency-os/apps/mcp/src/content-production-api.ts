@@ -54,6 +54,15 @@ const productionJobSchema = z
   .strip();
 export type ProductionJob = z.output<typeof productionJobSchema>;
 
+const weeklyIdeasSchema = z
+  .object({
+    enabled: z.boolean(),
+    changedAt: z.string().optional(),
+    lastOrderedAt: z.string().optional(),
+  })
+  .strip();
+export type WeeklyIdeas = z.output<typeof weeklyIdeasSchema>;
+
 const savedSchema = z.object({ saved: z.int() }).strip();
 const maybeJobSchema = z.object({ job: productionJobSchema.nullable() }).strip();
 
@@ -126,6 +135,13 @@ export interface ContentProductionApi {
     brandId: string,
     path: string,
   ): Promise<WorkshopText>;
+  /** Switches the brand's weekly order for ideas on or off (ADR 0082). */
+  setWeeklyIdeas(
+    token: string,
+    tenantId: string,
+    brandId: string,
+    enabled: boolean,
+  ): Promise<WeeklyIdeas>;
   /** Saves what an order for ideas found, and closes the order. */
   saveContentIdeas(
     token: string,
@@ -232,6 +248,17 @@ export function createContentProductionApi(send: Send): ContentProductionApi {
           body: report,
         },
         productionJobSchema,
+      ),
+
+    setWeeklyIdeas: async (token, tenantId, brandId, enabled) =>
+      send(
+        token,
+        {
+          method: 'PUT',
+          path: `/v1/tenants/${id(tenantId)}/brands/${id(brandId)}/content/ideas/weekly`,
+          body: { enabled },
+        },
+        weeklyIdeasSchema,
       ),
 
     saveContentIdeas: async (token, tenantId, brandId, found) =>

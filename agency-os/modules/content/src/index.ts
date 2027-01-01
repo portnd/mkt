@@ -236,7 +236,12 @@ export {
   type WorkshopTickets,
   type WorkshopUpload,
 } from './infrastructure/workshop-link.js';
-export { createIdeaService, type IdeaBoard, type IdeaService } from './application/idea-service.js';
+export {
+  createIdeaResearcher,
+  createIdeaService,
+  type IdeaBoard,
+  type IdeaService,
+} from './application/idea-service.js';
 export {
   createLearningService,
   MAX_LEARNING_ORDERS_PER_DAY,
@@ -426,3 +431,16 @@ export {
   createMetaPublisher,
 } from './infrastructure/meta-publisher.js';
 export { createMetaInsightsReader } from './infrastructure/meta-insights.js';
+export {
+  createWeeklyIdeasService,
+  type WeeklyIdeasService,
+} from './application/weekly-ideas-service.js';
+export {
+  createWeeklyIdeasRunner,
+  WEEKLY_IDEAS_ACTOR,
+  type WeeklyIdeasOutcome,
+  type WeeklyIdeasRunner,
+} from './application/weekly-ideas-runner.js';
+export type { WeeklyIdeasTenantDirectory } from './application/weekly-ideas-ports.js';
+export { weeklyIdeasDue, WEEKLY_IDEAS_OFF, type WeeklyIdeas } from './domain/weekly-ideas.js';
+export { createWeeklyIdeasTenantDirectory } from './infrastructure/kysely-weekly-ideas.js';

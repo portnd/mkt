@@ -44,6 +44,12 @@ const learnedView = z.object({
   gaps: z.array(z.string()).describe('Data that was missing, so nothing is claimed about it'),
 });
 
+const weeklyView = z.object({
+  enabled: z.boolean(),
+  changedAt: z.iso.datetime().optional().describe('When a person last switched it'),
+  lastOrderedAt: z.iso.datetime().optional().describe('When the worker last ordered by it'),
+});
+
 const learnedLines = z.array(z.string().min(1).max(MAX_LEARNED_CHARS)).max(MAX_LEARNED);
 const foundBody = z.strictObject({
   jobId: z.uuid(),
@@ -158,6 +164,47 @@ export const contentIdeasRoutes: FastifyPluginCallbackZod<{ ideas: ContentIdeasP
     async (request) =>
       unwrap(
         await ideas.cancelResearch(requireTenantScope(request.principal), request.params.brandId),
+      ),
+  );
+
+  app.get(
+    `${base}/weekly`,
+    {
+      config: { access: access.tenant('content.draft.read') },
+      schema: {
+        summary: 'Whether ideas are ordered every week',
+        description: 'Off until a person switches it on.',
+        tags: ['content'],
+        params: brandParams,
+        response: { 200: weeklyView },
+      },
+    },
+    async (request) =>
+      unwrap(await ideas.weekly(requireTenantScope(request.principal), request.params.brandId)),
+  );
+
+  app.put(
+    `${base}/weekly`,
+    {
+      config: { access: access.tenant('content.write') },
+      schema: {
+        summary: 'Switch the weekly order for ideas on or off',
+        description:
+          'While it is on, the worker asks for new ideas every Monday at 08:00 in Bangkok, as a ' +
+          'person would: an order that is still open is kept. Nothing is ordered at once.',
+        tags: ['content'],
+        params: brandParams,
+        body: z.strictObject({ enabled: z.boolean() }),
+        response: { 200: weeklyView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await ideas.setWeekly(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body.enabled,
+        ),
       ),
   );
 

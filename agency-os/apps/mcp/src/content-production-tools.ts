@@ -456,6 +456,31 @@ export function registerContentProductionTools(
       run(() => api.readWorkshopFile(token, tenantId, brandId, path)),
   );
 
+  server.registerTool(
+    'set_weekly_ideas',
+    {
+      title: 'Switch the weekly order for ideas on or off',
+      description:
+        'Only when a person asks for it, for a brand they name. While it is on, Agency OS orders a round of new ideas for the brand every Monday at 08:00 Bangkok time, the same order as the button in the Ops Console; Claude on the agency computer researches it and the team picks. Off until someone switches it on. Switching it on orders nothing today.',
+      inputSchema: {
+        tenantId: z.uuid(),
+        brandId: z.uuid(),
+        enabled: z.boolean().describe('true: every Monday; false: only when a person asks'),
+      },
+      outputSchema: {
+        enabled: z.boolean(),
+        changedAt: z.string().optional(),
+        lastOrderedAt: z
+          .string()
+          .optional()
+          .describe('The last weekly order; missing before the first'),
+      },
+      annotations: { ...WRITES, idempotentHint: true },
+    },
+    ({ tenantId, brandId, enabled }) =>
+      run(() => api.setWeeklyIdeas(token, tenantId, brandId, enabled)),
+  );
+
   const lines = z.array(z.string().trim().min(1).max(MAX_LEARNED_CHARS)).max(MAX_LEARNED);
   server.registerTool(
     'save_content_ideas',

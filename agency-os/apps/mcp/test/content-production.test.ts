@@ -466,6 +466,41 @@ describe('production queue over MCP', () => {
     await client.close();
   });
 
+  it('switches the weekly order for ideas on and off', async () => {
+    const api = fakeApi();
+    const client = await connect(api);
+    const set = (enabled: unknown) =>
+      client.callTool({
+        name: 'set_weekly_ideas',
+        arguments: { tenantId: TENANT, brandId: BRAND, enabled },
+      });
+    expect((await set(true)).structuredContent).toEqual({
+      enabled: true,
+      changedAt: '2027-01-01T03:00:00.000Z',
+    });
+    expect(api.calls.at(-1)?.args.slice(1)).toEqual([TENANT, BRAND, true]);
+    expect((await set(false)).structuredContent).toMatchObject({ enabled: false });
+    const before = api.calls.length;
+    expect((await set('yes')).isError).toBe(true);
+    expect(api.calls).toHaveLength(before);
+    api.setWeeklyIdeas = () => Promise.reject(new ApiError(403, 'FORBIDDEN'));
+    expect((await set(true)).isError).toBe(true);
+    await client.close();
+  });
+
+  it('sends the switch of the weekly order to its own address', async () => {
+    const sent: unknown[] = [];
+    const fetch = (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      sent.push([init?.method, url.pathname, init?.body]);
+      return Promise.resolve(Response.json({ enabled: true, extra: 1 }));
+    };
+    const api = createAgencyApi({ baseUrl: new URL('http://api.internal:8080/'), fetch });
+    expect(await api.setWeeklyIdeas('t', TENANT, BRAND, true)).toEqual({ enabled: true });
+    const path = `/v1/tenants/${TENANT}/brands/${BRAND}/content/ideas/weekly`;
+    expect(sent).toEqual([['PUT', path, '{"enabled":true}']]);
+  });
+
   it('sends the closing of an order to learn to its own address', async () => {
     const sent: unknown[] = [];
     const fetch = (input: string | URL | Request, init?: RequestInit) => {

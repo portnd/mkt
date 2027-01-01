@@ -200,6 +200,8 @@ const app = await buildApp({
     acceptUpload: unused,
   },
   contentIdeas: {
+    weekly: unused,
+    setWeekly: unused,
     board: unused,
     research: unused,
     cancelResearch: unused,

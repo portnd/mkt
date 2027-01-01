@@ -1,4 +1,4 @@
-import type { IdeaBatch, ProductionJob } from '@agency-os/content';
+import type { IdeaBatch, ProductionJob, WeeklyIdeas } from '@agency-os/content';
 import { AppError, err, ok } from '@agency-os/kernel';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentIdeasAdapter, createCustomerSource } from '../src/adapters/content-ideas.js';
@@ -60,12 +60,27 @@ const ORDER: RouteCase = {
   url: `${BASE}/order`,
   payload: { ideaIds: [IDEA_1] },
 };
+const SET_WEEKLY: RouteCase = {
+  ...write,
+  name: 'setWeekly',
+  method: 'PUT',
+  url: `${BASE}/weekly`,
+  payload: { enabled: true },
+};
 const ROUTES: readonly RouteCase[] = [
   { name: 'board', method: 'GET', url: BASE, permission: 'content.draft.read', status: 200 },
   { ...write, name: 'research', method: 'PUT', url: `${BASE}/research` },
   { ...write, name: 'cancelResearch', method: 'POST', url: `${BASE}/research/cancel` },
   SAVE,
   ORDER,
+  {
+    name: 'weekly',
+    method: 'GET',
+    url: `${BASE}/weekly`,
+    permission: 'content.draft.read',
+    status: 200,
+  },
+  SET_WEEKLY,
 ];
 
 describe('content ideas routes', () => {
@@ -135,6 +150,26 @@ describe('content ideas routes', () => {
       { method: 'order', args: [SCOPE, BRAND_ID, [IDEA_1], undefined, 'template'] },
     ]);
   });
+
+  it('reads and switches the weekly order', async () => {
+    const weekly = await send({ method: 'GET', url: `${BASE}/weekly` });
+    expect(weekly.json()).toEqual({ enabled: false });
+    const set = await send(SET_WEEKLY);
+    expect(set.json()).toEqual({ enabled: true, changedAt: '2026-12-18T03:00:00.000Z' });
+    await send({ ...SET_WEEKLY, payload: { enabled: false } });
+    expect(calls().slice(1)).toEqual([
+      { method: 'setWeekly', args: [SCOPE, BRAND_ID, true] },
+      { method: 'setWeekly', args: [SCOPE, BRAND_ID, false] },
+    ]);
+  });
+
+  it.each([{}, { enabled: 'yes' }, { enabled: null }, { enabled: true, extra: 1 }])(
+    'setWeekly refuses %j',
+    async (payload) => {
+      expect((await send({ ...SET_WEEKLY, payload })).statusCode).toBe(400);
+      expect(calls()).toHaveLength(0);
+    },
+  );
 
   it.each([
     ['save', { learned: {} }],
@@ -210,7 +245,12 @@ describe('createContentIdeasAdapter', () => {
     save: vi.fn(() => Promise.resolve(ok(batch))),
     order: vi.fn(() => Promise.resolve(ok([job]))),
   };
-  const port = createContentIdeasAdapter(service);
+  const setting = { enabled: true, changedBy: ALICE, changedAt: AT, lastOrderedAt: AT };
+  const weekly = {
+    get: vi.fn(() => Promise.resolve(ok<WeeklyIdeas>(setting))),
+    set: vi.fn(() => Promise.resolve(ok<WeeklyIdeas>(setting))),
+  };
+  const port = createContentIdeasAdapter(service, weekly);
   const scope = SCOPE as Parameters<typeof port.board>[0];
   const ref = { tenantId: TENANT_A, brandId: BRAND_ID };
   const acting = { ...ref, actor: { type: 'user', id: ALICE } };
@@ -244,6 +284,18 @@ describe('createContentIdeasAdapter', () => {
     expect(service.board).toHaveBeenCalledWith(ref);
     service.board.mockResolvedValueOnce(ok({ batch: null, research: null }) as never);
     expect(await port.board(scope, BRAND_ID)).toEqual(ok({ batch: null, research: null }));
+  });
+
+  it('switches the weekly order as the signed-in person, and never says who did', async () => {
+    const dto = { enabled: true, changedAt: at, lastOrderedAt: at };
+    expect(await port.setWeekly(scope, BRAND_ID, true)).toEqual(ok(dto));
+    expect(weekly.set).toHaveBeenCalledWith({ ...acting, enabled: true });
+    expect(await port.weekly(scope, BRAND_ID)).toEqual(ok(dto));
+    expect(weekly.get).toHaveBeenCalledWith(ref);
+    weekly.get.mockResolvedValueOnce(
+      ok({ enabled: false, changedBy: null, changedAt: null, lastOrderedAt: null }),
+    );
+    expect(await port.weekly(scope, BRAND_ID)).toEqual(ok({ enabled: false }));
   });
 
   it('acts as the signed-in person', async () => {

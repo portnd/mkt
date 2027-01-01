@@ -12,14 +12,20 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createChannelResultsActivities } from '../src/activities/channel-results-activities.js';
+import { createWeeklyIdeasActivities } from '../src/activities/weekly-ideas-activities.js';
 import { createContentPostingActivities } from '../src/activities/content-posting-activities.js';
 import {
   CONTENT_POSTING_SCHEDULE_ID,
   ensureContentPostingSchedule,
 } from '../src/scheduling/content-posting-schedule.js';
 import { ensureChannelResultsSchedule } from '../src/scheduling/channel-results-schedule.js';
+import {
+  ensureWeeklyIdeasSchedule,
+  WEEKLY_IDEAS_SCHEDULE_ID,
+} from '../src/scheduling/weekly-ideas-schedule.js';
 import { channelResultsDue } from '../src/workflows/channel-results.js';
 import { contentPostingDue } from '../src/workflows/content-posting.js';
+import { weeklyIdeasDue } from '../src/workflows/weekly-ideas.js';
 import { testWorkflowBundle } from './workflow-bundle.js';
 
 const NAMESPACE = 'agency-os';
@@ -163,6 +169,60 @@ describe('channelResultsDue workflow (ADR 0081)', () => {
   it('gets its schedule once, and it is left alone afterwards', async () => {
     expect(await ensureChannelResultsSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('created');
     expect(await ensureChannelResultsSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('exists');
+  });
+});
+
+describe('weeklyIdeasDue workflow (ADR 0082)', () => {
+  it('orders for every tenant, whatever happens to the others', async () => {
+    const [first, second, broken] = [
+      uuidV7Generator.next<'TenantId'>(),
+      uuidV7Generator.next<'TenantId'>(),
+      uuidV7Generator.next<'TenantId'>(),
+    ];
+    const taskQueue = 'weekly-ideas-tests';
+    const worker = await Worker.create({
+      connection: native,
+      namespace: NAMESPACE,
+      taskQueue,
+      workflowBundle: await testWorkflowBundle(),
+      shutdownGraceTime: '1s',
+      shutdownForceTime: '5s',
+      activities: createWeeklyIdeasActivities({
+        runner: {
+          order: (tenantId) =>
+            tenantId === broken
+              ? Promise.reject(ApplicationFailure.nonRetryable('database went away'))
+              : Promise.resolve({ enabled: 3, ordered: 2, skipped: 1, failed: 0 }),
+        },
+        tenants: { withWeeklyIdeas: () => Promise.resolve([first, broken, second]) },
+      }),
+    });
+    await worker.runUntil(async () => {
+      const handle = await client.workflow.start(weeklyIdeasDue, {
+        taskQueue,
+        workflowId: 'weekly-ideas-test',
+      });
+      expect(await handle.result()).toEqual({
+        tenants: 3,
+        failed: 1,
+        enabled: 6,
+        ordered: 4,
+        skipped: 2,
+      });
+    });
+  }, 120_000);
+
+  it('gets its schedule once, for Monday 08:00 in Bangkok', async () => {
+    expect(await ensureWeeklyIdeasSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('created');
+    expect(await ensureWeeklyIdeasSchedule(client.schedule, SCHEDULE_QUEUE)).toBe('exists');
+    const { info, action, policies } = await client.schedule
+      .getHandle(WEEKLY_IDEAS_SCHEDULE_ID)
+      .describe();
+    expect(action).toMatchObject({ type: 'startWorkflow', workflowType: 'weeklyIdeasDue' });
+    expect(policies).toMatchObject({ overlap: 'SKIP', catchupWindow: 6 * 3_600_000 });
+    // 08:00 in Bangkok is 01:00 UTC.
+    const next = info.nextActionTimes[0];
+    expect([next?.getUTCDay(), next?.getUTCHours(), next?.getUTCMinutes()]).toEqual([1, 1, 0]);
   });
 });
 

@@ -501,6 +501,7 @@ describe('structural guarantees (every table)', () => {
       'content.production_helpers',
       'content.production_jobs',
       'content.publications',
+      'content.weekly_idea_settings',
       'content.workshop_files',
       'core.approval_requests',
       'core.audit_chain_heads',
@@ -813,6 +814,12 @@ describe('structural guarantees (every table)', () => {
         policy: 'users_provisioner_read',
         roles: ['agency_provisioner'],
       },
+      // The weekly ideas schedule (migration 0095): tenant ids of brands switched on.
+      {
+        table: 'content.weekly_idea_settings',
+        policy: 'weekly_idea_settings_schedule_read',
+        roles: ['agency_outbox_relay'],
+      },
     ]);
   });
 
@@ -887,6 +894,8 @@ describe('structural guarantees (every table)', () => {
       'SELECT content.items(status, tenant_id)',
       // Insights schedule (migration 0085): which tenants have a post out lately.
       'SELECT content.publications(sent_at, status, tenant_id)',
+      // Weekly ideas schedule (migration 0095): which tenants have a brand switched on.
+      'SELECT content.weekly_idea_settings(enabled, tenant_id)',
       // Outbox delivery (migration 0005): reads events, writes only delivery bookkeeping.
       'SELECT core.outbox_events',
       // Growth scans (migration 0026): which tenants have live trends or approved lessons.
@@ -1220,6 +1229,11 @@ describe('behavioural guarantees', () => {
            VALUES ($1, $2, $3, $4, '100', '100_9', 'post', now())`,
           [uuidV7Generator.next(), tenant.tenantId, brandId, channelAccountId],
         );
+        await client.query(
+          `INSERT INTO content.weekly_idea_settings (tenant_id, brand_id, enabled, changed_by_id, changed_at)
+           VALUES ($1, $2, true, 'u', now())`,
+          [tenant.tenantId, brandId],
+        );
         const topicId = uuidV7Generator.next();
         const questionId = uuidV7Generator.next();
         const gapDocumentId = uuidV7Generator.next();
@@ -1403,6 +1417,7 @@ describe('behavioural guarantees', () => {
     'content.production_helpers',
     'content.production_jobs',
     'content.publications',
+    'content.weekly_idea_settings',
     'content.workshop_files',
     'core.approval_requests',
     'core.cost_entries',
@@ -1690,6 +1705,7 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM content.publications'],
     ['DELETE FROM content.channel_weeks'],
     ['DELETE FROM content.channel_posts'],
+    ['DELETE FROM content.weekly_idea_settings'],
     ['UPDATE content.publications SET planned_at = now()'],
     ['UPDATE content.publications SET item_id = item_id'],
     // Signals are dismissed and lessons retired, never deleted; history is append-only (0026).
@@ -2682,6 +2698,10 @@ describe('analytics warehouse and credential vault (ADR 0028)', () => {
       ['SELECT item_id FROM content.publications'],
       ['SELECT error FROM content.publications'],
       ['UPDATE content.publications SET status = status'],
+      // The weekly ideas schedule never sees which brand, or who switched it.
+      ['SELECT brand_id FROM content.weekly_idea_settings'],
+      ['SELECT changed_by_id FROM content.weekly_idea_settings'],
+      ['UPDATE content.weekly_idea_settings SET enabled = true'],
       // The reminder scan never sees who the customer is or what they paid.
       ['SELECT customer_id FROM booking.bookings'],
       ['SELECT price_minor FROM booking.bookings'],

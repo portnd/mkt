@@ -52,6 +52,7 @@ describe('workerConfigSchema', () => {
   it('posts by default, and checks the folder, the link key and the public address', () => {
     const result = loadConfig(workerConfigSchema, minimal);
     expect(result.ok && result.value.CONTENT_POSTING_SCHEDULE_ENABLED).toBe(true);
+    expect(result.ok && result.value.WEEKLY_IDEAS_SCHEDULE_ENABLED).toBe(true);
     expect(result.ok && result.value.MEDIA_ROOT).toBeUndefined();
     const posting = {
       MEDIA_ROOT: '/var/lib/agency-os/media',

@@ -813,6 +813,20 @@ export interface ContentPublications {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ContentWeeklyIdeaSettings {
+  brand_id: string;
+  changed_at: Timestamp;
+  changed_by_id: string;
+  created_at: Generated<Timestamp>;
+  enabled: Generated<boolean>;
+  /**
+   * When the worker last ordered ideas for the brand by this setting; at most one order per ISO week, Bangkok time.
+   */
+  last_ordered_at: Timestamp | null;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ContentWorkshopFiles {
   brand_id: string;
   byte_size: Int8;
@@ -2215,6 +2229,7 @@ export interface DB {
   'content.production_helpers': ContentProductionHelpers;
   'content.production_jobs': ContentProductionJobs;
   'content.publications': ContentPublications;
+  'content.weekly_idea_settings': ContentWeeklyIdeaSettings;
   'content.workshop_files': ContentWorkshopFiles;
   'core.approval_requests': CoreApprovalRequests;
   'core.audit_chain_heads': CoreAuditChainHeads;
