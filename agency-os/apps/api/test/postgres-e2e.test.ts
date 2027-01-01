@@ -2560,6 +2560,43 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         }>().items[0]?.lastUsedAt,
       ).toBeDefined();
 
+      // A key made without it reads no questions; one made for it does, once per question (ADR 0083).
+      const asked2 = await call(owner.subject, 'POST', `${board}/questions`, {
+        question: 'เดือนนี้อยากเน้นเล็บทรงไหน',
+      });
+      expect(asked2.statusCode).toBe(201);
+      const questionId = asked2.json<{ id: string }>().id;
+      expect(
+        (await call(viewer.subject, 'POST', `${board}/questions`, { question: 'x' })).statusCode,
+      ).toBe(403);
+      const inbox = (token: string, method: 'GET' | 'POST', path = '', payload?: object) =>
+        app.inject({
+          method,
+          url: `/v1/public/inspiration-inbox/questions${path}`,
+          headers: { authorization: `Bearer ${token}` },
+          ...(payload !== undefined && { payload }),
+        });
+      expect((await inbox(secret, 'GET')).statusCode).toBe(403);
+      const talker = (
+        await call(admin.subject, 'POST', `${board}/keys`, {
+          label: 'Grok ถามตอบ',
+          answersQuestions: true,
+        })
+      ).json<{ secret: string }>().secret;
+      expect((await inbox(talker, 'GET')).json()).toMatchObject({
+        questions: [{ id: questionId, question: 'เดือนนี้อยากเน้นเล็บทรงไหน' }],
+      });
+      const reply = { answer: 'ทรงอัลมอนด์ สีนู้ด' };
+      expect((await inbox(talker, 'POST', `/${questionId}/answer`, reply)).statusCode).toBe(200);
+      expect((await inbox(talker, 'POST', `/${questionId}/answer`, reply)).statusCode).toBe(200);
+      expect(
+        (await inbox(talker, 'POST', `/${questionId}/answer`, { answer: 'อื่น' })).statusCode,
+      ).toBe(409);
+      expect((await inbox(talker, 'GET')).json()).toEqual({ questions: [] });
+      expect((await call(viewer.subject, 'GET', `${board}/questions`)).json()).toMatchObject({
+        items: [{ id: questionId, status: 'answered', answer: reply.answer }],
+      });
+
       // The key opens nothing else: not the board, not a person's route.
       for (const url of [board, `${base}/${brandId}/growth/trends`, base]) {
         const refused = await app.inject({

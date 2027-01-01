@@ -18,6 +18,8 @@ export interface InspirationKey {
   readonly tenantId: TenantId;
   readonly brandId: BrandId;
   readonly label: string;
+  /** May also read the brand's open questions and answer them (ADR 0083); else it only adds links. */
+  readonly answersQuestions: boolean;
   readonly createdBy: string;
   readonly createdAt: Date;
   readonly lastUsedAt: Date | null;

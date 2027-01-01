@@ -25,6 +25,7 @@ import type { AddLinksInput, AddLinksOutcome, Inspiration } from './inspiration.
 import type {
   BrandFacts,
   BrandRef,
+  FoundInspirationKey,
   GrowthUnitOfWork,
   InspirationKeyLookup,
   SecureRandom,
@@ -49,6 +50,8 @@ export interface Inbox {
     ref: BrandRef,
     label: string,
     by: Actor,
+    /** Opt in to questions and answers (ADR 0083); without it the key only adds links. */
+    rights?: { readonly answersQuestions?: boolean },
   ): Promise<
     Result<{ readonly key: InspirationKey; readonly secret: InspirationKeySecret }, AppError>
   >;
@@ -67,11 +70,28 @@ export interface Inbox {
   ): Promise<Result<AddLinksOutcome, AppError>>;
 }
 
+/** The presented key's own row; unknown, malformed and revoked keys all read the same. */
+export async function openKey(
+  keys: InspirationKeyLookup | undefined,
+  rawKey: string,
+): Promise<Result<FoundInspirationKey, AppError>> {
+  const key = parseInspirationKey(rawKey);
+  if (!key.ok) return key;
+  const found = await keys?.find(hashInspirationKey(key.value));
+  return found === undefined || found.revoked ? err(unknownKey()) : ok(found);
+}
+
+/** Who did it, in the audit log and on what was added. */
+export const keyActor = (id: InspirationKeyId): Actor => ({
+  type: 'agent',
+  id: `inspiration-key:${id}`,
+});
+
 const notFound = () => new AppError('NOT_FOUND', 'Inspiration key not found');
 
 /**
  * The inspiration board's send-only keys (ADR 0077). A key opens one thing: adding links, with the
- * source `inbox`, to its own brand. The key is made by a person who may manage them, shown once,
+ * source `inbox`, to its own brand (and, for a key made for it, the questions of ADR 0083). The key is made by a person who may manage them, shown once,
  * and only its SHA-256 is kept.
  */
 export function createInbox(
@@ -80,7 +100,7 @@ export function createInbox(
 ): Inbox {
   const scope = (tenantId: TenantId) => ({ tenantId });
   return {
-    async createInspirationKey(ref, labelInput, by) {
+    async createInspirationKey(ref, labelInput, by, rights) {
       const label = checkKeyLabel(labelInput);
       if (!label.ok) return label;
       const { random } = deps;
@@ -100,6 +120,7 @@ export function createInbox(
         tenantId: ref.tenantId,
         brandId: ref.brandId,
         label: label.value,
+        answersQuestions: rights?.answersQuestions ?? false,
         createdBy: by.id,
         createdAt: now,
         lastUsedAt: null,
@@ -121,7 +142,11 @@ export function createInbox(
             action: 'growth.inspiration_key_created',
             target: { type: 'inspiration_key', id: key.id },
             // The name is the person's word for the bot; the key itself never reaches the log.
-            metadata: { brandId: ref.brandId, keyId: key.id },
+            metadata: {
+              brandId: ref.brandId,
+              keyId: key.id,
+              answersQuestions: key.answersQuestions,
+            },
           }),
         );
         return ok({ key, secret });
@@ -159,14 +184,15 @@ export function createInbox(
       }),
 
     async acceptFromKey(rawKey, input) {
-      const key = parseInspirationKey(rawKey);
+      const key = await openKey(deps.keys, rawKey);
       if (!key.ok) return key;
-      if (deps.keys === undefined) return err(unknownKey());
-      const found = await deps.keys.find(hashInspirationKey(key.value));
-      if (found === undefined || found.revoked) return err(unknownKey());
+      const found = key.value;
       const ref = { tenantId: found.tenantId, brandId: found.brandId };
-      const actor: Actor = { type: 'agent', id: `inspiration-key:${found.id}` };
-      const done = await board.addInspirationLinks(ref, { ...input, source: 'inbox' }, actor);
+      const done = await board.addInspirationLinks(
+        ref,
+        { ...input, source: 'inbox' },
+        keyActor(found.id),
+      );
       // Used means it was understood: a key whose paste was refused outright is still used.
       await deps.uow.run(scope(ref.tenantId), (tx) =>
         tx.inspirationKeys.touch(found.id, deps.clock.now()),

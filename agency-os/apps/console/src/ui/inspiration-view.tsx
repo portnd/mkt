@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type {
+  InboxQuestion,
   InspirationKey,
   InspirationLink,
   InspirationPlatform,
@@ -129,6 +130,9 @@ export function InboxKeyList({
         >
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-semibold break-words">{key.label}</p>
+            <p className="text-sm text-muted">
+              {key.answersQuestions ? 'ส่งลิงก์ รับคำถาม และส่งคำตอบได้' : 'ส่งลิงก์ได้อย่างเดียว'}
+            </p>
             <p className="text-xs text-muted">
               สร้างเมื่อ {formatDateTime(key.createdAt)} ·{' '}
               {key.lastUsedAt === undefined
@@ -137,6 +141,46 @@ export function InboxKeyList({
             </p>
           </div>
           {revoke(key)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Where a question is, in a word or two. */
+export function questionLabel(question: InboxQuestion): string {
+  if (question.status === 'answered') return 'ตอบแล้ว';
+  if (question.status === 'withdrawn') return 'ถอนแล้ว';
+  return question.fetchedAt === undefined ? 'รอบอตมารับ' : 'บอตรับไปแล้ว รอคำตอบ';
+}
+
+const QUESTION_TONE = { open: 'info', answered: 'success', withdrawn: 'neutral' } as const;
+
+/** Questions left for the client's bot and what came back (ADR 0083), as plain text. */
+export function InboxQuestionList({
+  questions,
+  withdraw,
+}: {
+  readonly questions: readonly InboxQuestion[];
+  readonly withdraw: (question: InboxQuestion) => ReactNode;
+}): ReactNode {
+  if (questions.length === 0) return <EmptyState>ยังไม่มีคำถาม</EmptyState>;
+  return (
+    <ul className="space-y-3">
+      {questions.map((question) => (
+        <li key={question.id} className="space-y-2 rounded-2xl border border-line p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={QUESTION_TONE[question.status]}>{questionLabel(question)}</Badge>
+            <span className="text-xs text-muted">{formatDateTime(question.askedAt)}</span>
+          </div>
+          <p className="font-semibold break-words">{question.question}</p>
+          {question.answer === undefined ? null : (
+            <p className="rounded-xl bg-accent-soft p-3 text-sm break-words">
+              <span className="font-semibold">คำตอบ: </span>
+              {question.answer}
+            </p>
+          )}
+          {question.status === 'open' ? withdraw(question) : null}
         </li>
       ))}
     </ul>

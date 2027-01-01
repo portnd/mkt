@@ -4,6 +4,7 @@ import {
   inspirationStatus,
   parseGrowthSettingsForm,
   parseInboxKeyForm,
+  parseInboxQuestionForm,
   parseInspirationForm,
   parseLessonDecisionForm,
   trendStatus,
@@ -229,7 +230,7 @@ export async function createInboxKey(
   if (!input.success) return { state: invalidForm(input.error) };
   let made: InboxKeyState | undefined;
   const attempted = await attempt(async () => {
-    const created = await api.growth.createInspirationKey(tenantId, brandId, input.data.label);
+    const created = await api.growth.createInspirationKey(tenantId, brandId, input.data);
     made = {
       status: 'made',
       message: `สร้างกุญแจ "${created.key.label}" แล้ว`,
@@ -241,6 +242,38 @@ export async function createInboxKey(
     state: attempted.status === 'success' && made !== undefined ? made : attempted,
     revalidate: inspirationPath(tenantId, brandId),
   };
+}
+
+export async function askInboxQuestion(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  form: FormData,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = ''] = checked;
+  const input = parseInboxQuestionForm(form);
+  if (!input.success) return { state: invalidForm(input.error) };
+  const state = await attempt(async () => {
+    await api.growth.askInboxQuestion(tenantId, brandId, input.data.question);
+  }, 'ฝากคำถามแล้ว บอตจะเห็นเมื่อเข้ามาเช็ก');
+  return { state, revalidate: inspirationPath(tenantId, brandId) };
+}
+
+export async function withdrawInboxQuestion(
+  api: ApiClient,
+  rawTenantId: unknown,
+  rawBrandId: unknown,
+  rawQuestionId: unknown,
+): Promise<Outcome> {
+  const checked = ids(rawTenantId, rawBrandId, rawQuestionId);
+  if (checked === undefined) return BAD_REFERENCE;
+  const [tenantId = '', brandId = '', questionId = ''] = checked;
+  const state = await attempt(async () => {
+    await api.growth.withdrawInboxQuestion(tenantId, brandId, questionId);
+  }, 'ถอนคำถามแล้ว');
+  return { state, revalidate: inspirationPath(tenantId, brandId) };
 }
 
 export async function revokeInboxKey(

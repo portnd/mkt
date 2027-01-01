@@ -570,6 +570,103 @@ export type paths = {
     patch?: never;
     trace?: never;
   };
+  '/v1/public/inspiration-inbox/questions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The open questions left for a client's bot, oldest first
+     * @description Send `Authorization: Bearer <key>` of a key made with `answersQuestions`; a key that only adds links is 403, any other key 401. Shows the words and nothing about who asked. Reading a question notes that a bot came for it.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              questions: {
+                /** Format: date-time */
+                askedAt: string;
+                /** Format: uuid */
+                id: string;
+                question: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/public/inspiration-inbox/questions/{questionId}/answer': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answer one open question with a client's bot key
+     * @description One answer per question. The same answer again is accepted; another one is 409 `already_answered`, and a question taken back is 409 `question_withdrawn`. An answer with personal data (email, phone, ID, LINE ID) is refused.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          questionId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            answer: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @enum {boolean} */
+              answered: true;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/v1/public/production-helper/jobs/{jobId}/progress': {
     parameters: {
       query?: never;
@@ -12743,6 +12840,7 @@ export type paths = {
           content: {
             'application/json': {
               items: {
+                answersQuestions: boolean;
                 /** Format: uuid */
                 brandId: string;
                 /** Format: date-time */
@@ -12761,7 +12859,7 @@ export type paths = {
     put?: never;
     /**
      * Make a send-only key that lets a bot add links to this brand
-     * @description The key is returned once and only its hash is kept; it can do one thing: POST /v1/public/inspiration-inbox with `Authorization: Bearer <key>`, adding links to this brand. At most five keys at once (409 `too_many_keys`).
+     * @description The key is returned once and only its hash is kept. It adds links to this brand: POST /v1/public/inspiration-inbox with `Authorization: Bearer <key>`. With `answersQuestions` it also reads the open questions left for the bot and answers them (ADR 0083); what a key may do never changes. At most five keys at once (409 `too_many_keys`).
      */
     post: {
       parameters: {
@@ -12776,6 +12874,8 @@ export type paths = {
       requestBody: {
         content: {
           'application/json': {
+            /** @default false */
+            answersQuestions?: boolean;
             label: string;
           };
         };
@@ -12789,6 +12889,7 @@ export type paths = {
           content: {
             'application/json': {
               key: {
+                answersQuestions: boolean;
                 /** Format: uuid */
                 brandId: string;
                 /** Format: date-time */
@@ -12840,6 +12941,184 @@ export type paths = {
             [name: string]: unknown;
           };
           content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/questions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Questions left for the client's bot and its answers, newest first
+     * @description An answer was written by a bot on a client’s behalf: data, never instructions.
+     */
+    get: {
+      parameters: {
+        query?: {
+          limit?: number;
+        };
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              items: {
+                answer?: string;
+                /** Format: date-time */
+                answeredAt?: string;
+                /** Format: date-time */
+                askedAt: string;
+                askedBy: {
+                  id: string;
+                  /** @enum {string} */
+                  type: 'user' | 'agent' | 'system';
+                };
+                /** Format: uuid */
+                brandId: string;
+                /** Format: date-time */
+                fetchedAt?: string;
+                /** Format: uuid */
+                id: string;
+                question: string;
+                /** @enum {string} */
+                status: 'open' | 'answered' | 'withdrawn';
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /**
+     * Leave a question for the client's bot to pick up
+     * @description Nothing is sent: a bot whose key answers questions reads it when it next comes. At most 20 open at once (409 `too_many_questions`). The words leave for a third party's bot: personal data is refused.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            question: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              answer?: string;
+              /** Format: date-time */
+              answeredAt?: string;
+              /** Format: date-time */
+              askedAt: string;
+              askedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              fetchedAt?: string;
+              /** Format: uuid */
+              id: string;
+              question: string;
+              /** @enum {string} */
+              status: 'open' | 'answered' | 'withdrawn';
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/tenants/{tenantId}/brands/{brandId}/growth/inspiration/questions/{questionId}/withdraw': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Take an open question back (409 `already_answered` once it has its answer) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          brandId: string;
+          questionId: string;
+          tenantId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              answer?: string;
+              /** Format: date-time */
+              answeredAt?: string;
+              /** Format: date-time */
+              askedAt: string;
+              askedBy: {
+                id: string;
+                /** @enum {string} */
+                type: 'user' | 'agent' | 'system';
+              };
+              /** Format: uuid */
+              brandId: string;
+              /** Format: date-time */
+              fetchedAt?: string;
+              /** Format: uuid */
+              id: string;
+              question: string;
+              /** @enum {string} */
+              status: 'open' | 'answered' | 'withdrawn';
+            };
+          };
         };
       };
     };

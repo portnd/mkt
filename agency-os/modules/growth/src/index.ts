@@ -108,7 +108,13 @@ export {
 export type { InspirationListQuery } from './application/ports.js';
 export type { InspirationLink, InspirationLinkId } from './domain/inspiration.js';
 export { MAX_LISTED_KEYS, type Inbox } from './application/inbox.js';
-export type { InspirationKeyLookup, SecureRandom } from './application/ports.js';
+export { MAX_QUESTION_PAGE, type InboxQuestions } from './application/inbox-questions.js';
+export type {
+  FoundInspirationKey,
+  InspirationKeyLookup,
+  SecureRandom,
+} from './application/ports.js';
+export type { InboxQuestion, InboxQuestionId } from './domain/inbox-question.js';
 export {
   INSPIRATION_KEY_BYTES,
   MAX_ACTIVE_KEYS,

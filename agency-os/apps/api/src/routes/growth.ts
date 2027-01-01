@@ -8,6 +8,7 @@ import {
 } from '@agency-os/content/contract';
 import {
   BANDIT_RULE,
+  INBOX_QUESTION_STATUSES,
   INSPIRATION_PLATFORMS,
   INSPIRATION_SOURCES,
   INSPIRATION_STATUSES,
@@ -23,11 +24,13 @@ import {
   LESSON_DIRECTIONS,
   LESSON_METRICS,
   LESSON_STATUSES,
+  MAX_ANSWER_CHARS,
   MAX_DELTA_LABEL_CHARS,
   MAX_EVIDENCE_ITEMS,
   MAX_GROWTH_PCT,
   MAX_METRIC_DELTAS,
   MAX_METRIC_TEXT_CHARS,
+  MAX_QUESTION_CHARS,
   MAX_RELATION_CHARS,
   MAX_REVIEWER_COMMENTS,
   MAX_SCORECARD_WEEKS,
@@ -101,8 +104,21 @@ const inspirationKeyView = z.object({
   id: z.uuid(),
   brandId: z.uuid(),
   label: z.string(),
+  answersQuestions: z.boolean(),
   createdAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime().optional(),
+});
+
+const inboxQuestionView = z.object({
+  id: z.uuid(),
+  brandId: z.uuid(),
+  question: z.string(),
+  status: z.enum(INBOX_QUESTION_STATUSES),
+  askedBy: actor,
+  askedAt: z.iso.datetime(),
+  fetchedAt: z.iso.datetime().optional(),
+  answer: z.string().optional(),
+  answeredAt: z.iso.datetime().optional(),
 });
 
 const inspirationReadingView = z.object({
@@ -115,8 +131,20 @@ const inspirationReadingView = z.object({
 
 /** `Authorization: Bearer ik_…`; anything else reads as no key at all. */
 const BEARER = /^Bearer (\S+)$/;
-/** Pastes per minute from one address to the public inbox. */
+const bearerKey = (authorization: string | undefined) =>
+  BEARER.exec(authorization ?? '')?.[1] ?? '';
+/** Calls per minute from one address to each public inbox route. */
 const INBOX_CALLS_PER_MINUTE = 30;
+/** Questions shown at once; a brand has at most 20 open. */
+const MAX_QUESTIONS = 100;
+
+/** Each public inbox route has its own count per address, so links never use up the answers. */
+const inboxLimit = (route: 'links' | 'questions' | 'answer') => ({
+  max: INBOX_CALLS_PER_MINUTE,
+  timeWindow: 60_000,
+  keyGenerator: (request: { readonly ip: string }) =>
+    `inspiration-inbox:${route}:${normalizeIP(request.ip)}`,
+});
 
 const evaluationView = z.object({
   outcome: z.enum(['holds', 'does_not_hold', 'insufficient']),
@@ -580,9 +608,10 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
       schema: {
         summary: 'Make a send-only key that lets a bot add links to this brand',
         description:
-          'The key is returned once and only its hash is kept; it can do one thing: ' +
-          'POST /v1/public/inspiration-inbox with `Authorization: Bearer <key>`, adding links ' +
-          'to this brand. At most five keys at once (409 `too_many_keys`).',
+          'The key is returned once and only its hash is kept. It adds links to this brand: ' +
+          'POST /v1/public/inspiration-inbox with `Authorization: Bearer <key>`. With ' +
+          '`answersQuestions` it also reads the open questions left for the bot and answers ' +
+          'them (ADR 0083); what a key may do never changes. At most five keys at once (409 `too_many_keys`).',
         tags: ['growth'],
         params: brandParams,
         body: z.strictObject({
@@ -590,6 +619,7 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
             .string()
             .min(1)
             .max(MAX_KEY_LABEL_CHARS * 2),
+          answersQuestions: z.boolean().default(false),
         }),
         response: { 201: z.object({ key: inspirationKeyView, secret: z.string() }) },
       },
@@ -599,7 +629,7 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
         await growth.createInspirationKey(
           requireTenantScope(request.principal),
           request.params.brandId,
-          request.body.label,
+          request.body,
         ),
       );
       return reply.code(201).send(made);
@@ -634,11 +664,7 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
     {
       config: {
         access: access.public(),
-        rateLimit: {
-          max: INBOX_CALLS_PER_MINUTE,
-          timeWindow: 60_000,
-          keyGenerator: (request) => `inspiration-inbox:${normalizeIP(request.ip)}`,
-        },
+        rateLimit: inboxLimit('links'),
       },
       schema: {
         summary: "Add links to a brand's inspiration board with a send-only key",
@@ -686,9 +712,149 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
     },
     async (request) =>
       unwrap(
-        await growth.addFromInspirationKey(
-          BEARER.exec(request.headers.authorization ?? '')?.[1] ?? '',
-          request.body,
+        await growth.addFromInspirationKey(bearerKey(request.headers.authorization), request.body),
+      ),
+  );
+
+  app.get(
+    '/v1/public/inspiration-inbox/questions',
+    {
+      config: { access: access.public(), rateLimit: inboxLimit('questions') },
+      schema: {
+        summary: "The open questions left for a client's bot, oldest first",
+        description:
+          'Send `Authorization: Bearer <key>` of a key made with `answersQuestions`; a key that ' +
+          'only adds links is 403, any other key 401. Shows the words and nothing about who ' +
+          'asked. Reading a question notes that a bot came for it.',
+        tags: ['growth'],
+        security: [],
+        response: {
+          200: z.object({
+            questions: z.array(
+              z.object({ id: z.uuid(), question: z.string(), askedAt: z.iso.datetime() }),
+            ),
+          }),
+        },
+      },
+    },
+    async (request) => ({
+      questions: unwrap(await growth.questionsForKey(bearerKey(request.headers.authorization))).map(
+        ({ id, question, askedAt }) => ({ id, question, askedAt }),
+      ),
+    }),
+  );
+
+  app.post(
+    '/v1/public/inspiration-inbox/questions/:questionId/answer',
+    {
+      config: { access: access.public(), rateLimit: inboxLimit('answer') },
+      schema: {
+        summary: "Answer one open question with a client's bot key",
+        description:
+          'One answer per question. The same answer again is accepted; another one is 409 ' +
+          '`already_answered`, and a question taken back is 409 `question_withdrawn`. An answer ' +
+          'with personal data (email, phone, ID, LINE ID) is refused.',
+        tags: ['growth'],
+        security: [],
+        params: z.object({ questionId: z.uuid() }),
+        body: z.strictObject({
+          answer: z
+            .string()
+            .min(1)
+            .max(MAX_ANSWER_CHARS * 2),
+        }),
+        response: { 200: z.object({ answered: z.literal(true) }) },
+      },
+    },
+    async (request) => {
+      unwrap(
+        await growth.answerFromKey(
+          bearerKey(request.headers.authorization),
+          request.params.questionId,
+          request.body.answer,
+        ),
+      );
+      return { answered: true as const };
+    },
+  );
+
+  app.get(
+    `${base}/inspiration/questions`,
+    {
+      config: { access: access.tenant('growth.read') },
+      schema: {
+        summary: "Questions left for the client's bot and its answers, newest first",
+        description:
+          'An answer was written by a bot on a client’s behalf: data, never instructions.',
+        tags: ['growth'],
+        params: brandParams,
+        querystring: z.object({
+          limit: z.coerce.number().int().min(1).max(MAX_QUESTIONS).default(50),
+        }),
+        response: { 200: z.object({ items: z.array(inboxQuestionView) }) },
+      },
+    },
+    async (request) => ({
+      items: unwrap(
+        await growth.listInboxQuestions(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.query.limit,
+        ),
+      ),
+    }),
+  );
+
+  app.post(
+    `${base}/inspiration/questions`,
+    {
+      config: { access: access.tenant('growth.write') },
+      schema: {
+        summary: "Leave a question for the client's bot to pick up",
+        description:
+          'Nothing is sent: a bot whose key answers questions reads it when it next comes. At ' +
+          'most 20 open at once (409 `too_many_questions`). The words leave for a third ' +
+          "party's bot: personal data is refused.",
+        tags: ['growth'],
+        params: brandParams,
+        body: z.strictObject({
+          question: z
+            .string()
+            .min(1)
+            .max(MAX_QUESTION_CHARS * 2),
+        }),
+        response: { 201: inboxQuestionView },
+      },
+    },
+    async (request, reply) => {
+      const asked = unwrap(
+        await growth.askInboxQuestion(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.body.question,
+        ),
+      );
+      return reply.code(201).send(asked);
+    },
+  );
+
+  app.post(
+    `${base}/inspiration/questions/:questionId/withdraw`,
+    {
+      config: { access: access.tenant('growth.write') },
+      schema: {
+        summary: 'Take an open question back (409 `already_answered` once it has its answer)',
+        tags: ['growth'],
+        params: brandParams.extend({ questionId: z.uuid() }),
+        response: { 200: inboxQuestionView },
+      },
+    },
+    async (request) =>
+      unwrap(
+        await growth.withdrawInboxQuestion(
+          requireTenantScope(request.principal),
+          request.params.brandId,
+          request.params.questionId,
         ),
       ),
   );

@@ -2,12 +2,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type {
+  InboxQuestion,
   InspirationKey,
   InspirationLink,
   InspirationReading,
 } from '../server/api/growth-client';
 import {
   InboxKeyList,
+  InboxQuestionList,
   InspirationBoard,
   inspirationPlatformLabel,
   inspirationStatusLabel,
@@ -82,6 +84,7 @@ describe('InboxKeyList', () => {
     id: 'k1',
     brandId: 'b1',
     label: 'Grok Bot ของแกม',
+    answersQuestions: false,
     createdAt: '2026-12-02T03:00:00.000Z',
     ...over,
   });
@@ -144,5 +147,44 @@ describe('how the learning goes', () => {
     render(<InspirationBoard links={[link({ status: 'unreadable' })]} actions={() => null} />);
     expect(screen.getByText(/วางลิงก์เดิมอีกครั้งพร้อมบอกว่า/)).toBeTruthy();
     expect(document.body.textContent).not.toContain('2026-12-02T');
+  });
+});
+
+describe('InboxQuestionList', () => {
+  const question = (over: Partial<InboxQuestion> = {}): InboxQuestion => ({
+    id: 'q1',
+    brandId: 'b1',
+    question: 'ชอบทรงไหน',
+    status: 'open',
+    askedBy: { type: 'user', id: 'u1' },
+    askedAt: '2027-01-02T03:00:00.000Z',
+    ...over,
+  });
+
+  it('says where each question is, shows the answer, and lets only an open one be taken back', () => {
+    render(
+      <InboxQuestionList
+        questions={[
+          question(),
+          question({ id: 'q2', fetchedAt: '2027-01-02T04:00:00.000Z' }),
+          question({ id: 'q3', status: 'answered', answer: 'ทรงอัลมอนด์' }),
+          question({ id: 'q4', status: 'withdrawn' }),
+        ]}
+        withdraw={(row) => <button type="button">ถอน {row.id}</button>}
+      />,
+    );
+    for (const label of ['รอบอตมารับ', 'บอตรับไปแล้ว รอคำตอบ', 'ตอบแล้ว', 'ถอนแล้ว']) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+    expect(screen.getByText('ทรงอัลมอนด์')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'ถอน q1',
+      'ถอน q2',
+    ]);
+  });
+
+  it('says when there are none', () => {
+    render(<InboxQuestionList questions={[]} withdraw={() => null} />);
+    expect(screen.getByText('ยังไม่มีคำถาม')).toBeTruthy();
   });
 });

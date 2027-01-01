@@ -49,6 +49,7 @@ import type {
   ReadinessDto,
   ReadinessRequirementDto,
   TenantView,
+  InboxQuestionDto,
   InspirationKeyDto,
   InspirationReadingDto,
   InspirationLinkDto,
@@ -945,7 +946,22 @@ export function inspirationKeyDto(overrides: Partial<InspirationKeyDto> = {}): I
     id: KEY_1,
     brandId: BRAND_ID,
     label: 'Grok Bot ของแกม',
+    answersQuestions: false,
     createdAt: '2026-12-02T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export const QUESTION_1 = '00000000-0000-7000-8000-0000000000d7';
+
+export function inboxQuestionDto(overrides: Partial<InboxQuestionDto> = {}): InboxQuestionDto {
+  return {
+    id: QUESTION_1,
+    brandId: BRAND_ID,
+    question: 'เดือนนี้อยากเน้นเล็บทรงไหน',
+    status: 'open',
+    askedBy: { type: 'user', id: ALICE },
+    askedAt: '2027-01-02T03:00:00.000Z',
     ...overrides,
   };
 }
@@ -1203,6 +1219,13 @@ export function fakeGrowth(): GrowthPort & {
         restored: 0,
         rejected: [{ input: 'x', reason: 'invalid' }],
       }),
+    listInboxQuestions: (...args) => answer('listInboxQuestions', args, [inboxQuestionDto()]),
+    askInboxQuestion: (...args) => answer('askInboxQuestion', args, inboxQuestionDto()),
+    withdrawInboxQuestion: (...args) =>
+      answer('withdrawInboxQuestion', args, inboxQuestionDto({ status: 'withdrawn' })),
+    questionsForKey: (...args) => answer('questionsForKey', args, [inboxQuestionDto()]),
+    answerFromKey: (...args) =>
+      answer('answerFromKey', args, inboxQuestionDto({ status: 'answered', answer: 'x' })),
     learnInspiration: (...args) =>
       answer(
         'learnInspiration',

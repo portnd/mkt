@@ -66,6 +66,7 @@ import type {
 import type {
   InspirationPlatform,
   InspirationSource,
+  InboxQuestionStatus,
   InspirationStatus,
   LessonArea,
   LessonDirection,
@@ -2849,8 +2850,23 @@ export interface InspirationKeyDto {
   readonly id: string;
   readonly brandId: string;
   readonly label: string;
+  /** May also read the brand's open questions and answer them (ADR 0083). */
+  readonly answersQuestions: boolean;
   readonly createdAt: string;
   readonly lastUsedAt?: string;
+}
+
+/** A question left for the client's own bot, and the answer it sent back (ADR 0083). */
+export interface InboxQuestionDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly question: string;
+  readonly status: InboxQuestionStatus;
+  readonly askedBy: ActorDto;
+  readonly askedAt: string;
+  readonly fetchedAt?: string;
+  readonly answer?: string;
+  readonly answeredAt?: string;
 }
 
 export interface AddInspirationResultDto {
@@ -2915,7 +2931,7 @@ export interface GrowthPort {
   createInspirationKey(
     scope: TenantAccessScope,
     brandId: string,
-    label: string,
+    input: { readonly label: string; readonly answersQuestions: boolean },
   ): Promise<Result<{ readonly key: InspirationKeyDto; readonly secret: string }, AppError>>;
   revokeInspirationKey(
     scope: TenantAccessScope,
@@ -2942,6 +2958,28 @@ export interface GrowthPort {
       AppError
     >
   >;
+  listInboxQuestions(
+    scope: TenantAccessScope,
+    brandId: string,
+    limit: number,
+  ): Promise<Result<InboxQuestionDto[], AppError>>;
+  askInboxQuestion(
+    scope: TenantAccessScope,
+    brandId: string,
+    question: string,
+  ): Promise<Result<InboxQuestionDto, AppError>>;
+  withdrawInboxQuestion(
+    scope: TenantAccessScope,
+    brandId: string,
+    questionId: string,
+  ): Promise<Result<InboxQuestionDto, AppError>>;
+  /** For a bot's key made for questions: the open ones of its own brand. */
+  questionsForKey(rawKey: string): Promise<Result<InboxQuestionDto[], AppError>>;
+  answerFromKey(
+    rawKey: string,
+    questionId: string,
+    answer: string,
+  ): Promise<Result<InboxQuestionDto, AppError>>;
   learnInspiration(
     scope: TenantAccessScope,
     brandId: string,

@@ -70,3 +70,10 @@ export {
   type InspirationStatus,
 } from './domain/inspiration.js';
 export { MAX_ACTIVE_KEYS, MAX_KEY_LABEL_CHARS } from './domain/inbox-key.js';
+export {
+  INBOX_QUESTION_STATUSES,
+  MAX_ANSWER_CHARS,
+  MAX_OPEN_QUESTIONS,
+  MAX_QUESTION_CHARS,
+  type InboxQuestionStatus,
+} from './domain/inbox-question.js';

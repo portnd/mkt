@@ -8,6 +8,7 @@ import type {
   InspirationStatus,
 } from '../domain/inspiration.js';
 import type { InspirationKey, InspirationKeyId } from '../domain/inbox-key.js';
+import type { InboxQuestion, InboxQuestionId } from '../domain/inbox-question.js';
 import type { Lesson, LessonId, LessonStatus } from '../domain/lesson.js';
 import type { RoundFacts } from '../domain/scorecard.js';
 import type { GrowthSettings } from '../domain/settings.js';
@@ -119,15 +120,28 @@ export interface InspirationKeyStore {
 /** Which key a presented key is, looked up before the tenant is known (its own transaction). */
 export interface InspirationKeyLookup {
   /** The key whose hash is `tokenSha256` (lower-case hex), revoked or not. */
-  find(tokenSha256: string): Promise<
-    | {
-        readonly id: InspirationKeyId;
-        readonly tenantId: TenantId;
-        readonly brandId: BrandId;
-        readonly revoked: boolean;
-      }
-    | undefined
-  >;
+  find(tokenSha256: string): Promise<FoundInspirationKey | undefined>;
+}
+
+export interface FoundInspirationKey {
+  readonly id: InspirationKeyId;
+  readonly tenantId: TenantId;
+  readonly brandId: BrandId;
+  readonly revoked: boolean;
+  readonly answersQuestions: boolean;
+}
+
+/** Questions for the client's bot (ADR 0083), of the transaction's tenant; inside one brand. */
+export interface InboxQuestionStore {
+  insert(question: InboxQuestion): Promise<void>;
+  findForUpdate(brandId: BrandId, id: InboxQuestionId): Promise<InboxQuestion | undefined>;
+  /** Newest first. */
+  list(brandId: BrandId, limit: number): Promise<InboxQuestion[]>;
+  countOpen(brandId: BrandId): Promise<number>;
+  /** The open ones, oldest first, each marked as read at `at` unless it was before. */
+  fetchOpen(brandId: BrandId, at: Date): Promise<InboxQuestion[]>;
+  /** Writes an open question's end: its answer, or that it was withdrawn. */
+  close(question: InboxQuestion): Promise<void>;
 }
 
 /** Cryptographically secure random bytes (node:crypto in production, fixed bytes in tests). */
@@ -179,6 +193,7 @@ export interface GrowthTransaction {
   readonly signals: TrendSignalStore;
   readonly inspiration: InspirationStore;
   readonly inspirationKeys: InspirationKeyStore;
+  readonly inboxQuestions: InboxQuestionStore;
   readonly lessons: LessonStore;
   readonly settings: SettingsStore;
   readonly gate: LessonGate;
