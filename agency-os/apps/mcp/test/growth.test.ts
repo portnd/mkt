@@ -16,6 +16,7 @@ import { ApiError, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { NOT_CONFIGURED_TEXT, RULE_TEXT } from '../src/growth-tools.js';
 import { buildMcpServer } from '../src/server.js';
+import { CHECK_REPEATS, READ_IN_FULL } from '../src/research-depth.js';
 import {
   APPROVAL,
   AUDIENCE,
@@ -755,6 +756,19 @@ describe('growth over MCP', () => {
       );
     }
     expect(await text('content_creator', brand)).toContain('Ask the user what to make');
+
+    // Whoever proposes looks for a piece that says the same; whoever researches reads whole pages.
+    for (const name of [
+      'content_creator',
+      'content_plan_week',
+      'trend_research',
+      'learn_from_inspiration',
+    ]) {
+      expect(await text(name, brand)).toContain(CHECK_REPEATS);
+    }
+    for (const name of ['trend_research', 'learn_from_inspiration']) {
+      expect(await text(name, brand)).toContain(READ_IN_FULL);
+    }
 
     const research = await text('trend_research', { ...brand, focus: 'ปีใหม่' });
     expect(research).toContain('this focus: ปีใหม่');

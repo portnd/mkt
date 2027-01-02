@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { LEARN_EACH, LEARN_RULES } from './learning-brief.js';
+import { CHECK_REPEATS, READ_IN_FULL } from './research-depth.js';
 
 /**
  * Growth Content Loop prompts (ADR 0040; policy ADR 0041): researching trends on public pages
@@ -15,7 +16,7 @@ export function learnInspirationPrompt(tenantId: string, brandId: string): strin
 Steps:
 1. Call list_inspiration_links with status new. If none wait, go to step 3.
 2. ${LEARN_EACH}
-3. Call list_inspiration_links with status learned and report to the user in Thai: the pattern across the links (the taste), 3 content ideas for the brand that build on it, and the links you could not learn from.
+3. Call list_inspiration_links with status learned and report to the user in Thai: the pattern across the links (the taste), 3 content ideas for the brand that build on it and repeat no piece, the pages you read with their addresses (say which only in part), and the links you could not learn from.
 
 ${LEARN_RULES}
 - Never ask the user for a password.`;
@@ -32,9 +33,10 @@ export function trendResearchPrompt(tenantId: string, brandId: string, focus?: s
 Steps:
 1. Call get_brand_profile without a version (stop if none is approved): note every offer and audience by name.
 2. Call list_trends to see what is already on the board. Note which trends faded or are declining, and which rising ones you could refresh.
-3. Research public sources (D13), each one page at a time with your web tools: YouTube and TikTok public pages, Google Trends pages, news, Pantip threads (only after its terms allow it), the Meta Ad Library one brand at a time, and competitors' own sites. Thai and English. At most 30 pages per run.
+3. Research public sources (D13), each one page at a time with your web tools: YouTube and TikTok public pages, Google Trends pages, news, Pantip threads (only after its terms allow it), the Meta Ad Library one brand at a time, and competitors' own sites. Thai and English. At most 30 pages per run, so take few topics and read them well. ${READ_IN_FULL}
 4. For each finding, call record_trend_signal: the topic in a few words, a short summary in your own words of what you saw and why it matters to the brand, the metric you saw (views, rank, change; growthPct only when the page shows a change), the page's https URL as sourceUrl, the day you read it, and the offer or audience it relates to (names exactly as in the profile). Recording a topic already on the board adds a fresh sighting and keeps it from fading: do that for trends you saw again.
-5. Report to the user in Thai: what is rising and why it matters, which trends faded or are declining, and 3–5 content ideas, each with its goal from the brand's playbook (get_brand_profile → playbook.contentGoals), the trend it builds on and a hook.
+5. ${CHECK_REPEATS}
+6. Report to the user in Thai: what is rising and why it matters, which trends faded or are declining, and 3–5 content ideas, each with its goal from the brand's playbook (get_brand_profile → playbook.contentGoals), the trend it builds on and a hook.
 
 Rules (D13):
 - Official APIs and public pages only, read one at a time. No crawling or scraping in bulk, no closed groups, no logging in, and follow each site's terms and robots.txt.

@@ -16,6 +16,7 @@ import { registerNightShiftPrompt } from './night-shift.js';
 import { registerReportingPrompts } from './reporting-prompts.js';
 import { registerPipelinePrompts } from './pipeline-prompts.js';
 import { USE_TASTE } from './learning-brief.js';
+import { CHECK_REPEATS } from './research-depth.js';
 
 /**
  * Prompts the AI client offers its user (ADR 0030 §4, ADR 0031, ADR 0034 §6). The drafting rules
@@ -150,7 +151,7 @@ ${goal}
 Steps:
 1. Call get_brand_profile without a version (stop if none is approved), list_promotions, list_playbook, list_trends, get_growth_scorecard and recommend_next_tests (slots: the number of posts).
 2. Say in a few lines what works now and what stopped working, with dates, and what the recommendations suggest testing.
-3. For each post, call find_winning_examples with its topic, format, channel and goal before writing, and learn from the examples without copying them.
+3. ${CHECK_REPEATS} Then, for each post, call find_winning_examples with its topic, format, channel and goal before writing, and learn from the examples without copying them.
 4. Draft with create_content_draft (goal, hook, hookType, trendSignalIds, variants), fix every guardrail finding with update_content_draft, and put the trackingLink in the call to action.
 5. Show the user the result, the trends, lessons, recommendations and examples used, and ask before submitting with submit_content_for_review.
 
@@ -171,7 +172,7 @@ ${CREATOR_ROLE}
 
 Steps:
 1. Call get_brand_profile without a version. If there is no approved profile, stop: say a person must approve one in the Ops Console first.
-2. Call get_content_calendar for that week to see what is already planned, and list_content for ideas and drafts not yet planned.
+2. Call get_content_calendar for that week to see what is already planned, and list_content for ideas and drafts not yet planned. ${CHECK_REPEATS}
 3. Call list_playbook, list_trends and get_growth_scorecard for what works now (attributed leads, workingNow, stoppedWorking, A/B winners), and get_content_results for the last 90 days of recorded results. With no results yet, say so and plan a balanced mix. Call recommend_next_tests with slots set to the number of posts you will propose: follow its exploit slots unless a lesson or the calendar says otherwise, and keep its explore slots as experiments.
 4. Look at the context: the offers and audiences in the profile and where each audience is reached (playbook.channelMix), the promotions running or starting that week (list_promotions), Thai holidays and seasons in that week, and any availability, scheduling, stock or seasonal facts in the brand's documents (search_brand_documents).
 5. Propose 5–10 posts across the week: for each, the day and time (Bangkok), format, channel, audience, language, the lead goal, a working title, the hook and its hookType, the angle in one line, which brand facts it uses, which trend signals and lessons it builds on, which recommendation slot it follows (exploit or explore), and why (a result, a trend, a season, a gap). At most one post per channel per day; mark the pairs that are A/B variants.
