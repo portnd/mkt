@@ -90,8 +90,9 @@
   input[type='radio'] {
     border-radius: 9999px;
   }
-  input[type='checkbox']:hover:not(:disabled),
-  input[type='radio']:hover:not(:disabled) {
+  /* Not once ticked: the pointer is still on the box then, and the tick would be dark on dark. */
+  input[type='checkbox']:hover:not(:disabled, :checked),
+  input[type='radio']:hover:not(:disabled, :checked) {
     border-color: var(--color-ink);
     background: color-mix(in srgb, var(--color-ink) 20%, transparent);
   }
