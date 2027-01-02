@@ -57,6 +57,22 @@ back with all ten slides, 50 posts in under two seconds.
 - The date hidden in a post's code is not documented by Meta. It only ends a search early, with a
   day's margin, and a code it cannot read costs calls, not posts.
 
+## Amendment, 2027-01-03: read whole pages, look for repeats
+
+The first live learning rested on one web search and its snippets, and proposed a piece close to one
+already with the client. The founder: "read a lot, research a lot". The steps said "one or two web
+searches", so Claude did what it was told.
+
+- One wording for every brief that researches or proposes (`apps/mcp/src/research-depth.ts`): orders
+  to learn and for ideas, and the prompts for trends, inspiration, the content creator and the week.
+- **Research is reading.** A snippet is never a source. At least 5 pages a topic, read to the end, 2
+  of them Thai, at most 12 so an order ends within its lease. Pages read in part are called that, and
+  sources are kept apart from judgement.
+- **No repeats.** Claude compares the point of an idea with the brand's content, archived pieces
+  included, before it proposes, and names the nearest piece.
+- This is an instruction, not a check by the server: Claude's own account of what it read is what
+  there is. Orders to learn take longer and use more of the connected computer's subscription.
+
 ## Alternatives considered
 
 - **Opening the page in a browser**, signed in or not: against Meta's terms and a risk to accounts.

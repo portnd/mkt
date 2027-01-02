@@ -1,4 +1,5 @@
 import { mayOpen, WORDS_ONLY_PLATFORMS } from '@agency-os/growth/contract';
+import { CHECK_REPEATS, READ_IN_FULL } from './research-depth.js';
 
 /**
  * How Claude learns a brand's taste from the inspiration board (ADR 0076, 0078, 0084). The same rules
@@ -30,9 +31,10 @@ export const LEARN_RULES = `Rules:
 export const LEARN_EACH = `For each link, one at a time. Work it out yourself; do not stop at the note and do not leave questions for the client that looking would answer:
    - See it, the way learnFrom says. For an Instagram post whose account you do not know, find the account out first: the note, then a web search for what the note describes; try at most 3 names. Look at every picture you get, not only the first. When it cannot be seen, go on with the note if it says something about the post.
    - Study it: the format and the number of slides, the hook, how people and the product are shown, light, colours, the words on the picture, and what most likely earned the response (say when that may be the account's fame and not the idea).
-   - Look around it: when it is about a trend, a season or a style, do one or two web searches for what is said about it now, from pages you may open.
+   - Look around it: when it is about a trend, a season, a style or a way to make content, find out what is said about it now. ${READ_IN_FULL} Links about the same topic share one round of reading.
    - Compare it with the brand: what of this the brand's own best posts already do (get_channel_results, topPosts, read once per order), what fits its profile and services, and what does not.
-   - Learned something: call record_inspiration_learning. summary: what it is and why it works, in Thai, in your own words; say whether you saw the post or know it only from the note. takeaway: one concrete thing the brand can make from it, in what format and with which of its own services or colours, within its guardrails and claim rules; name what not to take over.
+   - Check for repeats. ${CHECK_REPEATS} Read these lists once per order.
+   - Learned something: call record_inspiration_learning. summary: what it is and why it works, in Thai, in your own words; say whether you saw the post or know it only from the note, and how many pages you read in full about its topic. takeaway: one concrete thing the brand can make from it, in what format and with which of its own services or colours, within its guardrails and claim rules, that no piece of the brand makes already; name what not to take over, and the nearest piece when there is one.
    - Nothing to go on (it cannot be seen and no words about it): call set_inspiration_link_status with unreadable. The person sees it and can paste the link again with a few words. That is a good answer; a made-up learning is not.`;
 
 /** The steps of an order of kind learn: every link that waits, then done. */

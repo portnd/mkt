@@ -7,6 +7,7 @@ import { ApiError, createAgencyApi, type AgencyApi } from '../src/api.js';
 import { createTokenVerifier } from '../src/auth.js';
 import { IDEA_STEPS } from '../src/content-production-tools.js';
 import { LEARN_STEPS, USE_TASTE } from '../src/learning-brief.js';
+import { CHECK_REPEATS, READ_IN_FULL } from '../src/research-depth.js';
 import {
   MAKE_STAGES,
   PRODUCTION_RULES,
@@ -447,6 +448,34 @@ describe('production queue over MCP', () => {
   it('lets every brief that thinks of content use what was learned', () => {
     for (const brief of [IDEA_STEPS, PRODUCTION_STEPS]) expect(brief).toContain(USE_TASTE);
     expect(USE_TASTE).toContain('never facts');
+  });
+
+  it('makes every order read whole pages and look for a piece that says the same', () => {
+    for (const brief of [IDEA_STEPS, LEARN_STEPS]) {
+      expect(brief).toContain(READ_IN_FULL);
+      expect(brief).toContain(CHECK_REPEATS);
+      expect(brief).not.toContain('one or two web searches');
+    }
+    for (const phrase of [
+      'its snippet only tells you which page to open and is never a source',
+      'at least 5 pages from different publishers',
+      'at most 12, at least 2 of them Thai',
+      'where a site says no or wants a sign-in, take another',
+      'read only in part',
+      'your own judgement',
+    ]) {
+      expect(READ_IN_FULL).toContain(phrase);
+    }
+    for (const phrase of ['list_content', 'archived', 'get_content_item', 'the same point']) {
+      expect(CHECK_REPEATS).toContain(phrase);
+    }
+    // Looked for before it is written down, not after.
+    expect(LEARN_STEPS.indexOf(CHECK_REPEATS)).toBeLessThan(
+      LEARN_STEPS.indexOf('call record_inspiration_learning'),
+    );
+    expect(IDEA_STEPS.indexOf(CHECK_REPEATS)).toBeLessThan(
+      IDEA_STEPS.indexOf('7. save_content_ideas'),
+    );
   });
 
   it('closes an order to learn, and says what to do about a refusal', async () => {
