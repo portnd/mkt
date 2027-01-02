@@ -67,14 +67,17 @@ describe("a Page's posts read together", () => {
         { id: 'a', reactions: count(5), comments: count(2), shares: { count: 3 }, ...reach(90) },
         // Nobody shared it, and Meta has no reach for it yet.
         { id: 'b', reactions: count(1), comments: count(0) },
+        // Somebody shared it, so Meta's 0 cannot be true.
+        { id: 'c', reactions: count(1), comments: count(0), shares: { count: 1 }, ...reach(0) },
         { id: 'other', reactions: count(9), comments: count(9) },
       ]),
     );
-    const read = await reader.manyNumbers(target(), ['a', 'b', 'gone'], SINCE);
+    const read = await reader.manyNumbers(target(), ['a', 'b', 'c', 'gone'], SINCE);
     expect(read?.stopped).toBeNull();
     expect(Object.fromEntries(read?.found ?? [])).toEqual({
       a: { reach: 90, engagements: 10, saves: 0, shares: 3 },
       b: { reach: null, engagements: 1, saves: 0, shares: 0 },
+      c: { reach: null, engagements: 2, saves: 0, shares: 1 },
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.pathname).toMatch(/\/100\/published_posts$/);

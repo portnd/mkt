@@ -62,6 +62,16 @@ export function valuesOf(body: z.infer<typeof insightsBody>): ReadonlyMap<string
 export const whole = (value: number | undefined): number =>
   value === undefined || !Number.isFinite(value) ? 0 : Math.max(0, Math.round(value));
 
+/**
+ * How many people a Page post reached; null when Meta gives no number. It gave 0 for every post of
+ * a real Page, also shared ones, while the Page itself reached thousands (2 January 2027). So a 0
+ * says nothing and is not taken as one (ADR 0081).
+ */
+export function facebookReach(body: z.infer<typeof insightsBody>): number | null {
+  const reach = whole(valuesOf(body).get(FACEBOOK_REACH));
+  return reach === 0 ? null : reach;
+}
+
 /** Reads the numbers Facebook and Instagram report for a post that is out (ADR 0075). */
 export function createMetaInsightsReader(options: GraphOptions = {}): PostInsightsReader {
   const call = graphClient(options);
@@ -140,11 +150,12 @@ export function createMetaInsightsReader(options: GraphOptions = {}): PostInsigh
       insightsBody,
     );
     if (!reached.ok && (!counts.ok || !withheld(reached.error))) return reached;
-    const reach = reached.ok ? valuesOf(reached.value).get(FACEBOOK_REACH) : null;
-    if (reach === undefined) return err(failure('retry', 'unreachable'));
+    const reach = reached.ok ? facebookReach(reached.value) : null;
+    // Nothing to report yet; a later read may have it.
+    if (reached.ok && reach === null) return err(failure('retry', 'unreachable'));
     const { reactions, comments, shares } = counts.ok ? counts.value : {};
     return ok({
-      reach: reach === null ? null : whole(reach),
+      reach,
       // Without one of the three the sum would read as fewer people than there were.
       engagements:
         reactions === undefined || comments === undefined || shares === undefined

@@ -56,6 +56,12 @@ read post by post. The worker now logs Meta's status, code, subcode and usage he
 call (no token, no address): the stored reason is only its kind, which was not enough to tell which
 limit was reached.
 
+**What the real Page then gave.** All 47 posts were read in six calls. Meta refused reactions and
+comments (code 10), gave shares, and gave a reach of 0 for every post, also the shared ones, in a
+week when the Page itself reached 5,795. Its documentation does not say why. A Facebook post's reach
+of 0 is therefore NULL, and migration 0097 clears the ones already stored. What is known of each post
+today is its shares; the Page's weekly totals are not affected.
+
 ## Consequences
 
 - An Instagram-first brand gets a report as soon as its account is connected; no website is needed.

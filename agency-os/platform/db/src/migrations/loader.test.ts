@@ -140,6 +140,7 @@ describe('loadMigrations', () => {
       'content_channel_results',
       'content_weekly_idea_settings',
       'growth_inbox_questions',
+      'content_facebook_reach_unknown',
     ]);
   });
 });
