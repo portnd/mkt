@@ -11,6 +11,7 @@ import {
   type ListedPost,
 } from '../domain/channel-results.js';
 import type { PostingFailure } from '../domain/publishing.js';
+import { createFacebookNumbers } from './meta-facebook-numbers.js';
 import {
   bearer,
   GRAPH,
@@ -18,6 +19,7 @@ import {
   noAnswer,
   PUBLISHING_GRAPH_VERSION,
   type Answer,
+  type GraphOptions,
 } from './meta-graph.js';
 
 /**
@@ -119,9 +121,7 @@ interface PostPage {
 }
 
 /** Reads a whole account from the Graph API; nothing here can post or change anything. */
-export function createMetaChannelReader(
-  options: { readonly fetch?: typeof fetch | undefined } = {},
-): ChannelReader {
+export function createMetaChannelReader(options: GraphOptions = {}): ChannelReader {
   const call = graphClient(options);
   async function get<T>(
     to: PostTarget,
@@ -281,7 +281,13 @@ export function createMetaChannelReader(
     return ok({ posts, after: nextOf(body.value.paging) });
   }
 
+  const facebookNumbers = createFacebookNumbers(get);
+
   return {
+    async manyNumbers(to, externalIds, since) {
+      return to.channel === 'facebook' ? facebookNumbers(to, externalIds, since) : undefined;
+    },
+
     async followers(to) {
       const body = await get(to, to.externalId, { fields: 'followers_count' }, profile);
       return body.ok ? ok(countOf(body.value.followers_count)) : body;

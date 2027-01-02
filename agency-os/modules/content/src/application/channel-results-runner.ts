@@ -16,7 +16,7 @@ import {
   validatePlatformMetrics,
 } from '../domain/post-insights.js';
 import { isAccountFailure, type PostingError, type PostingFailure } from '../domain/publishing.js';
-import type { ChannelReader } from './channel-ports.js';
+import type { ChannelReader, ManyNumbers, PostToRead } from './channel-ports.js';
 import type { ContentUnitOfWork } from './ports.js';
 import type {
   ChannelTokenReader,
@@ -112,7 +112,36 @@ export function createChannelResultsRunner(deps: {
     return read;
   }
 
-  async function readPosts(account: StoredChannelAccount, target: PostTarget): Promise<number> {
+  /** Saves the numbers read together; a post that was not reached waits for the next run. */
+  async function saveMany(
+    account: StoredChannelAccount,
+    waiting: readonly PostToRead[],
+    many: ManyNumbers,
+  ): Promise<number> {
+    const at = deps.clock.now();
+    let read = 0;
+    await deps.uow.run({ tenantId: account.tenantId }, async (tx) => {
+      for (const { externalId } of waiting) {
+        const numbers = many.found.get(externalId);
+        if (numbers === undefined && many.stopped !== null) continue;
+        const valid = numbers === undefined ? undefined : validatePlatformMetrics(numbers);
+        const metrics = valid?.ok === true ? valid.value : null;
+        await tx.channels.notePost(
+          account,
+          externalId,
+          at,
+          numbers === undefined ? undefined : { metrics },
+        );
+        if (metrics !== null) read += 1;
+      }
+    });
+    return read;
+  }
+
+  async function readPosts(
+    account: StoredChannelAccount,
+    target: PostTarget,
+  ): Promise<{ readonly read: number; readonly stopped: PostingError | null }> {
     const now = deps.clock.now();
     const scope = { tenantId: account.tenantId };
     const from = new Date(now.getTime() - POST_HISTORY_MS);
@@ -131,13 +160,24 @@ export function createChannelResultsRunner(deps: {
       );
     });
 
+    if (waiting.length === 0) return { read: 0, stopped: null };
+    const many = await deps.channels.manyNumbers(
+      target,
+      waiting.map((post) => post.externalId),
+      from,
+    );
+    if (many !== undefined) {
+      const read = await saveMany(account, waiting, many);
+      return { read, stopped: many.stopped?.error ?? null };
+    }
+
     let read = 0;
     for (const post of waiting) {
       const reply = await deps.posts.read(target, {
         kind: post.kind === 'reel' ? 'reel' : 'photos',
         externalId: post.externalId,
       });
-      if (!reply.ok && stopsAccount(reply.error)) throw new Stopped(reply.error.error);
+      if (!reply.ok && stopsAccount(reply.error)) return { read, stopped: reply.error.error };
       const metrics = reply.ok ? validatePlatformMetrics(reply.value) : undefined;
       const numbers = metrics?.ok === true ? metrics.value : null;
       // Not answered this time: a later run asks again. Refused for good: it has no numbers.
@@ -152,7 +192,7 @@ export function createChannelResultsRunner(deps: {
       );
       if (numbers !== null) read += 1;
     }
-    return read;
+    return { read, stopped: null };
   }
 
   async function finish(
@@ -195,7 +235,9 @@ export function createChannelResultsRunner(deps: {
             token: await open(account),
           };
           counts.weeks = await readWeeks(account, target);
-          counts.posts = await readPosts(account, target);
+          const posts = await readPosts(account, target);
+          counts.posts = posts.read;
+          if (posts.stopped !== null) throw new Stopped(posts.stopped);
           total.accounts += 1;
         } catch (cause) {
           if (!(cause instanceof Stopped)) throw cause;

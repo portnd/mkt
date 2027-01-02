@@ -42,6 +42,7 @@ import {
   createWeeklyIdeasRunner,
   createWeeklyIdeasTenantDirectory,
   MAX_PENDING_BATCH,
+  type MetaRefusal,
 } from '@agency-os/content';
 import {
   createBrandFacts,
@@ -276,6 +277,11 @@ const postingRunner =
         poll: { everyMs: 10_000, times: 12 },
       });
 
+// Meta's own code says why a reading stopped; the stored reason is only its kind.
+const noteMetaRefusal = (refusal: MetaRefusal) => {
+  logger.warn({ refusal }, 'Meta refused a call');
+};
+
 // Reading the numbers of the posts that are out (ADR 0075). Same vault key as posting; without it
 // nothing is read and nothing fails.
 const insightsRunner =
@@ -289,7 +295,7 @@ const insightsRunner =
           ids: uuidV7Generator,
           clock: systemClock,
         }),
-        reader: createMetaInsightsReader(),
+        reader: createMetaInsightsReader({ onRefusal: noteMetaRefusal }),
         clock: systemClock,
       });
 
@@ -305,8 +311,8 @@ const channelResultsRunner =
           ids: uuidV7Generator,
           clock: systemClock,
         }),
-        channels: createMetaChannelReader(),
-        posts: createMetaInsightsReader(),
+        channels: createMetaChannelReader({ onRefusal: noteMetaRefusal }),
+        posts: createMetaInsightsReader({ onRefusal: noteMetaRefusal }),
         clock: systemClock,
       });
 

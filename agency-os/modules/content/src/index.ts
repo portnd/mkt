@@ -431,6 +431,7 @@ export {
   createMetaChannelDirectory,
   createMetaPublisher,
 } from './infrastructure/meta-publisher.js';
+export type { MetaRefusal } from './infrastructure/meta-graph.js';
 export { createMetaInsightsReader } from './infrastructure/meta-insights.js';
 export {
   createWeeklyIdeasService,

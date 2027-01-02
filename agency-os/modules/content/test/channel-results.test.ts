@@ -62,6 +62,7 @@ describe('channel results (PostgreSQL)', () => {
     followers: vi.fn<ChannelReader['followers']>(),
     totals: vi.fn<ChannelReader['totals']>(),
     posts: vi.fn<ChannelReader['posts']>(),
+    manyNumbers: vi.fn<ChannelReader['manyNumbers']>(),
   };
   const posts = { read: vi.fn<PostInsightsReader['read']>() };
 
@@ -98,6 +99,7 @@ describe('channel results (PostgreSQL)', () => {
     channels.followers.mockResolvedValue(ok(785));
     channels.totals.mockResolvedValue(ok(TOTALS));
     channels.posts.mockResolvedValue(ok([]));
+    channels.manyNumbers.mockResolvedValue(undefined);
     posts.read.mockResolvedValue(ok(NUMBERS));
   });
 
@@ -283,6 +285,38 @@ describe('channel results (PostgreSQL)', () => {
       reach: 410,
       engagements: 30,
     });
+  });
+
+  it('saves numbers read together, and a stop keeps them and leaves the rest waiting', async () => {
+    const { ref } = await connected('facebook');
+    channels.posts.mockResolvedValue(
+      ok([post('1', 30), post('2', 31), post('3', 32), post('4', 33)]),
+    );
+    channels.manyNumbers.mockResolvedValue({
+      found: new Map([
+        ['1', NUMBERS],
+        ['2', { ...NUMBERS, reach: -1 }],
+      ]),
+      stopped: { outcome: 'retry', error: 'rate_limited' },
+    });
+    expect(await runner.collect(ref.tenantId)).toMatchObject({ stopped: 1, posts: 1 });
+    expect(await only(ref)).toMatchObject({ error: 'rate_limited' });
+    expect((await only(ref)).topPosts[0]).toMatchObject({ externalId: '1', metrics: NUMBERS });
+
+    // The next run asks for what is left at once; a post that is not listed waits a day.
+    clock.advance(6 * HOUR);
+    channels.manyNumbers.mockResolvedValue({ found: new Map([['3', NUMBERS]]), stopped: null });
+    expect(await runner.collect(ref.tenantId)).toMatchObject({ accounts: 1, posts: 1 });
+    expect(channels.manyNumbers.mock.lastCall?.[1]).toEqual(['3', '4']);
+    expect(await only(ref)).toMatchObject({ error: null });
+    channels.manyNumbers.mockClear();
+    clock.advance(HOUR);
+    await runner.collect(ref.tenantId);
+    expect(channels.manyNumbers).not.toHaveBeenCalled();
+    clock.advance(DAY);
+    await runner.collect(ref.tenantId);
+    expect(channels.manyNumbers.mock.lastCall?.[1]).toEqual(['4']);
+    expect(posts.read).not.toHaveBeenCalled();
   });
 
   it('asks again for a post that was not answered, not for one that has no numbers', async () => {

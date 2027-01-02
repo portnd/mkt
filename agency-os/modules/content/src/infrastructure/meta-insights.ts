@@ -11,6 +11,7 @@ import {
   noAnswer,
   PUBLISHING_GRAPH_VERSION,
   type Answer,
+  type GraphOptions,
 } from './meta-graph.js';
 
 /**
@@ -27,27 +28,29 @@ const insightRow = z.object({
   values: z.array(z.object({ value: z.number() })).optional(),
   total_value: z.object({ value: z.number() }).optional(),
 });
-const insightsBody = z.object({ data: z.array(insightRow) });
+export const insightsBody = z.object({ data: z.array(insightRow) });
 
-const facebookPost = z.object({
+export const facebookPost = z.object({
   reactions: z.object({ summary: z.object({ total_count: z.number() }) }).optional(),
   comments: z.object({ summary: z.object({ total_count: z.number() }) }).optional(),
   shares: z.object({ count: z.number() }).optional(),
 });
 
-const FACEBOOK_FIELDS = {
+export const FACEBOOK_FIELDS = {
   reactions: 'reactions.summary(total_count).limit(0)',
   comments: 'comments.summary(total_count).limit(0)',
   shares: 'shares',
 } as const;
+/** People a Page post reached. */
+export const FACEBOOK_REACH = 'post_total_media_view_unique';
 type FacebookField = keyof typeof FACEBOOK_FIELDS;
 
 /** A refusal of what was asked for, not of the token or the moment: the rest may still answer. */
-const withheld = (refusal: PostingFailure): boolean =>
+export const withheld = (refusal: PostingFailure): boolean =>
   refusal.error === 'permission_missing' || refusal.error === 'rejected';
 
 /** The numbers of an insights answer by metric name; a metric Meta left out is absent. */
-function valuesOf(body: z.infer<typeof insightsBody>): ReadonlyMap<string, number> {
+export function valuesOf(body: z.infer<typeof insightsBody>): ReadonlyMap<string, number> {
   const found = new Map<string, number>();
   for (const row of body.data) {
     const value = row.total_value?.value ?? row.values?.[0]?.value;
@@ -56,13 +59,11 @@ function valuesOf(body: z.infer<typeof insightsBody>): ReadonlyMap<string, numbe
   return found;
 }
 
-const whole = (value: number | undefined): number =>
+export const whole = (value: number | undefined): number =>
   value === undefined || !Number.isFinite(value) ? 0 : Math.max(0, Math.round(value));
 
 /** Reads the numbers Facebook and Instagram report for a post that is out (ADR 0075). */
-export function createMetaInsightsReader(
-  options: { readonly fetch?: typeof fetch | undefined } = {},
-): PostInsightsReader {
+export function createMetaInsightsReader(options: GraphOptions = {}): PostInsightsReader {
   const call = graphClient(options);
   const get = (to: PostTarget, path: string, query: Readonly<Record<string, string>>) => {
     const url = new URL(`${GRAPH}/${PUBLISHING_GRAPH_VERSION}/${path}`);
@@ -135,11 +136,11 @@ export function createMetaInsightsReader(
     const counts = await facebookCounts(to, externalId);
     if (!counts.ok && !withheld(counts.error)) return counts;
     const reached = parse(
-      await get(to, `${externalId}/insights`, { metric: 'post_total_media_view_unique' }),
+      await get(to, `${externalId}/insights`, { metric: FACEBOOK_REACH }),
       insightsBody,
     );
     if (!reached.ok && (!counts.ok || !withheld(reached.error))) return reached;
-    const reach = reached.ok ? valuesOf(reached.value).get('post_total_media_view_unique') : null;
+    const reach = reached.ok ? valuesOf(reached.value).get(FACEBOOK_REACH) : null;
     if (reach === undefined) return err(failure('retry', 'unreachable'));
     const { reactions, comments, shares } = counts.ok ? counts.value : {};
     return ok({
