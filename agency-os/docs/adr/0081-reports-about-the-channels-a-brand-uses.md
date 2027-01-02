@@ -45,6 +45,17 @@ in the API and the chat's tool), engagements are NULL unless all three are known
 kept. Only a refusal of every number stops the account. Which number is missing also shows which
 permission the token lacks. A post the worker published (ADR 0075) still needs all its numbers.
 
+### Later the same day: a Page's posts are read together
+
+Post by post, a refused count made five calls for each post, and Meta stopped the next reading after
+one post (`rate_limited`). The numbers of a Page's posts now come with its list of posts, 25 to a
+call. When that call is refused, each number is asked alone once, and the refused ones are left out
+of the pages that follow. What was read before a stop is saved, and the next run goes on with the
+rest. Reach that Meta gives no row for is NULL, and the other numbers are kept. Instagram is still
+read post by post. The worker now logs Meta's status, code, subcode and usage headers for a refused
+call (no token, no address): the stored reason is only its kind, which was not enough to tell which
+limit was reached.
+
 ## Consequences
 
 - An Instagram-first brand gets a report as soon as its account is connected; no website is needed.

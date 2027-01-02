@@ -10,6 +10,13 @@ import type { PostNumbers } from '../domain/post-insights.js';
 import type { ChannelAccountId, PostingFailure } from '../domain/publishing.js';
 import type { PostTarget, StoredChannelAccount } from './publishing-ports.js';
 
+/** What was read of several posts at once; `stopped` says why the rest was not. */
+export interface ManyNumbers {
+  /** By the post's id. A post the platform did not list is not in it. */
+  readonly found: ReadonlyMap<string, PostNumbers>;
+  readonly stopped: PostingFailure | null;
+}
+
 /** Reads what a platform reports for a whole account (ADR 0081). Nothing here writes to it. */
 export interface ChannelReader {
   /** How many people follow the account now; null when the platform does not say. */
@@ -22,6 +29,15 @@ export interface ChannelReader {
     since: Date,
     limit: number,
   ): Promise<Result<readonly ListedPost[], PostingFailure>>;
+  /**
+   * The numbers of the posts named, all made since `since`, in as few calls as the platform
+   * allows; undefined where it only answers for one post at a time.
+   */
+  manyNumbers(
+    target: PostTarget,
+    externalIds: readonly string[],
+    since: Date,
+  ): Promise<ManyNumbers | undefined>;
 }
 
 /** An account, named by the platform's own id: another account connected later is another one. */

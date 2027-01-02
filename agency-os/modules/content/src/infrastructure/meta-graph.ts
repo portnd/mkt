@@ -7,7 +7,24 @@ import type { PostingError, PostingFailure } from '../domain/publishing.js';
 export const PUBLISHING_GRAPH_VERSION = 'v27.0';
 export const GRAPH = 'https://graph.facebook.com';
 
-const errorBody = z.object({ error: z.object({ code: z.number() }) });
+const errorBody = z.object({
+  error: z.object({ code: z.number(), error_subcode: z.number().optional() }),
+});
+
+/** A call Meta refused, in its own numbers: safe to log, since it names no token and no person. */
+export interface MetaRefusal {
+  readonly status: number;
+  readonly code: number | undefined;
+  readonly subcode: number | undefined;
+  /** What Meta says of the calls used up, for the app and for the account; null when it does not. */
+  readonly appUsage: string | null;
+  readonly accountUsage: string | null;
+}
+
+export interface GraphOptions {
+  readonly fetch?: typeof fetch | undefined;
+  readonly onRefusal?: ((refusal: MetaRefusal) => void) | undefined;
+}
 
 /** Meta's codes for too many calls, per app, user, account or Page. */
 const THROTTLED = new Set([4, 17, 32, 341, 613, 80_001, 80_002]);
@@ -41,7 +58,7 @@ function refusal(status: number, code: number | undefined, phase: Phase): Postin
 export type Answer = Result<unknown, PostingFailure>;
 
 /** The tokens travel in a header, never in an address, so no access log can hold one. */
-export function graphClient(options: { readonly fetch?: typeof fetch | undefined }) {
+export function graphClient(options: GraphOptions) {
   const send = options.fetch ?? fetch;
   return async (
     url: string,
@@ -64,6 +81,14 @@ export function graphClient(options: { readonly fetch?: typeof fetch | undefined
     if (response.ok) return body === undefined ? err(noAnswer(phase)) : ok(body);
     const parsed = errorBody.safeParse(body);
     const code = parsed.success ? parsed.data.error.code : undefined;
+    const usage = (name: string) => response.headers.get(name)?.slice(0, 500) ?? null;
+    options.onRefusal?.({
+      status: response.status,
+      code,
+      subcode: parsed.success ? parsed.data.error.error_subcode : undefined,
+      appUsage: usage('x-app-usage'),
+      accountUsage: usage('x-business-use-case-usage'),
+    });
     return err(refusal(response.status, code, phase));
   };
 }
