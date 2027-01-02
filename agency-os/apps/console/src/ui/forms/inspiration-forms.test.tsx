@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '../../server/actions/form-state';
@@ -11,7 +11,7 @@ import {
   CreateInboxKeyForm,
   INBOX_URL,
   inboxExample,
-  InboxKeyNotice,
+  InboxKeyMade,
 } from './inspiration-forms';
 
 afterEach(cleanup);
@@ -59,57 +59,68 @@ describe('inbox keys', () => {
     expect(example).toContain('"text"');
   });
 
-  it('shows the new key once, with a copy button and the example', async () => {
+  const MADE = {
+    status: 'made',
+    message: 'สร้างกุญแจ "Grok Bot" แล้ว',
+    label: 'Grok Bot',
+    secret: SECRET,
+  } as const satisfies InboxKeyState;
+
+  it('shows the steps with what to copy at the step that needs it', async () => {
     const user = userEvent.setup();
-    const made: InboxKeyState = {
-      status: 'made',
-      message: 'สร้างกุญแจ "Grok Bot" แล้ว',
-      label: 'Grok Bot',
-      secret: SECRET,
-    };
-    render(<InboxKeyNotice state={made} />);
-    expect(screen.getByLabelText('กุญแจ')).toHaveProperty('value', SECRET);
-    expect(screen.getByText(/เห็นครั้งเดียว/)).toBeTruthy();
+    render(<InboxKeyMade state={MADE} onDone={vi.fn()} />);
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'กุญแจใหม่' }));
+    expect(screen.getByText(/เห็นได้ครั้งเดียว/)).toBeTruthy();
     expect(document.querySelector('pre')?.textContent).toContain(`Bearer ${SECRET}`);
-    expect(screen.getByText(CONNECTOR_URL)).toBeTruthy();
     // The names Grok Bot shows in Thai and in English, so the steps match either screen.
     for (const name of [/เพิ่มตัวเชื่อมต่อแบบกำหนดเอง.*Add a custom connector/, /เพิ่มปลั๊กอิน.*Add plugin/]) {
       expect(screen.getByText(name)).toBeTruthy();
     }
-    await user.click(screen.getByRole('button', { name: 'คัดลอกค่า Authorization' }));
+    const [, , url, key] = screen.getAllByRole('listitem');
+    if (url === undefined || key === undefined) throw new Error('a step is missing');
+    await user.click(within(url).getByRole('button', { name: 'คัดลอก URL' }));
+    expect(await navigator.clipboard.readText()).toBe(CONNECTOR_URL);
+    await user.click(within(key).getByRole('button', { name: 'คัดลอกกุญแจ' }));
     expect(await navigator.clipboard.readText()).toBe(`Bearer ${SECRET}`);
-    await user.click(screen.getByRole('button', { name: 'คัดลอกกุญแจ' }));
   });
 
-  it('shows an ordinary notice for any other state', () => {
-    render(<InboxKeyNotice state={{ status: 'error', message: 'มีกุญแจมากเกินไป' }} />);
-    expect(screen.getByText('มีกุญแจมากเกินไป')).toBeTruthy();
-    expect(screen.queryByLabelText('กุญแจ')).toBeNull();
-  });
-
-  it('sends the name and shows the key the action returns', async () => {
+  it('puts the key in place of the form, and the form back once the person is done', async () => {
     const user = userEvent.setup();
     const seen: Record<string, FormDataEntryValue>[] = [];
     const action = vi.fn((_previous: InboxKeyState, form: FormData) => {
       seen.push(Object.fromEntries(form.entries()));
-      return Promise.resolve<InboxKeyState>({
-        status: 'made',
-        message: 'สร้างแล้ว',
-        label: 'Grok Bot ของแกม',
-        secret: SECRET,
-      });
+      return Promise.resolve<InboxKeyState>({ ...MADE });
     });
     render(<CreateInboxKeyForm action={action} />);
-    expect(screen.getByRole('form', { name: 'สร้างกุญแจส่งลิงก์' })).toBeTruthy();
+    const make = async (): Promise<void> => {
+      await user.click(screen.getByRole('button', { name: 'สร้างกุญแจ' }));
+      expect(await screen.findByRole('region', { name: 'กุญแจใหม่' })).toBeTruthy();
+    };
     await user.type(screen.getByLabelText(/ชื่อกุญแจ/), 'Grok Bot ของแกม');
-    await user.click(screen.getByRole('button', { name: 'สร้างกุญแจ' }));
-    expect(await screen.findByLabelText('กุญแจ')).toHaveProperty('value', SECRET);
-    expect(seen[0]).toEqual({ label: 'Grok Bot ของแกม' });
     await user.click(screen.getByRole('checkbox', { name: /รับคำถาม/ }));
+    await make();
+    expect(seen[0]).toEqual({ label: 'Grok Bot ของแกม', answersQuestions: 'on' });
+    // Nothing of the form stays: an emptied box beside a new key reads as a setting that was lost.
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'วางกุญแจแล้ว ปิดส่วนนี้' }));
+    expect(screen.queryByRole('region', { name: 'กุญแจใหม่' })).toBeNull();
+    expect(document.body.textContent).not.toContain(SECRET);
+    expect(screen.getByLabelText(/ชื่อกุญแจ/)).toHaveProperty('value', '');
+    await make();
+    expect(seen[1]).toEqual({ label: '' });
+  });
+
+  it('keeps the form and says why when a key could not be made', async () => {
+    const user = userEvent.setup();
+    const action = vi.fn(() =>
+      Promise.resolve<InboxKeyState>({ status: 'error', message: 'มีกุญแจมากเกินไป' }),
+    );
+    render(<CreateInboxKeyForm action={action} />);
     await user.click(screen.getByRole('button', { name: 'สร้างกุญแจ' }));
-    await vi.waitFor(() => {
-      expect(seen[1]).toMatchObject({ answersQuestions: 'on' });
-    });
+    expect(await screen.findByText('มีกุญแจมากเกินไป')).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'สร้างกุญแจส่งลิงก์' })).toBeTruthy();
   });
 });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { InboxKeyState } from '../../server/actions/growth-handlers';
 import {
   DEFAULT_INBOX_KEY_LABEL,
@@ -10,7 +10,7 @@ import {
   INSPIRATION_TEXT_MAX,
 } from '../../server/actions/growth-inputs';
 import { IDLE, type FormState } from '../../server/actions/form-state';
-import { Button, describedBy, Field, INPUT_CLASS } from '../components';
+import { Button, CHIP_CLASS, describedBy, Field, ICON, Icon, INPUT_CLASS } from '../components';
 import { FormNotice } from './form-notice';
 import { fieldError, useActionForm, type FormAction } from './use-action-form';
 
@@ -111,65 +111,93 @@ function CopyButton({ text, label }: { readonly text: string; readonly label: st
   );
 }
 
-/** The new key, shown once, with a ready-to-send example. */
-export function InboxKeyNotice({ state }: { readonly state: InboxKeyState }): ReactNode {
-  if (state.status !== 'made') return <FormNotice state={state} />;
+/**
+ * The new key, shown once, in place of the form that made it: only what connecting takes, each
+ * copy button at the step that needs it. It stays until the person says they are done.
+ */
+export function InboxKeyMade({
+  state,
+  onDone,
+}: {
+  readonly state: Extract<InboxKeyState, { status: 'made' }>;
+  readonly onDone: () => void;
+}): ReactNode {
+  const panel = useRef<HTMLElement>(null);
+  // The button that was pressed is gone with the form, so the keyboard and screen reader go on here.
+  useEffect(() => {
+    panel.current?.focus();
+  }, []);
   const example = inboxExample(state.secret);
   return (
-    <div role="status" className="space-y-3 rounded-md bg-ok-soft px-3 py-3 text-sm text-ok">
-      <p className="font-semibold">{state.message}</p>
-      <p>กุญแจนี้เห็นครั้งเดียว ปิดหน้านี้แล้วจะไม่เห็นอีก ถ้าหายให้เพิกถอนแล้วสร้างใหม่</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          readOnly
-          aria-label="กุญแจ"
-          value={state.secret}
-          className={`${INPUT_CLASS} font-mono text-xs`}
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
-        />
-        <CopyButton text={state.secret} label="คัดลอกกุญแจ" />
+    <section
+      ref={panel}
+      tabIndex={-1}
+      aria-label="กุญแจใหม่"
+      className="space-y-4 rounded-md border border-line p-4 text-sm"
+    >
+      <div className="space-y-1">
+        <p role="status" className="text-base font-semibold text-ok">
+          {state.message}
+        </p>
+        <p className="text-muted">กุญแจเห็นได้ครั้งเดียว วางใน Grok Bot ให้เสร็จก่อนปิด</p>
       </div>
-      <div className="space-y-2">
-        <p className="font-semibold">ต่อกับ Grok Bot (ทำครั้งเดียว ในแอปบนคอมพิวเตอร์)</p>
-        <ol className="list-decimal space-y-1 pl-5">
-          <li>
-            เปิด "เชื่อมต่อแอป" (Connect apps) เลื่อนลงล่างสุด แล้วกด "เพิ่มตัวเชื่อมต่อแบบกำหนดเอง" (Add a custom
-            connector)
-          </li>
-          <li>"ชื่อ" (Name) ใส่ Agency OS และ "ประเภท" (Type) เลือก "HTTPS ระยะไกล" (Remote HTTPS)</li>
-          <li>
+      <ol className="list-decimal space-y-4 pl-5">
+        <li>
+          ในแอป Grok Bot บนคอมพิวเตอร์ เปิด "เชื่อมต่อแอป" (Connect apps) เลื่อนลงล่างสุด แล้วกด
+          "เพิ่มตัวเชื่อมต่อแบบกำหนดเอง" (Add a custom connector)
+        </li>
+        <li>"ชื่อ" (Name) ใส่ Agency OS และ "ประเภท" (Type) เลือก "HTTPS ระยะไกล" (Remote HTTPS)</li>
+        <li className="space-y-2">
+          <p>
             "URL เซิร์ฟเวอร์" (Server URL) ใส่{' '}
             <span className="font-mono break-all">{CONNECTOR_URL}</span>
-          </li>
-          <li>
-            "ส่วนหัว HTTP" (HTTP headers) ช่อง "คีย์" พิมพ์ Authorization ส่วนช่อง "ค่า" ข้างกัน
-            วางค่าที่คัดลอกจากปุ่มด้านล่าง ช่องอื่นเว้นว่าง
-          </li>
-          <li>กด "เพิ่มปลั๊กอิน" (Add plugin)</li>
-        </ol>
-        <div className="flex flex-wrap gap-2">
-          <CopyButton text={CONNECTOR_URL} label="คัดลอก Server URL" />
-          <CopyButton text={`Bearer ${state.secret}`} label="คัดลอกค่า Authorization" />
+          </p>
+          <CopyButton text={CONNECTOR_URL} label="คัดลอก URL" />
+        </li>
+        <li className="space-y-2">
+          <p>"ส่วนหัว HTTP" (HTTP headers) ช่อง "คีย์" พิมพ์ Authorization แล้ววางกุญแจในช่อง "ค่า" ข้างกัน</p>
+          <CopyButton text={`Bearer ${state.secret}`} label="คัดลอกกุญแจ" />
+        </li>
+        <li>กด "เพิ่มปลั๊กอิน" (Add plugin)</li>
+      </ol>
+      <Button type="button" onClick={onDone}>
+        วางกุญแจแล้ว ปิดส่วนนี้
+      </Button>
+      <details>
+        <summary className={`${CHIP_CLASS} list-none`}>
+          ใช้บอตอื่นหรือ Postman
+          <Icon path={ICON.down} className="size-4" />
+        </summary>
+        <div className="mt-3 space-y-2">
+          <pre className="overflow-x-auto rounded-md border border-line bg-paper p-3 font-mono text-xs text-ink">
+            {example}
+          </pre>
+          <CopyButton text={example} label="คัดลอกคำสั่ง" />
         </div>
-      </div>
-      <p>ถ้าใช้บอตอื่นหรือ Postman ใช้คำสั่งนี้ส่งลิงก์ได้:</p>
-      <pre className="overflow-x-auto rounded-md border border-line bg-paper p-3 font-mono text-xs text-ink">
-        {example}
-      </pre>
-      <CopyButton text={example} label="คัดลอกตัวอย่าง" />
-    </div>
+      </details>
+    </section>
   );
 }
 
+/** Makes a key for a bot. Once it is made the form gives way to the key, so nothing looks unset. */
 export function CreateInboxKeyForm({
   action,
 }: {
   readonly action: FormAction<InboxKeyState>;
 }): ReactNode {
   const { state, pending, formRef, onSubmit } = useActionForm<InboxKeyState>(action, IDLE, 'made');
+  const [done, setDone] = useState<InboxKeyState | null>(null);
   const error = fieldError(state, 'label');
+  if (state.status === 'made' && state !== done) {
+    return (
+      <InboxKeyMade
+        state={state}
+        onDone={() => {
+          setDone(state);
+        }}
+      />
+    );
+  }
   return (
     <form
       ref={formRef}
@@ -193,11 +221,10 @@ export function CreateInboxKeyForm({
           {...describedBy('inbox-key-label', error)}
         />
       </Field>
-      <label className="flex min-h-11 items-start gap-3 py-2 text-sm">
+      <label className="py-2 text-sm">
         <input
           type="checkbox"
           name="answersQuestions"
-          className="mt-0.5 size-5 accent-accent"
           aria-describedby="inbox-key-questions-hint"
         />
         <span>
@@ -207,7 +234,7 @@ export function CreateInboxKeyForm({
           </span>
         </span>
       </label>
-      <InboxKeyNotice state={state} />
+      {state.status === 'made' ? null : <FormNotice state={state} />}
       <Button type="submit" disabled={pending}>
         {pending ? 'กำลังสร้าง…' : 'สร้างกุญแจ'}
       </Button>

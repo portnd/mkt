@@ -144,9 +144,7 @@ export default async function InspirationPage({
         <Card title="กุญแจสำหรับบอต">
           <div className="space-y-4">
             <p className="max-w-3xl text-sm text-muted">
-              ใช้ต่อบอตของคุณ (เช่น Grok Bot) เข้ากับแบรนด์นี้ บอตส่งลิงก์เข้ามาได้
-              และรับคำถามไปถามแล้วตอบกลับได้ถ้าเลือกไว้ตอนสร้าง อ่านข้อมูลอื่นหรืออนุมัติอะไรไม่ได้ เพิกถอนได้ทุกเมื่อ
-              และเห็นตัวกุญแจได้ครั้งเดียวตอนสร้าง
+              ต่อบอตของคุณ เช่น Grok Bot เข้ากับแบรนด์นี้ บอตอ่านข้อมูลอื่นหรืออนุมัติอะไรไม่ได้ และเพิกถอนได้ทุกเมื่อ
             </p>
             <InboxKeyList
               keys={keys}
@@ -155,6 +153,7 @@ export default async function InspirationPage({
                   action={revokeInboxKeyAction.bind(null, tenantId, brandId, key.id)}
                   label="เพิกถอน"
                   pendingLabel="กำลังเพิกถอน…"
+                  variant="secondary"
                 />
               )}
             />
