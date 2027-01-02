@@ -1,4 +1,5 @@
 /** What whole accounts did, against PostgreSQL 17 and a pretend platform (ADR 0081). */
+import { readFile } from 'node:fs/promises';
 import { Secret } from '@agency-os/config';
 import { createDatabase, type Database } from '@agency-os/db';
 import { AppError, err, ok, uuidV7Generator, type Result, type TenantId } from '@agency-os/kernel';
@@ -317,6 +318,26 @@ describe('channel results (PostgreSQL)', () => {
     await runner.collect(ref.tenantId);
     expect(channels.manyNumbers.mock.lastCall?.[1]).toEqual(['4']);
     expect(posts.read).not.toHaveBeenCalled();
+  });
+
+  it('clears the 0s stored as the reach of Facebook posts, and nothing else (0097)', async () => {
+    const shown = async (ref: BrandRef) =>
+      Object.fromEntries(
+        (await only(ref)).topPosts.map((row) => [row.externalId, row.metrics?.reach]),
+      );
+    const { ref: facebook } = await connected('facebook');
+    const { ref: instagram } = await connected('instagram');
+    channels.posts.mockResolvedValue(ok([post('1', 1), post('2', 2)]));
+    posts.read.mockImplementation((_to, asked) =>
+      Promise.resolve(ok({ ...NUMBERS, reach: asked.externalId === '1' ? 0 : 5 })),
+    );
+    await runner.collect(facebook.tenantId);
+    await runner.collect(instagram.tenantId);
+    const file = '../../../platform/db/migrations/0097_content_facebook_reach_unknown.sql';
+    const sql = await readFile(new URL(file, import.meta.url), 'utf8');
+    await withClient(adminUrl, (client) => client.query(sql));
+    expect(await shown(facebook)).toEqual({ '1': null, '2': 5 });
+    expect(await shown(instagram)).toEqual({ '1': 0, '2': 5 });
   });
 
   it('asks again for a post that was not answered, not for one that has no numbers', async () => {

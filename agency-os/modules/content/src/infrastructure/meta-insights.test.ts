@@ -105,12 +105,22 @@ describe('Facebook', () => {
   it('counts a post nobody reacted to as 0', async () => {
     const { reader } = meta(
       { body: {} },
-      { body: { data: [row('post_total_media_view_unique', 0)] } },
+      { body: { data: [row('post_total_media_view_unique', 7)] } },
     );
     expect(await reader.read(target('facebook'), { kind: 'text', externalId: '100_9' })).toEqual({
       ok: true,
-      value: { reach: 0, engagements: 0, saves: 0, shares: 0 },
+      value: { reach: 7, engagements: 0, saves: 0, shares: 0 },
     });
+  });
+
+  it("does not take Meta's reach of 0 for a number", async () => {
+    const { reader } = meta(
+      { body: { shares: { count: 3 } } },
+      { body: { data: [row('post_total_media_view_unique', 0)] } },
+    );
+    expect(
+      await reader.read(target('facebook'), { kind: 'text', externalId: '100_9' }),
+    ).toMatchObject({ error: { outcome: 'retry', error: 'unreachable' } });
   });
 
   const refused = (code: number) => ({ status: 400, body: { error: { code } } });

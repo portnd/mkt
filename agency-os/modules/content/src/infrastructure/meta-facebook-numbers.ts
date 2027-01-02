@@ -8,8 +8,8 @@ import {
   FACEBOOK_FIELDS,
   FACEBOOK_REACH,
   facebookPost,
+  facebookReach,
   insightsBody,
-  valuesOf,
   whole,
   withheld,
 } from './meta-insights.js';
@@ -45,11 +45,7 @@ const READ: Readonly<Record<Field, (row: Row) => number | null>> = {
   comments: (row) => whole(row.comments?.summary.total_count),
   // Meta leaves the field out of a post nobody shared.
   shares: (row) => whole(row.shares?.count),
-  // No row means no number yet, which is not 0.
-  reach: (row) => {
-    const value = row.insights && valuesOf(row.insights).get(FACEBOOK_REACH);
-    return value === undefined ? null : whole(value);
-  },
+  reach: (row) => (row.insights === undefined ? null : facebookReach(row.insights)),
 };
 
 function numbersOf({ reactions, comments, shares, reach }: Counts): PostNumbers {
