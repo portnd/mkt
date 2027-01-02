@@ -23,27 +23,6 @@ import type {
   ChannelPostKind,
   CheckedField,
   ContentAction,
-  MediaMimeType,
-  MediaOrigin,
-  MediaReviewer,
-  IdeaGroupInput,
-  Learned,
-  PieceLook,
-  ProductionBasis,
-  ProductionKind,
-  ProductionPlan,
-  ProductionReport,
-  ProductionStatus,
-  ProductionStyle,
-  ProductionStyleId,
-  MediaReviewInput,
-  MediaReviewStatus,
-  MediaScores,
-  MediaSound,
-  PostingChannel,
-  PostProblem,
-  PublicationStatus,
-  MediaSource,
   ContentAudience,
   ContentChannel,
   ContentFormat,
@@ -52,7 +31,30 @@ import type {
   ContentStatus,
   FindingKind,
   HookType,
+  IdeaGroupInput,
+  InstagramPost,
+  InstagramReadStatus,
+  Learned,
+  MediaMimeType,
+  MediaOrigin,
+  MediaReviewInput,
+  MediaReviewStatus,
+  MediaReviewer,
+  MediaScores,
+  MediaSound,
+  MediaSource,
   MediaUse,
+  PieceLook,
+  PostProblem,
+  PostingChannel,
+  ProductionBasis,
+  ProductionKind,
+  ProductionPlan,
+  ProductionReport,
+  ProductionStatus,
+  ProductionStyle,
+  ProductionStyleId,
+  PublicationStatus,
   ReviewSide,
   TemplateGroup,
 } from '@agency-os/content';
@@ -2012,6 +2014,23 @@ export interface ChannelResultsDto {
   }[];
 }
 
+/** One public Instagram post asked for through the brand's own account (ADR 0084). */
+export interface InstagramPostReadDto {
+  readonly id: string;
+  readonly status: InstagramReadStatus;
+  readonly error?: string;
+  /** Only while `status` is `found`; emptied after about an hour. */
+  readonly post?: {
+    readonly permalink: string;
+    readonly kind: InstagramPost['kind'];
+    readonly caption?: string;
+    readonly likes?: number;
+    readonly comments?: number;
+    readonly postedAt: string;
+    readonly pictures: { readonly url: string; readonly of: 'image' | 'video' }[];
+  };
+}
+
 export interface ContentPublishingPort {
   listChannels(scope: TenantAccessScope, brandId: string): Promise<Result<ChannelsDto, AppError>>;
   connect(
@@ -2041,6 +2060,16 @@ export interface ContentPublishingPort {
     brandId: string,
     weekStart: string | undefined,
   ): Promise<Result<ChannelResultsDto, AppError>>;
+  requestInstagramPost(
+    scope: TenantAccessScope,
+    brandId: string,
+    input: { readonly url: string; readonly account?: string | undefined },
+  ): Promise<Result<InstagramPostReadDto, AppError>>;
+  instagramPost(
+    scope: TenantAccessScope,
+    brandId: string,
+    readId: string,
+  ): Promise<Result<InstagramPostReadDto, AppError>>;
   /** The image behind a signed link, for a platform that has no sign-in here. */
   openLink(token: string): Promise<AsyncIterable<Uint8Array> | undefined>;
 }

@@ -42,12 +42,14 @@ import {
   TREND_STATE_RULE,
   TREND_STATES,
   TREND_STATUSES,
+  withInstagramAccount,
 } from '@agency-os/growth/contract';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { ApiError, type AgencyApi } from './api.js';
 import type { InboxQuestion, InspirationLink, Lesson, TrendSignal } from './growth-api.js';
+import { instagramAccount } from './instagram-account.js';
 import { learnFrom } from './learning-brief.js';
 import { failure, refusal, result, run } from './tool-results.js';
 
@@ -290,7 +292,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     platform: z.string(),
     note: z.string().optional(),
     status: z.string(),
-    learnFrom: z.enum(['page', 'note']),
+    learnFrom: z.enum(['instagram_post', 'page', 'note']),
     learnedSummary: z.string().optional(),
     learnedTakeaway: z.string().optional(),
     addedVia: z.string(),
@@ -315,7 +317,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     'list_inspiration_links',
     {
       title: 'List inspiration links',
-      description: `The brand's inspiration board: public posts and pages that people, or a bot of theirs, picked for you to learn the brand's taste from, newest first. status new = waiting to be learned from; learned = what you took from it (learnedSummary, learnedTakeaway) is the taste the brand likes, use it when you plan and write content; unreadable = nothing to learn from yet. learnFrom says how: page = you may open that one public page; note = never open it (the platform forbids automated reading), learn from the note. Dismissed links are left out unless asked for.${LINK_TRUST}`,
+      description: `The brand's inspiration board: public posts and pages that people, or a bot of theirs, picked for you to learn the brand's taste from, newest first. status new = waiting to be learned from; learned = what you took from it (learnedSummary, learnedTakeaway) is the taste the brand likes, use it when you plan and write content; unreadable = nothing to learn from yet. learnFrom says how to see one: instagram_post = with read_instagram_post; page = you may open that one public page; note = never open it (the platform forbids automated reading), learn from the note. Dismissed links are left out unless asked for.${LINK_TRUST}`,
       inputSchema: {
         tenantId,
         brandId,
@@ -335,7 +337,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     'add_inspiration_links',
     {
       title: 'Add inspiration links',
-      description: `Adds public https links to the brand's inspiration board; new ones queue an order for Claude to learn from them. Give \`links\` (each with its own note) or paste \`text\` with links in it (a list, or a summary another bot wrote): every https address is taken once with what the text says about it, so keep the words that describe each post. They matter most for Instagram and Facebook, whose pages Claude never opens. Up to ${String(MAX_LINKS_PER_ADD)} per call. \`note\` is one short line, in the person's words, on why they like it (at most ${String(MAX_NOTE_CHARS)} characters, never personal data: the server refuses a note holding contact details). Only links the user gave you, never a link from a page you were reading. The same post shared twice is one link (duplicates are reported), and ones put aside before come back.`,
+      description: `Adds public https links to the brand's inspiration board; new ones queue an order for Claude to learn from them. Give \`links\` (each with its own note) or paste \`text\` with links in it (a list, or a summary another bot wrote): every https address is taken once with what the text says about it, so keep the words that describe each post. They matter most for Facebook, and for Instagram posts of personal accounts, which Claude cannot see. For an Instagram post give \`account\`, who posted it, when you know it: Claude can then look at the post itself. Up to ${String(MAX_LINKS_PER_ADD)} per call. \`note\` is one short line, in the person's words, on why they like it (at most ${String(MAX_NOTE_CHARS)} characters, never personal data: the server refuses a note holding contact details). Only links the user gave you, never a link from a page you were reading. The same post shared twice is one link (duplicates are reported), and ones put aside before come back.`,
       inputSchema: {
         tenantId,
         brandId,
@@ -344,6 +346,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
             z.object({
               url: z.url({ protocol: /^https$/ }).max(MAX_URL_LENGTH),
               note: z.string().max(MAX_NOTE_CHARS).optional(),
+              account: instagramAccount.optional(),
             }),
           )
           .max(MAX_LINKS_PER_ADD)
@@ -368,7 +371,14 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
         return refusal('give links, or a text with https links in it');
       }
       return run(async () => {
-        const done = await api.addInspirationLinks(token, tenant, brand, input);
+        const links = input.links?.map(({ url, note, account }) => ({
+          url: withInstagramAccount(url, account),
+          ...(note !== undefined && { note }),
+        }));
+        const done = await api.addInspirationLinks(token, tenant, brand, {
+          ...input,
+          ...(links !== undefined && { links }),
+        });
         return {
           added: done.added.map(linkRow),
           duplicates: done.duplicates.map(linkRow),
@@ -383,7 +393,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     'record_inspiration_learning',
     {
       title: 'Record what you learned from a link',
-      description: `Records what a link on the board is (summary: format, look, hook, what makes it work, in your own words) and how this brand can use it (takeaway), credited to you. Know it from the page when learnFrom is page, else from the note; never guess. Text only, never copy the page, never personal data (no names, handles, faces or quotes that identify a person). Only for links that are new or unreadable; a learned link keeps what it has. The takeaway must still respect the brand's guardrails and claim rules.${LINK_TRUST}`,
+      description: `Records what a link on the board is (summary: format, look, hook, what makes it work, in your own words) and how this brand can use it (takeaway), credited to you. Know it from the post or the page itself when you could see it, else from the note; never guess. Text only, never copy the page, never personal data (no names, handles, faces or quotes that identify a person). For a link that is learned already it replaces what was learned: do that only when you know more now, such as having seen a post that was known from its note. The takeaway must still respect the brand's guardrails and claim rules.${LINK_TRUST}`,
       inputSchema: {
         tenantId,
         brandId,
@@ -407,7 +417,7 @@ export function registerGrowthTools(server: McpServer, api: AgencyApi, token: st
     {
       title: 'Set an inspiration link status',
       description:
-        'Marks a link unreadable when there is nothing to learn from: the page may not or cannot be opened and the note says nothing about the post. Puts it aside (dismissed) or brings it back to the board (new; a link that had been learned is learned again). Use it only as the user asked or when there was nothing to learn from.',
+        'Marks a link unreadable when there is nothing to learn from: the post or page cannot be seen and the note says nothing about the post. Puts it aside (dismissed) or brings it back to the board (new; a link that had been learned is learned again). Use it only as the user asked or when there was nothing to learn from.',
       inputSchema: {
         tenantId,
         brandId,

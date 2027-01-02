@@ -215,6 +215,8 @@ const app = await buildApp({
     itemPublishing: unused,
     markNotPosted: unused,
     channelResults: unused,
+    requestInstagramPost: unused,
+    instagramPost: unused,
     openLink: unused,
   },
   clientRead: {

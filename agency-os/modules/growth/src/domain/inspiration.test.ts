@@ -10,6 +10,7 @@ import {
   platformOf,
   validateLearning,
   validateNote,
+  withInstagramAccount,
 } from './inspiration.js';
 
 const ok = (raw: string) => {
@@ -97,7 +98,7 @@ http://not-https.example/x`;
 
 - [Chrome red](https://www.instagram.com/reel/CCC/) — แดงโครม ถ่ายใกล้ แสงแข็ง`;
     expect(words(text)).toEqual([
-      ['https://www.instagram.com/p/BBB/?igsh=1', 'เล็บนู้ดขอบทอง จาก โทนนู้ดอมชมพู ทรงอัลมอนด์'],
+      ['https://www.instagram.com/some.shop/p/BBB/', 'เล็บนู้ดขอบทอง จาก โทนนู้ดอมชมพู ทรงอัลมอนด์'],
       ['https://www.instagram.com/reel/CCC/', 'Chrome red — แดงโครม ถ่ายใกล้ แสงแข็ง'],
     ]);
   });
@@ -126,6 +127,47 @@ https://a.example/2 https://a.example/3 ลายจุด`;
 
   it('finds nothing in text without addresses', () => {
     expect(extractLinks('ไม่มีลิงก์ https:// หรือ www.example.com')).toEqual([]);
+  });
+});
+
+describe('an Instagram post with its account', () => {
+  const POST = 'https://www.instagram.com/p/DhjFkxNDylL/';
+
+  it('puts the account in front of the post, as Instagram writes it', () => {
+    const whole = 'https://www.instagram.com/some.one_1/p/DhjFkxNDylL/';
+    for (const name of ['some.one_1', ' @Some.One_1 ']) {
+      expect(withInstagramAccount(`${POST}?igsh=x`, name)).toBe(whole);
+    }
+    expect(withInstagramAccount('https://instagram.com/other/reel/AbC_-1', 'shop')).toBe(
+      'https://www.instagram.com/shop/reel/AbC_-1/',
+    );
+  });
+
+  it('leaves every other address, and a name that is none, alone', () => {
+    for (const [url, name] of [
+      [POST, undefined],
+      [POST, 'ร้านเล็บ'],
+      [POST, 'a/../b'],
+      ['https://www.instagram.com/shop/', 'shop'],
+      ['https://www.tiktok.com/p/AAA/', 'shop'],
+      ['https://instagram.com.evil.test/p/AAA/', 'shop'],
+      ['not an address', 'shop'],
+    ] as const) {
+      expect(withInstagramAccount(url, name)).toBe(url);
+    }
+  });
+
+  it('is the same link with and without the account', () => {
+    expect(ok('https://www.instagram.com/shop/p/DhjFkxNDylL/').urlKey).toBe(ok(POST).urlKey);
+    expect(ok('https://www.instagram.com/shop/').urlKey).toBe('instagram.com/shop');
+  });
+
+  it('takes the one account a paste names with the link', () => {
+    const [link] = extractLinks(`${POST} ของ @shop.nails ชอบสี`);
+    expect(link?.url).toBe('https://www.instagram.com/shop.nails/p/DhjFkxNDylL/');
+    expect(link?.words).not.toContain('shop');
+    expect(extractLinks(`${POST} @one @two`)[0]?.url).toBe(POST);
+    expect(extractLinks(`${POST} mail me@shop.com`)[0]?.url).toBe(POST);
   });
 });
 
@@ -178,18 +220,20 @@ describe('validateLearning', () => {
 });
 
 describe('canMoveLink', () => {
-  it('lets a link be learned once, dismissed, restored or retried', () => {
+  it('lets a link be learned, learned again, dismissed, restored or retried', () => {
     expect(canMoveLink('new', 'learned')).toBe(true);
     expect(canMoveLink('new', 'unreadable')).toBe(true);
     expect(canMoveLink('unreadable', 'new')).toBe(true);
     expect(canMoveLink('dismissed', 'new')).toBe(true);
     expect(canMoveLink('learned', 'dismissed')).toBe(true);
+    expect(canMoveLink('learned', 'learned')).toBe(true);
   });
 
   it('refuses the moves that would lose what was learned or skip a step', () => {
     expect(canMoveLink('learned', 'new')).toBe(false);
-    expect(canMoveLink('learned', 'learned')).toBe(false);
     expect(canMoveLink('dismissed', 'learned')).toBe(false);
-    for (const status of INSPIRATION_STATUSES) expect(canMoveLink(status, status)).toBe(false);
+    for (const status of INSPIRATION_STATUSES) {
+      expect(canMoveLink(status, status)).toBe(status === 'learned');
+    }
   });
 });

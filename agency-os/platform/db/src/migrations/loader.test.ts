@@ -141,6 +141,7 @@ describe('loadMigrations', () => {
       'content_weekly_idea_settings',
       'growth_inbox_questions',
       'content_facebook_reach_unknown',
+      'content_instagram_post_reads',
     ]);
   });
 });

@@ -956,9 +956,9 @@ export const growthRoutes: FastifyPluginCallbackZod<{ growth: GrowthPort }> = (
       schema: {
         summary: 'Record what Claude learned from a link',
         description:
-          'Claude opened the public page: `summary` says what it is, `takeaway` how the brand ' +
-          'can use it. Text only; text holding personal data is refused. 409 when the link is ' +
-          'already learned or put aside.',
+          '`summary` says what the post or page is, `takeaway` how the brand can use it. Text only; ' +
+          'text holding personal data is refused. A learned link may be learned again, which ' +
+          'replaces what it had. 409 when the link is put aside.',
         tags: ['growth'],
         params: brandParams.extend({ linkId: z.uuid() }),
         body: z.strictObject({

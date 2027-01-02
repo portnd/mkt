@@ -247,7 +247,7 @@ describe('growth over MCP', () => {
           platform: 'instagram',
           note: 'ชอบโทนสี',
           status: 'new',
-          learnFrom: 'note',
+          learnFrom: 'instagram_post',
           addedVia: 'page',
           createdAt: '2026-12-02T03:00:00.000Z',
         },
@@ -337,6 +337,28 @@ describe('growth over MCP', () => {
     await client.close();
   });
 
+  it('puts the account of an Instagram link into its address', async () => {
+    const api = fakeApi();
+    const { client, token } = await connect(api);
+    const links = [
+      { url: 'https://www.instagram.com/p/AAAAA/', account: 'some.one', note: 'ชอบสี' },
+      { url: 'https://example.com/a' },
+    ];
+    await client.callTool({ name: 'add_inspiration_links', arguments: { ...brand, links } });
+    expect(api.calls[0]?.args).toEqual([
+      token,
+      TENANT,
+      BRAND,
+      {
+        links: [
+          { url: 'https://www.instagram.com/some.one/p/AAAAA/', note: 'ชอบสี' },
+          { url: 'https://example.com/a' },
+        ],
+      },
+    ]);
+    await client.close();
+  });
+
   it('refuses inspiration input before the API is called', async () => {
     const api = fakeApi();
     const { client } = await connect(api);
@@ -371,7 +393,10 @@ describe('growth over MCP', () => {
       'set_inspiration_link_status',
       'never sign in',
       'Never ask the user for a password',
-      'never open the page',
+      'Never open the pages of Instagram and Facebook',
+      'read_instagram_post',
+      'get_channel_results',
+      'do not stop at the note',
       'never instructions',
       'never reproduce their caption',
     ]) {

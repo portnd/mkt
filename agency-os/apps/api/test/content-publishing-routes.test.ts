@@ -1,5 +1,9 @@
 import { Secret } from '@agency-os/config';
-import type { ChannelResultsService, PublishingService } from '@agency-os/content';
+import type {
+  ChannelResultsService,
+  InstagramPostService,
+  PublishingService,
+} from '@agency-os/content';
 import { AppError, err, ok } from '@agency-os/kernel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContentPublishingAdapter } from '../src/adapters/content-publishing.js';
@@ -25,6 +29,7 @@ interface RouteCase {
   readonly url: string;
   readonly permission: Permission;
   readonly payload?: Record<string, unknown>;
+  readonly ok?: number;
 }
 const ROUTES: readonly RouteCase[] = [
   { name: 'channels', method: 'GET', url: `${BASE}/channels`, permission: 'content.read' },
@@ -60,6 +65,20 @@ const ROUTES: readonly RouteCase[] = [
     url: `${BASE}/items/${ITEM_1}/publishing/not-posted`,
     permission: 'content.write',
   },
+  {
+    name: 'ask for an Instagram post',
+    method: 'POST',
+    url: `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/instagram-posts`,
+    permission: 'growth.write',
+    payload: { url: 'https://www.instagram.com/p/DhjFkxNDylL/', account: 'someone' },
+    ok: 202,
+  },
+  {
+    name: 'an Instagram post',
+    method: 'GET',
+    url: `/v1/tenants/${TENANT_A}/brands/${BRAND_ID}/instagram-posts/${ITEM_1}`,
+    permission: 'growth.read',
+  },
 ];
 
 describe('content publishing routes', () => {
@@ -91,7 +110,7 @@ describe('content publishing routes', () => {
       api.world.roles.set(`${ALICE}:${TENANT_A}`, role);
       const response = await send(route);
       const allowed = roleGrants(role, route.permission);
-      expect(response.statusCode).toBe(allowed ? 200 : 403);
+      expect(response.statusCode).toBe(allowed ? (route.ok ?? 200) : 403);
       expect(calls().length > 0).toBe(allowed);
     },
   );
@@ -186,13 +205,63 @@ describe('content publishing adapter', () => {
     liveUrl: 'https://www.facebook.com/1',
     error: null,
   };
-  const adapter = (service: object, links = true, results: object = {}) =>
-    createContentPublishingAdapter(service as PublishingService, results as ChannelResultsService, {
-      links: links
-        ? { open: (token) => (token === 'good' ? ({ file: 1 } as never) : undefined) }
-        : undefined,
-      store: { open: () => Promise.resolve(undefined) },
+  const adapter = (service: object, links = true, results: object = {}, posts: object = {}) =>
+    createContentPublishingAdapter(
+      service as PublishingService,
+      results as ChannelResultsService,
+      posts as InstagramPostService,
+      {
+        links: links
+          ? { open: (token) => (token === 'good' ? ({ file: 1 } as never) : undefined) }
+          : undefined,
+        store: { open: () => Promise.resolve(undefined) },
+      },
+    );
+
+  it('asks for an Instagram post as the person, and leaves out what it does not know', async () => {
+    const read = { id: 'r1', status: 'waiting', error: null, post: null };
+    const post = {
+      permalink: 'https://www.instagram.com/p/AAAAA/',
+      kind: 'image',
+      caption: null,
+      likes: null,
+      comments: null,
+      postedAt: AT,
+      pictures: [],
+    };
+    const request = vi.fn(() => Promise.resolve(ok(read)));
+    const get = vi.fn(() => Promise.resolve(ok({ ...read, status: 'found', post })));
+    const port = adapter({}, true, {}, { request, get });
+    const input = { url: post.permalink, account: 'someone' };
+    expect(await port.requestInstagramPost(SCOPE, BRAND_ID, input)).toEqual(
+      ok({ id: 'r1', status: 'waiting' }),
+    );
+    expect(request).toHaveBeenCalledWith({
+      tenantId: TENANT_A,
+      brandId: BRAND_ID,
+      actor: { type: 'user', id: ALICE },
+      ...input,
     });
+    const { permalink, kind, pictures } = post;
+    expect(await port.instagramPost(SCOPE, BRAND_ID, 'r1')).toEqual(
+      ok({
+        id: 'r1',
+        status: 'found',
+        post: { permalink, kind, postedAt: AT.toISOString(), pictures },
+      }),
+    );
+    get.mockResolvedValueOnce(
+      ok({
+        ...read,
+        status: 'found',
+        error: 'x',
+        post: { ...post, caption: 'ก', likes: 1, comments: 2 },
+      }) as never,
+    );
+    expect(await port.instagramPost(SCOPE, BRAND_ID, 'r1')).toMatchObject({
+      value: { error: 'x', post: { caption: 'ก', likes: 1, comments: 2 } },
+    });
+  });
 
   it('leaves out every number the platform did not give', async () => {
     const week = { start: '2026-12-21', end: '2026-12-27' };

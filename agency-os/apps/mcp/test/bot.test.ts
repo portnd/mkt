@@ -94,6 +94,21 @@ describe('the connector for a client’s own bot (ADR 0083)', () => {
     ]);
   });
 
+  it('puts the account of an Instagram post into its address, so the post can be found', async () => {
+    const api = fakeApi();
+    const client = await connect(api);
+    const posts = [
+      { url: 'https://www.instagram.com/p/AAAAA/?igsh=x', why: 'ชอบสี', account: '@Some.One' },
+      { url: 'https://a.com/x', why: 'สวย', account: 'some.one' },
+    ];
+    await client.callTool({ name: 'send_posts', arguments: { posts } });
+    expect(api.calls[0]?.args[1]).toEqual([
+      { url: 'https://www.instagram.com/some.one/p/AAAAA/', note: 'ชอบสี' },
+      { url: 'https://a.com/x', note: 'สวย' },
+    ]);
+    expect(client.getInstructions()).toContain('give the account that posted it');
+  });
+
   it('refuses bad input before the API is called', async () => {
     const api = fakeApi();
     const client = await connect(api);

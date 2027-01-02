@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { authorizationHeader } from './auth.js';
 import { createFeedbackApi, type FeedbackApi } from './feedback-api.js';
 import { createBotApi, type BotApi } from './bot-api.js';
+import { createInstagramPostApi, type InstagramPostApi } from './instagram-post-api.js';
 import { createGrowthApi, type GrowthApi } from './growth-api.js';
 import { createInsightApi, type InsightApi } from './insight-api.js';
 import { createClientReadApi, type ClientReadApi } from './client-read-api.js';
@@ -607,6 +608,7 @@ export interface AgencyApi
     FeedbackApi,
     GrowthApi,
     BotApi,
+    InstagramPostApi,
     MediaApi,
     InsightApi,
     LaunchApi,
@@ -907,6 +909,7 @@ export function createAgencyApi(deps: {
     ...createFeedbackApi(call),
     ...createGrowthApi(call),
     ...createBotApi(call),
+    ...createInstagramPostApi(call),
     ...createMediaApi(call),
     ...createInsightApi(call),
     ...createLaunchApi(call),

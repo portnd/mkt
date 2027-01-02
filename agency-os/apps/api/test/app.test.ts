@@ -240,6 +240,8 @@ describe('cross-cutting HTTP behaviour', () => {
       '/v1/tenants/{tenantId}/brands/{brandId}/insight/planner-exports/{exportId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/insight/planner-exports/{exportId}/approve',
       '/v1/tenants/{tenantId}/brands/{brandId}/insight/planner-exports/{exportId}/reject',
+      '/v1/tenants/{tenantId}/brands/{brandId}/instagram-posts',
+      '/v1/tenants/{tenantId}/brands/{brandId}/instagram-posts/{readId}',
       '/v1/tenants/{tenantId}/brands/{brandId}/launch',
       '/v1/tenants/{tenantId}/brands/{brandId}/launch/intake',
       '/v1/tenants/{tenantId}/brands/{brandId}/launch/intake/approve',

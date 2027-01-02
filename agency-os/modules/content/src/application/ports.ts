@@ -18,6 +18,7 @@ import type { MediaAssetId } from '../domain/media.js';
 import type { MediaAssetStore, MediaReviewStore } from './media-ports.js';
 import type { IdeaStore, ProductionHelperStore, ProductionJobStore } from './production-ports.js';
 import type { ChannelResultsStore } from './channel-ports.js';
+import type { InstagramPostReadStore } from './instagram-post-ports.js';
 import type { WeeklyIdeasStore } from './weekly-ideas-ports.js';
 import type { ChannelCredentials, PublishingStore } from './publishing-ports.js';
 import type { WorkshopFileStore } from './workshop-ports.js';
@@ -235,6 +236,7 @@ export interface ContentTransaction {
   readonly publishing: PublishingStore;
   readonly channels: ChannelResultsStore;
   readonly weeklyIdeas: WeeklyIdeasStore;
+  readonly instagramPosts: InstagramPostReadStore;
   readonly credentials: ChannelCredentials;
   readonly effects: ContentEffects;
 }

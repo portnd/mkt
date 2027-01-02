@@ -551,6 +551,22 @@ export interface ContentIdeas {
   title: string;
 }
 
+export interface ContentInstagramPostReads {
+  account_name: string | null;
+  brand_id: string;
+  error: string | null;
+  finished_at: Timestamp | null;
+  id: string;
+  post: Json | null;
+  requested_at: Timestamp;
+  requested_by_id: string;
+  requested_by_type: string;
+  shortcode: string;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ContentItemEmbeddings {
   brand_id: string;
   created_at: Generated<Timestamp>;
@@ -2239,6 +2255,7 @@ export interface DB {
   'content.channel_weeks': ContentChannelWeeks;
   'content.idea_batches': ContentIdeaBatches;
   'content.ideas': ContentIdeas;
+  'content.instagram_post_reads': ContentInstagramPostReads;
   'content.item_embeddings': ContentItemEmbeddings;
   'content.item_media': ContentItemMedia;
   'content.item_metrics': ContentItemMetrics;

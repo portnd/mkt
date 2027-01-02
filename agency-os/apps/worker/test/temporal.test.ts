@@ -38,6 +38,7 @@ import {
   contentItemEmbeddingWorkflowId,
   sitePerformanceWorkflowId,
   bookingReviewRequestWorkflowId,
+  instagramPostWorkflowId,
   dealReviewRequestWorkflowId,
   brandProfileExtractionWorkflowId,
   createTemporalEventPublisher,
@@ -49,6 +50,7 @@ import {
 } from '../src/workflows/approval-gate.js';
 import { brandDocumentEmbedding } from '../src/workflows/embed-brand-document.js';
 import { brandProfileExtraction } from '../src/workflows/extract-brand-profile.js';
+import { instagramPostRead } from '../src/workflows/instagram-post.js';
 
 const NAMESPACE = 'agency-os';
 const { adminUrl, appUrl, relayUrl } = inject('postgres');
@@ -430,6 +432,17 @@ describe('createTemporalEventPublisher', () => {
     expect(await handle.result()).toBe('embedded');
   });
 
+  it('reads an asked-for Instagram post once, even when the event is delivered twice', async () => {
+    const readId = randomUUID();
+    const asked = event('content.instagram_post_requested', { readId, brandId: randomUUID() });
+    await publisher().publish(asked);
+    await publisher().publish(asked);
+    const handle = client.workflow.getHandle(instagramPostWorkflowId(readId));
+    expect((await handle.describe()).type).toBe('instagramPostRead');
+    // It would wait an hour to empty what was read.
+    await handle.terminate();
+  });
+
   it('starts one extraction per request, even when the event is delivered twice', async () => {
     const extractionId = randomUUID();
     const requested = event('brand_profile.extraction_requested', {
@@ -517,6 +530,7 @@ describe('createTemporalEventPublisher', () => {
     ['brand_profile.extraction_requested', { extractionId: 'not-a-uuid', brandId: randomUUID() }],
     ['web.performance_run_requested', { runId: 'not-a-uuid', brandId: randomUUID() }],
     ['web.performance_run_requested', { runId: randomUUID() }],
+    ['content.instagram_post_requested', { readId: 'not-a-uuid', brandId: randomUUID() }],
     ['booking.completed', { bookingId: 'not-a-uuid', brandId: randomUUID() }],
     ['pipeline.deal_stage_changed', { dealId: randomUUID(), brandId: randomUUID(), to: 'won' }],
   ])(
@@ -694,5 +708,39 @@ describe('end to end: approvals service → outbox → relay → Temporal → ac
       return result.rows[0]?.status;
     });
     expect(status).toBe('embedded');
+  });
+});
+
+describe('instagramPostRead', () => {
+  async function readPost(readInstagramPost: () => Promise<string>) {
+    const taskQueue = `instagram-${randomUUID()}`;
+    const input = { tenantId: randomUUID(), readId: randomUUID() };
+    const forgetInstagramPost = vi.fn(() => Promise.resolve());
+    const worker = await startWorker(taskQueue, { readInstagramPost, forgetInstagramPost });
+    try {
+      const outcome = await client.workflow.execute(instagramPostRead, {
+        taskQueue,
+        workflowId: taskQueue,
+        args: [input, 10],
+      });
+      return { input, outcome, forgetInstagramPost };
+    } finally {
+      await worker.stop();
+    }
+  }
+
+  it('reads the post, then empties it', async () => {
+    const read = vi.fn(() => Promise.resolve('found'));
+    const { input, outcome, forgetInstagramPost } = await readPost(read);
+    expect(outcome).toBe('found');
+    expect(read).toHaveBeenCalledWith(input);
+    expect(forgetInstagramPost).toHaveBeenCalledWith(input);
+  });
+
+  it('empties a request it could not finish, too', async () => {
+    const read = vi.fn(() => Promise.reject(ApplicationFailure.nonRetryable('database away')));
+    const { outcome, forgetInstagramPost } = await readPost(read);
+    expect(outcome).toBe('unfinished');
+    expect(forgetInstagramPost).toHaveBeenCalledTimes(1);
   });
 });

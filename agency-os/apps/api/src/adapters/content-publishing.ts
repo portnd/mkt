@@ -6,6 +6,9 @@ import type {
   ChannelFigures,
   ChannelResultsService,
   ContentItemId,
+  InstagramPostRead,
+  InstagramPostReadId,
+  InstagramPostService,
   MediaStore,
   PostNumbers,
   Publication,
@@ -17,6 +20,7 @@ import type {
   ChannelFiguresDto,
   ChannelPostDto,
   ContentPublishingPort,
+  InstagramPostReadDto,
   PublicationDto,
   TenantAccessScope,
 } from '../ports.js';
@@ -49,10 +53,28 @@ function toPostNumbersDto(numbers: PostNumbers): NonNullable<ChannelPostDto['met
   return Object.fromEntries(Object.entries(numbers).filter(([, value]) => value !== null));
 }
 
+const toPostReadDto = ({ id, status, error, post }: InstagramPostRead): InstagramPostReadDto => ({
+  id,
+  status,
+  ...(error !== null && { error }),
+  ...(post !== null && {
+    post: {
+      permalink: post.permalink,
+      kind: post.kind,
+      ...(post.caption !== null && { caption: post.caption }),
+      ...(post.likes !== null && { likes: post.likes }),
+      ...(post.comments !== null && { comments: post.comments }),
+      postedAt: post.postedAt.toISOString(),
+      pictures: post.pictures.map((picture) => ({ ...picture })),
+    },
+  }),
+});
+
 /** Posting in the composition root (ADR 0053 §4). Without a key or a media folder no link opens. */
 export function createContentPublishingAdapter(
   service: PublishingService,
   results: ChannelResultsService,
+  posts: InstagramPostService,
   files: {
     readonly links: { open(token: string): AssetRef | undefined } | undefined;
     readonly store: Pick<MediaStore, 'open'> | undefined;
@@ -133,6 +155,15 @@ export function createContentPublishingAdapter(
           })),
         })),
       }));
+    },
+
+    async requestInstagramPost(scope, brandId, { url, account }) {
+      return map(await posts.request({ ...acting(scope, brandId), url, account }), toPostReadDto);
+    },
+
+    async instagramPost(scope, brandId, readId) {
+      const query = { ...brand(scope, brandId), readId: readId as InstagramPostReadId };
+      return map(await posts.get(query), toPostReadDto);
     },
 
     async openLink(token) {
