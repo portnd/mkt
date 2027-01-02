@@ -56,6 +56,7 @@ import {
   createKyselyHelperKeys,
   timerPause,
   createChannelResultsService,
+  createInstagramPostService,
   createPublishingService,
   createKyselyContentUnitOfWork,
   createContentReportingFacts,
@@ -491,6 +492,13 @@ const channelResults = createChannelResultsService({
   brands: createContentBrandSource(brandBrain),
   clock: systemClock,
 });
+/** Public Instagram posts a chat asks to see (ADR 0084); the worker reads them. */
+const instagramPosts = createInstagramPostService({
+  uow: contentUow,
+  brands: createContentBrandSource(brandBrain),
+  ids: uuidV7Generator,
+  clock: systemClock,
+});
 const mediaLinks =
   config.MEDIA_LINK_KEY === undefined
     ? undefined
@@ -685,10 +693,15 @@ const app = await buildApp({
     }),
   ),
   contentWorkshop: createContentWorkshopAdapter(workshop),
-  contentPublishing: createContentPublishingAdapter(channelPublishing, channelResults, {
-    links: mediaLinks,
-    store: mediaStore,
-  }),
+  contentPublishing: createContentPublishingAdapter(
+    channelPublishing,
+    channelResults,
+    instagramPosts,
+    {
+      links: mediaLinks,
+      store: mediaStore,
+    },
+  ),
   feedback: createFeedbackAdapter(
     createFeedbackService({
       uow: createKyselyFeedbackUnitOfWork({

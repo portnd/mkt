@@ -224,6 +224,9 @@ const WORKER_ROUTES = [
   `PUT ${B}/content/items/:itemId/media`,
   `POST ${B}/content/ideas`,
   `GET ${B}/growth/trends`,
+  `POST ${B}/instagram-posts`,
+  `GET ${B}/instagram-posts/:readId`,
+  `GET ${B}/reports/channels`,
   `GET ${B}/growth/scorecard`,
   `POST ${B}/growth/examples`,
   `GET ${B}/insight/personas`,
@@ -267,6 +270,8 @@ describe('routes a helper key opens', () => {
         `POST ${B}/content/production/:jobId/learned`,
         `POST ${B}/growth/inspiration/:linkId/learned`,
         `POST ${B}/growth/inspiration/:linkId/status`,
+        // Seeing the post itself, through Meta's API (ADR 0084).
+        `POST ${B}/instagram-posts`,
         `PATCH ${B}/content/items/:itemId`,
         `POST ${B}/content/items/:itemId/guardrail-check`,
         `POST ${B}/content/items/:itemId/submit`,

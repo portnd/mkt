@@ -32,8 +32,9 @@ export const metadata: Metadata = { title: 'แรงบันดาลใจ' }
 /**
  * The inspiration board (ADR 0076): links to posts people like, for Claude to learn the brand's
  * taste from. New links queue an order that a connected computer starts Claude on by itself (ADR
- * 0078). Claude never opens Instagram or Facebook, which forbid automated reading: it learns from
- * the words that came with the link. No password is ever needed or asked for.
+ * 0078). Claude never opens Instagram's or Facebook's pages, which forbid automated reading: it
+ * sees an Instagram post through Meta's API (ADR 0084), else learns from the words that came with
+ * the link. No password is ever needed or asked for.
  */
 export default async function InspirationPage({
   params,
@@ -75,9 +76,9 @@ export default async function InspirationPage({
         </Link>
       </div>
       <p className="max-w-3xl text-sm text-muted">
-        วางลิงก์โพสต์ที่ชอบ Claude จะเรียนรู้ว่าแบรนด์ชอบแบบไหนแล้วเอาไปใช้ตอนคิดคอนเทนต์ โพสต์ Instagram และ
-        Facebook ให้ใส่คำอธิบายมาด้วย เพราะสองที่นี้ไม่อนุญาตให้ระบบอัตโนมัติเปิดอ่าน Claude จะเรียนรู้จากคำอธิบายแทน
-        ไม่ต้องให้รหัสผ่านบัญชีใดๆ
+        วางลิงก์โพสต์ที่ชอบ Claude จะดูแล้วจำไว้ใช้ตอนคิดคอนเทนต์ ถ้าเป็น Instagram
+        ให้ใส่ชื่อบัญชีเจ้าของโพสต์ไว้ข้างลิงก์ด้วย เช่น @facultynails ส่วน Facebook กับบัญชีส่วนตัวเปิดดูไม่ได้ ให้เล่าสั้นๆ
+        ว่าชอบตรงไหน ไม่ต้องให้รหัสผ่านบัญชีใดๆ
       </p>
       <Card title="เพิ่มลิงก์">
         <AddInspirationForm action={addInspirationAction.bind(null, tenantId, brandId)} />

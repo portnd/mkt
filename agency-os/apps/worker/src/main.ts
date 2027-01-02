@@ -31,7 +31,9 @@ import {
   createMediaLinks,
   createChannelResultsRunner,
   createChannelTenantDirectory,
+  createInstagramPostRunner,
   createMetaChannelReader,
+  createMetaInstagramPostFinder,
   createMetaInsightsReader,
   createMetaPublisher,
   createInsightsRunner,
@@ -103,6 +105,7 @@ import { createContentEmbeddingActivities } from './activities/content-embedding
 import { createChannelResultsActivities } from './activities/channel-results-activities.js';
 import { createContentInsightsActivities } from './activities/content-insights-activities.js';
 import { createContentPostingActivities } from './activities/content-posting-activities.js';
+import { createInstagramPostActivities } from './activities/instagram-post-activities.js';
 import { createProfileExtractionActivities } from './activities/profile-extraction-activities.js';
 import { createGrowthActivities } from './activities/growth-activities.js';
 import { createInsightActivities } from './activities/insight-activities.js';
@@ -316,6 +319,23 @@ const channelResultsRunner =
         clock: systemClock,
       });
 
+// Public Instagram posts a chat asks to see (ADR 0084), through the brand's own account. Without
+// the vault key every request ends as not connected.
+const instagramPostRunner = createInstagramPostRunner({
+  uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock }),
+  tokens:
+    config.VAULT_PRIVATE_KEYS === undefined
+      ? undefined
+      : createChannelTokenReader({
+          db,
+          keys: config.VAULT_PRIVATE_KEYS,
+          ids: uuidV7Generator,
+          clock: systemClock,
+        }),
+  finder: createMetaInstagramPostFinder({ onRefusal: noteMetaRefusal, clock: systemClock }),
+  clock: systemClock,
+});
+
 // The weekly order for ideas of the brands a person switched on (ADR 0082). It only queues the
 // order; Claude on the agency's computer does the research.
 const contentUow = createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: systemClock });
@@ -503,6 +523,7 @@ const worker = await Worker.create({
       runner: channelResultsRunner,
       tenants: createChannelTenantDirectory(relayDb),
     }),
+    ...createInstagramPostActivities({ runner: instagramPostRunner }),
     ...createWeeklyIdeasActivities({
       runner: weeklyIdeasRunner,
       tenants: createWeeklyIdeasTenantDirectory(relayDb),

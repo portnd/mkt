@@ -11,6 +11,8 @@ import type { AgencyApi } from './api.js';
 import { BOT_INSTRUCTIONS, botKey, registerBotTools } from './bot-tools.js';
 import { bearerChallenge, type VerifyResult } from './auth.js';
 import { registerPrompts } from './prompts.js';
+import { registerInstagramPostTools } from './instagram-post-tools.js';
+import { createPictureLoader, type PictureLoader } from './post-pictures.js';
 import { registerTools } from './tools.js';
 
 export interface McpServerDependencies {
@@ -26,6 +28,8 @@ export interface McpServerDependencies {
   /** Per client address, before authentication. One instance, so the memory store suffices. */
   readonly rateLimit?: { readonly max: number; readonly timeWindowMs: number };
   readonly logger?: FastifyBaseLogger;
+  /** Loads the pictures of a post Claude looks at; Meta's servers only, by default. */
+  readonly pictures?: PictureLoader;
 }
 
 export const MCP_PATH = '/mcp';
@@ -68,6 +72,7 @@ export async function buildMcpServer(deps: McpServerDependencies): Promise<Fasti
     trustProxy: deps.trustProxy ?? false,
   });
 
+  const pictures = deps.pictures ?? createPictureLoader();
   const limit = deps.rateLimit ?? DEFAULT_RATE_LIMIT;
   await app.register(rateLimit, {
     max: limit.max,
@@ -111,6 +116,7 @@ export async function buildMcpServer(deps: McpServerDependencies): Promise<Fasti
 
     const server = new McpServer({ name: 'agency-os', version: deps.version });
     registerTools(server, deps.api, verified.caller.token);
+    registerInstagramPostTools(server, deps.api, verified.caller.token, { pictures });
     registerPrompts(server);
     return answer(server, request, reply);
   });

@@ -112,6 +112,7 @@ import {
   timerPause,
   createMediaLinks,
   createChannelResultsService,
+  createInstagramPostService,
   createPublishingService,
   createContentReportingFacts,
   type MediaAssetId,
@@ -656,6 +657,12 @@ describe('API end to end (PostgreSQL + RLS)', () => {
         createChannelResultsService({
           uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
           brands: createContentBrandSource(brandBrain),
+          clock: fixedClock,
+        }),
+        createInstagramPostService({
+          uow: createKyselyContentUnitOfWork({ db, ids: uuidV7Generator, clock: fixedClock }),
+          brands: createContentBrandSource(brandBrain),
+          ids: uuidV7Generator,
           clock: fixedClock,
         }),
         { links: mediaLinks, store: createFileMediaStore(mediaRoot) },

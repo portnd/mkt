@@ -384,6 +384,25 @@ export {
 export { createChannelTenantDirectory } from './infrastructure/kysely-channel-results.js';
 export { createMetaChannelReader } from './infrastructure/meta-channel.js';
 export {
+  createInstagramPostService,
+  type InstagramPostService,
+} from './application/instagram-post-service.js';
+export {
+  createInstagramPostRunner,
+  type InstagramPostRunner,
+} from './application/instagram-post-runner.js';
+export type { InstagramPostFinder } from './application/instagram-post-ports.js';
+export {
+  INSTAGRAM_POST_KINDS,
+  INSTAGRAM_READ_STATUSES,
+  MAX_POST_READS_PER_HOUR,
+  type InstagramPost,
+  type InstagramPostRead,
+  type InstagramPostReadId,
+  type InstagramReadStatus,
+} from './domain/instagram-post.js';
+export { createMetaInstagramPostFinder } from './infrastructure/meta-instagram-post.js';
+export {
   INSIGHT_EVERY_MS,
   INSIGHT_WINDOW_MS,
   METRIC_SOURCES,

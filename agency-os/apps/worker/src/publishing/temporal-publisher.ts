@@ -20,8 +20,10 @@ import {
   brandProfileExtraction,
   type ExtractBrandProfileInput,
 } from '../workflows/extract-brand-profile.js';
+import type { InstagramPostInput } from '../activities/instagram-post-activities.js';
 import type { SitePerformanceInput } from '../activities/web-activities.js';
 import type { BookingCompletedInput, DealWonInput } from '../activities/local-search-activities.js';
+import { instagramPostRead } from '../workflows/instagram-post.js';
 import { reviewRequestForBooking, reviewRequestForDeal } from '../workflows/local-search.js';
 import { sitePerformanceMeasurement } from '../workflows/site-performance.js';
 
@@ -36,6 +38,8 @@ export const brandProfileExtractionWorkflowId = (extractionId: string): string =
   `brand-profile-extraction-${extractionId}`;
 
 export const sitePerformanceWorkflowId = (runId: string): string => `site-performance-${runId}`;
+
+export const instagramPostWorkflowId = (readId: string): string => `instagram-post-${readId}`;
 
 export const bookingReviewRequestWorkflowId = (bookingId: string): string =>
   `review-request-booking-${bookingId}`;
@@ -53,6 +57,7 @@ const dealStageChangedPayload = z.object({
 
 const documentAddedPayload = z.object({ documentId: z.uuid(), brandId: z.uuid() });
 const contentPublishedPayload = z.object({ itemId: z.uuid(), brandId: z.uuid() });
+const instagramPostPayload = z.object({ readId: z.uuid(), brandId: z.uuid() });
 const extractionRequestedPayload = z.object({ extractionId: z.uuid(), brandId: z.uuid() });
 // The run is all the workflow needs; events carry programId since ADR 0047 (projectId before).
 const performanceRequestedPayload = z.object({ runId: z.uuid(), brandId: z.uuid() });
@@ -151,6 +156,18 @@ export function createTemporalEventPublisher(options: TemporalPublisherOptions):
             options.workflows.start(contentItemEmbedding, {
               ...start,
               workflowId: contentItemEmbeddingWorkflowId(payload.itemId),
+              args: [input],
+            }),
+          );
+          return;
+        }
+        case 'content.instagram_post_requested': {
+          const payload = instagramPostPayload.parse(event.payload);
+          const input: InstagramPostInput = { tenantId: event.tenantId, readId: payload.readId };
+          await idempotently(() =>
+            options.workflows.start(instagramPostRead, {
+              ...start,
+              workflowId: instagramPostWorkflowId(payload.readId),
               args: [input],
             }),
           );

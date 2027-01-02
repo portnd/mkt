@@ -22,6 +22,7 @@ import { workshopFileStore } from './kysely-workshop.js';
 import { productionJobStore } from './kysely-production.js';
 import { productionHelperStore } from './kysely-production-helpers.js';
 import { ideaStore } from './kysely-ideas.js';
+import { instagramPostReadStore } from './kysely-instagram-posts.js';
 import { weeklyIdeasStore } from './kysely-weekly-ideas.js';
 import { channelResultsStore } from './kysely-channel-results.js';
 import { channelCredentials, publishingStore } from './kysely-publishing.js';
@@ -663,6 +664,7 @@ export function createKyselyContentUnitOfWork(deps: {
           publishing: publishingStore(trx, scope.tenantId),
           channels: channelResultsStore(trx, scope.tenantId, deps.ids),
           weeklyIdeas: weeklyIdeasStore(trx, scope.tenantId),
+          instagramPosts: instagramPostReadStore(trx, scope.tenantId),
           credentials: channelCredentials(trx, scope.tenantId, deps),
           effects: {
             audit: (event) =>

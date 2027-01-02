@@ -3,6 +3,7 @@ import type {
   ChannelAccountDto,
   ChannelResultsDto,
   ContentPublishingPort,
+  InstagramPostReadDto,
   PublicationDto,
 } from '../src/ports.js';
 
@@ -49,6 +50,19 @@ export const channelResultsDto = (): ChannelResultsDto => ({
       ],
     },
   ],
+});
+
+export const instagramPostDto = (): InstagramPostReadDto => ({
+  id: '00000000-0000-7000-8000-0000000000e1',
+  status: 'found',
+  post: {
+    permalink: 'https://www.instagram.com/p/DhjFkxNDylL/',
+    kind: 'carousel',
+    caption: 'เทรนด์เล็บ',
+    likes: 11195,
+    postedAt: '2026-12-29T21:54:00.000Z',
+    pictures: [{ url: 'https://scontent.cdninstagram.com/v/1.jpg', of: 'image' }],
+  },
 });
 
 async function* bytes(): AsyncGenerator<Uint8Array> {
@@ -101,6 +115,9 @@ export function fakeContentPublishing() {
     markNotPosted: (...args) =>
       answer('markNotPosted', args, publicationDto({ status: 'failed', error: 'not_posted' })),
     channelResults: (...args) => answer('channelResults', args, channelResultsDto()),
+    requestInstagramPost: (...args) =>
+      answer('requestInstagramPost', args, { id: instagramPostDto().id, status: 'waiting' }),
+    instagramPost: (...args) => answer('instagramPost', args, instagramPostDto()),
     openLink: (token) => {
       port.calls.push({ method: 'openLink', args: [token] });
       return Promise.resolve(token === LINK_TOKEN ? bytes() : undefined);

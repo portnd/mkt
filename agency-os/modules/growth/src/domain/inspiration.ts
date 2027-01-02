@@ -70,6 +70,9 @@ function invalid(field: string, message: string): AppError {
 
 const charLength = (value: string): number => Array.from(value).length;
 
+/** `/<account>/p/<code>`: the account in front of a post's or a reel's address. */
+const ACCOUNT_IN_PATH = /^\/[A-Za-z0-9._]{1,30}\/(?=(?:p|reel|reels|tv)\/[^/]+$)/;
+
 /** Parameters that only say where a click came from; they never change what the page is. */
 const TRACKING = /^(utm_.*|igsh|igshid|fbclid|gclid|si|feature|ref|ref_src|share_id|_r|_t)$/i;
 
@@ -107,19 +110,40 @@ export function normalizeLink(raw: string): Result<NormalizedLink, AppError> {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, value]) => `${name}=${value}`);
   const query = platform === 'instagram' || kept.length === 0 ? '' : `?${kept.join('&')}`;
-  return ok({ url, urlKey: `${bare}${path}${query}`.toLowerCase(), host, platform });
+  // An Instagram post has two addresses, one of them with the account's name in front.
+  const key = platform === 'instagram' ? path.replace(ACCOUNT_IN_PATH, '/') : path;
+  return ok({ url, urlKey: `${bare}${key}${query}`.toLowerCase(), host, platform });
 }
 
 /**
  * Platforms whose pages Claude never opens by itself: Meta's terms and robots.txt forbid automated
- * collection without its written permission (read 2026-12-22, ADR 0078). Claude learns from the
- * words that came with such a link; one without words cannot be learned from.
+ * collection without its written permission (read 2026-12-22, ADR 0078). Claude sees an Instagram
+ * post through Meta's own API instead (ADR 0084), and learns from the words that came with a link
+ * it cannot see; one without words cannot be learned from.
  */
 export const WORDS_ONLY_PLATFORMS: readonly InspirationPlatform[] = ['instagram', 'facebook'];
 
 /** Whether Claude may open the page, rather than learn from the words given with the link. */
 export const mayOpen = (platform: string): boolean =>
   !WORDS_ONLY_PLATFORMS.some((closed) => closed === platform);
+
+const ACCOUNT_NAME = /^[a-z0-9._]{1,30}$/;
+const POST_PATH = /^\/(?:[A-Za-z0-9._]{1,30}\/)?((?:p|reel|reels|tv)\/[A-Za-z0-9_-]+)\/?$/;
+
+/**
+ * The same Instagram post's address with its account in front, as Instagram itself writes it, so
+ * the post can be found through Meta's API. Any other address, and a name that is no account name,
+ * leaves the address as it is.
+ */
+export function withInstagramAccount(url: string, account: string | undefined): string {
+  const name = (account ?? '').trim().replace(/^@/, '').toLowerCase();
+  if (!ACCOUNT_NAME.test(name) || !URL.canParse(url)) return url;
+  const { hostname, pathname } = new URL(url);
+  const post = POST_PATH.exec(pathname)?.[1];
+  return platformOf(hostname) !== 'instagram' || post === undefined
+    ? url
+    : `https://www.instagram.com/${name}/${post}/`;
+}
 
 const URL_IN_TEXT = /https:\/\/[^\s<>"'`]+/giu;
 /** Punctuation a sentence puts after an address. */
@@ -156,6 +180,14 @@ function wordsOf(line: string): string {
     .replace(/^[\s\-–—:·,.]+|[\s\-–—:·,]+$/gu, '');
 }
 
+/** The one account named with a link, which says where an Instagram post is found. */
+function accountIn(lines: readonly string[]): string | undefined {
+  const text = lines.join('\n').replace(URL_IN_TEXT, ' ');
+  const names = new Set([...text.matchAll(/(?<![\w.@])@([\w.]{1,30})/gu)].map(([, name]) => name));
+  const [only] = names;
+  return names.size === 1 ? only?.replace(/\.+$/, '') : undefined;
+}
+
 const joined = (parts: readonly string[]): string | undefined => {
   const words = parts
     .map(wordsOf)
@@ -168,11 +200,13 @@ const joined = (parts: readonly string[]): string | undefined => {
  * The https addresses in a pasted text, in order, each once, with what the paste says about each.
  * A paste can be a bare list, or a summary a chat bot wrote: a paragraph with one address is about
  * that address; in a paragraph with several, an address owns its own line and the lines under it.
- * The words matter most for Instagram, whose pages Claude does not open.
+ * The words matter most for posts Claude cannot see; an account named with an Instagram post goes
+ * into its address, where it says whose post it is.
  */
 export function extractLinks(text: string): PastedLink[] {
   const found = new Map<string, string | undefined>();
-  const keep = (url: string, lines: readonly string[]) => {
+  const keep = (address: string, lines: readonly string[]) => {
+    const url = withInstagramAccount(address, accountIn(lines));
     found.set(url, found.get(url) ?? joined(lines));
   };
   for (const paragraph of text.split(/\n[^\S\n]*\n/u)) {
@@ -239,7 +273,8 @@ export function validateLearning(input: {
 /** What a person or Claude may do to a link in each status. */
 const NEXT: Readonly<Record<InspirationStatus, readonly InspirationStatus[]>> = {
   new: ['learned', 'unreadable', 'dismissed'],
-  learned: ['dismissed'],
+  // Learned again when Claude knows more about it, such as having seen the post itself.
+  learned: ['learned', 'dismissed'],
   unreadable: ['new', 'learned', 'dismissed'],
   dismissed: ['new'],
 };

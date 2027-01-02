@@ -491,6 +491,7 @@ describe('structural guarantees (every table)', () => {
       'content.channel_weeks',
       'content.idea_batches',
       'content.ideas',
+      'content.instagram_post_reads',
       'content.item_embeddings',
       'content.item_media',
       'content.item_metrics',
@@ -1285,6 +1286,11 @@ describe('behavioural guarantees', () => {
           ],
         );
         await client.query(
+          `INSERT INTO content.instagram_post_reads (id, tenant_id, brand_id, shortcode, account_name, requested_by_type, requested_by_id, requested_at)
+           VALUES ($1, $2, $3, 'AAAAA', 'someone', 'system', 'seed', now())`,
+          [uuidV7Generator.next(), tenant.tenantId, brandId],
+        );
+        await client.query(
           `INSERT INTO growth.inbox_questions (id, tenant_id, brand_id, question, asked_by_type, asked_by_id, asked_at)
            VALUES ($1, $2, $3, 'ชอบทรงไหน', 'system', 'seed', now())`,
           [uuidV7Generator.next(), tenant.tenantId, brandId],
@@ -1413,6 +1419,7 @@ describe('behavioural guarantees', () => {
     'content.channel_weeks',
     'content.idea_batches',
     'content.ideas',
+    'content.instagram_post_reads',
     'content.item_embeddings',
     'content.item_media',
     'content.item_metrics',
@@ -1712,6 +1719,8 @@ describe('behavioural guarantees', () => {
     ['DELETE FROM content.publications'],
     ['DELETE FROM content.channel_weeks'],
     ['DELETE FROM content.channel_posts'],
+    ['DELETE FROM content.instagram_post_reads'],
+    ["UPDATE content.instagram_post_reads SET shortcode = 'BBBBB'"],
     ['DELETE FROM content.weekly_idea_settings'],
     ['UPDATE content.publications SET planned_at = now()'],
     ['UPDATE content.publications SET item_id = item_id'],

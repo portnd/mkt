@@ -1154,7 +1154,7 @@ https://www.instagram.com/p/W3/`,
       expect(full.rejected.map((row) => row.reason)).toEqual(['board_full', 'board_full']);
     });
 
-    it('records what Claude learned once, and keeps it when a person puts the link aside', async () => {
+    it('records what Claude learned, replaces it when it knows more, and keeps it when a person puts the link aside', async () => {
       const ref = await brand(null);
       const link = only(value(await add(ref, 'https://www.instagram.com/reel/R1/')).added);
       const bad = await service.learnInspiration(
@@ -1184,18 +1184,20 @@ https://www.instagram.com/p/W3/`,
         learnedBy: CHAT,
         learnedAt: clock.now(),
       });
-      expect(
-        await service.learnInspiration(ref, link.id, { summary: 'a', takeaway: 'b' }, CHAT),
-      ).toMatchObject({
-        ok: false,
-        error: { code: 'CONFLICT', details: { reason: 'invalid_transition' } },
-      });
+      const again = { summary: 'ได้เห็นโพสต์แล้ว เป็นรีล 3 ช็อต', takeaway: 'ถ่ายมือลูกค้า 3 มุม' };
+      const relearned = value(await service.learnInspiration(ref, link.id, again, CHAT));
+      expect(relearned).toMatchObject({ status: 'learned', learnedSummary: again.summary });
       const dismissed = value(
         await service.setInspirationStatus(ref, link.id, 'dismissed', PERSON),
       );
       expect(dismissed).toMatchObject({
         status: 'dismissed',
-        learnedSummary: learned.learnedSummary,
+        learnedSummary: relearned.learnedSummary,
+      });
+      // What a person put aside is not learned from again.
+      expect(await service.learnInspiration(ref, link.id, again, CHAT)).toMatchObject({
+        ok: false,
+        error: { code: 'CONFLICT', details: { reason: 'invalid_transition' } },
       });
       expect(value(await service.listInspiration(ref, { limit: 10 }))).toEqual([]);
       expect(

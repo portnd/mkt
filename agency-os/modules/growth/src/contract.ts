@@ -64,6 +64,7 @@ export {
   MAX_NOTE_CHARS,
   MAX_WAITING_LINKS,
   mayOpen,
+  withInstagramAccount,
   WORDS_ONLY_PLATFORMS,
   type InspirationPlatform,
   type InspirationSource,
